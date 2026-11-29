@@ -61,11 +61,14 @@ export default function Welcome() {
 
     const account = use_app_store( state => state.account )
     const session_checked = use_app_store( state => state.session_checked )
-    const { pathname } = useLocation()
+    const { pathname, search } = useLocation()
     const navigate = useNavigate()
 
-    // A load that starts on an exempt page (installed-app capture, an email link) stays exempt while navigating
-    const [ dismissed, set_dismissed ] = useState( () => skipped || EXEMPT.some( path => pathname.startsWith( path ) ) )
+    // A load that starts on an exempt page (installed-app capture, an email link, the Add task shortcut's `?add`)
+    // stays exempt while navigating
+    const [ dismissed, set_dismissed ] = useState( () => skipped
+        || EXEMPT.some( path => pathname.startsWith( path ) )
+        || new URLSearchParams( search ).has( `add` ) )
 
     const signed_out = account ? !account.signed_in : !local_owner()
     const visible = !dismissed && signed_out

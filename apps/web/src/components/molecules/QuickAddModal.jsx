@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
@@ -23,6 +23,7 @@ export default function QuickAddModal() {
 
     const open = use_app_store( state => state.quick_add_open )
     const set_open = use_app_store( state => state.set_quick_add_open )
+    const mark_unsaved = use_app_store( state => state.mark_unsaved )
     const { pathname, search } = useLocation()
     const navigate = useNavigate()
     const close = () => set_open( false )
@@ -35,6 +36,19 @@ export default function QuickAddModal() {
         set_open( true )
         navigate( { pathname, search: params.size ? `?${ params }` : `` }, { replace: true } )
     }, [ pathname, search, navigate, set_open ] )
+
+    // Leaving the page (Back, a link) dismisses it: the modal never floats over a page it wasn't opened on
+    const opened_on = useRef( pathname )
+    useEffect( () => {
+        if( opened_on.current !== pathname ) set_open( false )
+        opened_on.current = pathname
+    }, [ pathname, set_open ] )
+
+    // Open = about to type: an app update waits (badge) instead of reloading it away
+    useEffect( () => {
+        mark_unsaved( `quick-add-modal-open`, open )
+        return () => mark_unsaved( `quick-add-modal-open`, false )
+    }, [ open, mark_unsaved ] )
 
     useEffect( () => {
         if( !open ) return

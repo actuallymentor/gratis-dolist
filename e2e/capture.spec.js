@@ -23,6 +23,23 @@ test( `the Add task shortcut opens the app with the quick-add modal up, URL clea
     await expect( dialog ).toHaveCount( 0 )
     await page.goto( `/triage` )
     await expect( page.getByRole( `button`, { name: `Water plants` } ) ).toBeVisible()
+
+    // Back dismisses it rather than leaving it over another page
+    await page.goto( `/horizons?add` )
+    await expect( dialog ).toBeVisible()
+    await page.goBack()
+    await expect( page ).toHaveURL( /\/triage$/ )
+    await expect( dialog ).toHaveCount( 0 )
+} )
+
+test( `the Add task shortcut is never covered by Welcome`, async ( { browser } ) => {
+    // Fresh storage: a signed-out first launch, Welcome would normally cover everything
+    const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } )
+    const page = await context.newPage()
+    await page.goto( `/horizons?add` )
+    await expect( page.getByRole( `dialog`, { name: `New task` } ).getByRole( `textbox`, { name: `New task` } ) ).toBeFocused()
+    await expect( page.getByRole( `dialog`, { name: `Welcome to Dolist` } ) ).toHaveCount( 0 )
+    await context.close()
 } )
 
 test( `capture opens focused, adds to Triage, lists what was added`, async ( { page } ) => {
