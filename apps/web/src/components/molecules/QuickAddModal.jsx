@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
 import Modal from '../atoms/Modal'
@@ -14,7 +14,7 @@ const Capture = styled( QuickAdd )`
 
 /**
  * Global capture (`n` from anywhere): quick add in a centered modal, own draft slot.
- * The one way to add (sidebar button, `n`). On a project (list or board) new tasks file into it; touch screens get the # @ ! row. Closes once the task is handed off.
+ * The one way to add (sidebar button, `n`, the home-screen "Add task" shortcut via `?add`). On a project (list or board) new tasks file into it; touch screens get the # @ ! row. Closes once the task is handed off.
  */
 // Touch-first devices get the accessory row (no # / @ keys within thumb reach)
 const coarse = typeof matchMedia === `function` && matchMedia( `(pointer: coarse)` ).matches
@@ -23,8 +23,18 @@ export default function QuickAddModal() {
 
     const open = use_app_store( state => state.quick_add_open )
     const set_open = use_app_store( state => state.set_quick_add_open )
-    const { pathname } = useLocation()
+    const { pathname, search } = useLocation()
+    const navigate = useNavigate()
     const close = () => set_open( false )
+
+    // `?add` on any route (manifest shortcut) opens the modal, then leaves the URL clean so back/reload don't reopen it
+    useEffect( () => {
+        const params = new URLSearchParams( search )
+        if( !params.has( `add` ) ) return
+        params.delete( `add` )
+        set_open( true )
+        navigate( { pathname, search: params.size ? `?${ params }` : `` }, { replace: true } )
+    }, [ pathname, search, navigate, set_open ] )
 
     useEffect( () => {
         if( !open ) return

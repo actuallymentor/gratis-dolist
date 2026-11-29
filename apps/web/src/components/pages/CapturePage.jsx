@@ -54,7 +54,7 @@ const Footer = styled.p`
 `
 
 /**
- * Capture-first screen: the installed app's start URL, its "Add task" shortcut and its share target.
+ * Capture-first screen: the installed app's start URL and its share target.
  * One focused line with the accessory row, a quiet list of what just landed, and,
  * for content shared from another app, a separate card (never mixed into the draft, never parsed as grammar).
  */

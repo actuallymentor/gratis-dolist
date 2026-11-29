@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-29
+
+### Changed
+- home-screen "Add task" shortcut (long-press icon, Android) opens the app with the quick-add modal up (`?add` on any route)
+- app shortcuts: dead "Today" replaced by "Triage"; shortcuts get descriptions
+
 ## 2026-11-27
 
 ### Added

@@ -1,13 +1,28 @@
 import { expect, test } from '@playwright/test'
 
-// M3: capture anywhere (PWA). Start URL, shortcut and share target all land on /capture.
+// M3: capture anywhere (PWA). Start URL and share target land on /capture; the Add task shortcut opens the quick-add modal.
 
 const quick_add = page => page.getByRole( `textbox`, { name: `New task` } )
 
 test( `the manifest launches into capture, with a shortcut and a share target`, async ( { request } ) => {
     const manifest = await ( await request.get( `/manifest.webmanifest` ) ).json()
     expect( manifest ).toMatchObject( { id: `/`, start_url: `/capture`, share_target: { action: `/capture`, method: `GET` } } )
-    expect( manifest.shortcuts.map( ( { url } ) => url ) ).toContain( `/capture` )
+    expect( manifest.shortcuts[ 0 ] ).toMatchObject( { name: `Add task`, url: `/horizons?add` } )
+} )
+
+test( `the Add task shortcut opens the app with the quick-add modal up, URL cleaned`, async ( { page } ) => {
+    await page.goto( `/horizons?add` )
+    const dialog = page.getByRole( `dialog`, { name: `New task` } )
+    await expect( dialog.getByRole( `textbox`, { name: `New task` } ) ).toBeFocused()
+    await expect( page ).toHaveURL( /\/horizons$/ )
+
+    await page.keyboard.type( `Water plants` )
+    await page.keyboard.press( `Enter` )
+    await expect( dialog ).toHaveCount( 0 )
+    await page.reload()
+    await expect( dialog ).toHaveCount( 0 )
+    await page.goto( `/triage` )
+    await expect( page.getByRole( `button`, { name: `Water plants` } ) ).toBeVisible()
 } )
 
 test( `capture opens focused, adds to Triage, lists what was added`, async ( { page } ) => {

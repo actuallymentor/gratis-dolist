@@ -32,10 +32,11 @@ export default defineConfig( {
                 display: `standalone`,
                 background_color: `#fafbfc`,
                 theme_color: `#376675`,
-                // Long-press the icon (Android, desktop)
+                // Long-press the icon (Android shows the first 3, desktop up to 10). PNG ≥ 96px; must stay in scope.
+                // Add task: opens the app with the quick-add modal up (`?add`, see QuickAddModal)
                 shortcuts: [
-                    { name: `Add task`, short_name: `Add`, url: `/capture`, icons: [ { src: `logo192.png`, sizes: `192x192` } ] },
-                    { name: `Today`, url: `/today`, icons: [ { src: `logo192.png`, sizes: `192x192` } ] },
+                    { name: `Add task`, short_name: `Add task`, description: `Quick add a task`, url: `/horizons?add`, icons: [ { src: `logo192.png`, sizes: `192x192`, type: `image/png` } ] },
+                    { name: `Triage`, short_name: `Triage`, description: `Tasks waiting for a date or project`, url: `/triage`, icons: [ { src: `logo192.png`, sizes: `192x192`, type: `image/png` } ] },
                 ],
 
                 // "Share to Dolist" from other apps lands in capture, prefilled (Android, desktop Chrome)
