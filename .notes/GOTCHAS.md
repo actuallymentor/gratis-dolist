@@ -53,3 +53,4 @@
 - `update_project` returns null on success, else a reason string (`missing|name|cycle|taken`) — not a boolean.
 - Modals rendered inside `Page` inherit its `header` rule (margin-bottom 1.5rem, baseline align): reset margin on a modal's own <header>.
 - URL-backed controlled checkboxes update a tick later (navigate is async): Playwright `.check()` fails → `.click()` + `toBeChecked()`.
+- `Modal` spreads props onto the dialog; it now composes `onKeyDown` with the Tab trap. Any other handler prop placed before `...props` there would still be overridable.

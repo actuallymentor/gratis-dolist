@@ -18,6 +18,9 @@ const PARAMS = {
 
 const PRIORITIES = [ 1, 2, 3, 4 ]
 
+// p4 is also "no priority set"
+const priority_name = value => value === 4 ? `p4 · none` : `p${ value }`
+
 // Floating ISO date `days` from an ISO date
 const shift = ( iso, days ) => {
     const date = new Date( `${ iso }T12:00` )
@@ -30,6 +33,9 @@ const end_of_month = iso => {
     return new Date( date.getFullYear(), date.getMonth() + 1, 0, 12 ).toLocaleDateString( `sv` )
 }
 
+// A real calendar date in floating ISO form, else undefined (hand-edited URLs: `garbage`, `2026-13-45`)
+const valid_date = value => /^\d{4}-\d\d-\d\d$/.test( value ?? `` ) && new Date( `${ value }T12:00` ).toLocaleDateString( `sv` ) === value ? value : undefined
+
 const short_date = iso => new Date( `${ iso }T12:00` ).toLocaleDateString( undefined, { day: `numeric`, month: `short` } )
 
 const range_label = ( from, to ) => from && to ? from === to ? short_date( from ) : `${ short_date( from ) } – ${ short_date( to ) }`
@@ -37,37 +43,42 @@ const range_label = ( from, to ) => from && to ? from === to ? short_date( from 
 
 /**
  * The active Horizons filter, read from the URL
- * @returns {{ filter: object, active: number, chips: object[], params: object, set: Function, toggle: Function, clear: Function }}
+ * @returns {{ filter: object, active: number, chips: object[], picked: object, tree: object[], set: Function, toggle: Function, clear: Function }}
  */
 export const use_horizon_filter = () => {
 
     const projects = use_projects()
+    const label_rows = use_labels()
     const [ params, set_params ] = useQueryParams( PARAMS )
 
     return useMemo( () => {
 
         const tree = project_tree( projects )
         const by_id = new Map( tree.map( project => [ project.id, project ] ) )
+        const label_of = new Map( label_rows.map( ( { name } ) => [ name.toLowerCase(), name ] ) )
 
-        // Unknown (deleted) project ids are ignored rather than emptying the board
-        const picked = params.project.filter( id => by_id.has( id ) )
+        // URL values are untrusted: unknown (deleted, renamed, junk) values are dropped rather than emptying the board,
+        // and every write goes back from these clean lists, so junk never sticks
+        const picked = [ ...new Set( params.project.filter( id => by_id.has( id ) ) ) ]
+        const labels = [ ...new Set( params.label.map( name => label_of.get( `${ name ?? `` }`.toLowerCase() ) ).filter( Boolean ) ) ]
+        const priorities = [ ...new Set( params.p.filter( value => PRIORITIES.includes( value ) ) ) ]
+        const [ start, end ] = [ valid_date( params.from ), valid_date( params.to ) ]
+        const [ from, to ] = start && end && start > end ? [ end, start ] : [ start, end ] // reversed range = swapped
+        const clean = { project: picked, label: labels, p: priorities }
+
+        // A picked project brings its subprojects; those show as implied in the modal
         const project_ids = picked.length ? new Set( picked.flatMap( id => [ ...project_subtree( projects, id ) ] ) ) : null
-        const labels = params.label.filter( Boolean )
-        const priorities = params.p.filter( value => PRIORITIES.includes( value ) )
-        const { from, to } = params
+        const implied = new Set( [ ...project_ids ?? [] ].filter( id => !picked.includes( id ) ) )
 
         const set = patch => set_params( patch, `replaceIn` )
-        const without = ( list, value ) => list.filter( item => item !== value )
-        const toggle = ( key, value ) => {
-            const list = params[ key ]
-            set( { [ key ]: list.includes( value ) ? without( list, value ) : [ ...list, value ] } )
-        }
+        const without = ( key, value ) => set( { [ key ]: clean[ key ].filter( item => item !== value ) } )
+        const toggle = ( key, value ) => clean[ key ].includes( value ) ? without( key, value ) : set( { [ key ]: [ ...clean[ key ], value ] } )
 
         // One removable chip per value: the main surface shows what's applied, the modal holds the controls
         const chips = [
-            ...picked.map( id => ( { key: `project:${ id }`, text: `#${ by_id.get( id ).path }`, remove: () => set( { project: without( params.project, id ) } ) } ) ),
-            ...labels.map( name => ( { key: `label:${ name }`, text: `@${ name }`, remove: () => set( { label: without( params.label, name ) } ) } ) ),
-            ...priorities.map( value => ( { key: `p:${ value }`, text: `p${ value }`, remove: () => set( { p: without( params.p, value ) } ) } ) ),
+            ...picked.map( id => ( { key: `project:${ id }`, text: `#${ by_id.get( id ).path }`, remove: () => without( `project`, id ) } ) ),
+            ...labels.map( name => ( { key: `label:${ name }`, text: `@${ name }`, remove: () => without( `label`, name ) } ) ),
+            ...priorities.map( value => ( { key: `p:${ value }`, text: priority_name( value ), remove: () => without( `p`, value ) } ) ),
             ...from || to ? [ { key: `dates`, text: range_label( from, to ), remove: () => set( { from: undefined, to: undefined } ) } ] : [],
         ]
 
@@ -75,13 +86,13 @@ export const use_horizon_filter = () => {
             filter: { project_ids, labels, priorities, from, to },
             active: chips.length,
             chips,
-            params,
+            picked: { ...clean, from, to, implied },
             tree,
             set,
             toggle,
             clear: () => set( { project: undefined, label: undefined, p: undefined, from: undefined, to: undefined } ),
         }
-    }, [ projects, params, set_params ] )
+    }, [ projects, label_rows, params, set_params ] )
 }
 
 const Bar = styled.div`
@@ -120,6 +131,7 @@ const Sheet = styled.div`
     ul { list-style: none; padding: 0; margin: 0; max-height: 16rem; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: var(--radius-sm) }
     li label { display: flex; align-items: center; gap: .6rem; min-height: 40px; padding: 0 .75rem; cursor: pointer }
     li label:hover { background: var(--sunk) }
+    li label[data-implied] { color: var(--muted); cursor: default }
     li input { accent-color: var(--accent); width: 1rem; height: 1rem }
 
     .dates { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-bottom: .5rem }
@@ -142,11 +154,11 @@ const Pill = ( { on, children, ...props } ) => <button type="button" aria-presse
  * Horizons filter: one quiet "Filter" button + removable chips for what's applied; the modal holds the controls.
  * Changes apply live, so the board behind updates while picking.
  */
-export default function HorizonFilter( { state, today } ) {
+export default function HorizonFilter( { state, today, scoped, count } ) {
 
     const labels = use_labels()
     const [ open, set_open ] = useState( false )
-    const { params, tree, chips, active, set, toggle, clear } = state
+    const { picked, tree, chips, active, set, toggle, clear } = state
 
     const presets = [
         [ `Today`, today, today ],
@@ -175,46 +187,52 @@ export default function HorizonFilter( { state, today } ) {
                     <button className="close" onClick={ () => set_open( false ) } aria-label="Close filter"><X size={ 18 } aria-hidden /></button>
                 </header>
 
-                <section aria-label="Projects">
+                { !scoped && <section aria-label="Projects">
                     <h3>Projects</h3>
                     { tree.length ? <ul>
-                        { tree.map( project => <li key={ project.id }>
-                            <label style={ { paddingLeft: `${ .75 + project.depth * 1.1 }rem` } }>
-                                <input type="checkbox" checked={ params.project.includes( project.id ) } onChange={ () => toggle( `project`, project.id ) } />
-                                { project.name }
-                            </label>
-                        </li> ) }
+                        { tree.map( project => {
+                            const implied = picked.implied.has( project.id )
+                            return <li key={ project.id }>
+                                <label style={ { paddingLeft: `${ .75 + project.depth * 1.1 }rem` } } data-implied={ implied || undefined }>
+                                    <input type="checkbox" checked={ implied || picked.project.includes( project.id ) } disabled={ implied } onChange={ () => toggle( `project`, project.id ) } />
+                                    { project.name }
+                                </label>
+                            </li>
+                        } ) }
                     </ul> : <p className="empty">No projects yet.</p> }
-                </section>
+                </section> }
 
                 <section aria-label="Labels">
                     <h3>Labels</h3>
                     { labels.length ? <div className="pills">
-                        { labels.map( ( { id, name } ) => <Pill key={ id } on={ params.label.includes( name ) } onClick={ () => toggle( `label`, name ) }>@{ name }</Pill> ) }
+                        { labels.map( ( { id, name } ) => <Pill key={ id } on={ picked.label.includes( name ) } onClick={ () => toggle( `label`, name ) }>@{ name }</Pill> ) }
                     </div> : <p className="empty">No labels yet.</p> }
                 </section>
 
                 <section aria-label="Priority">
                     <h3>Priority</h3>
                     <div className="pills">
-                        { PRIORITIES.map( value => <Pill key={ value } on={ params.p.includes( value ) } onClick={ () => toggle( `p`, value ) }>p{ value }</Pill> ) }
+                        { PRIORITIES.map( value => <Pill key={ value } on={ picked.p.includes( value ) } onClick={ () => toggle( `p`, value ) }>{ priority_name( value ) }</Pill> ) }
                     </div>
                 </section>
 
                 <section aria-label="Dates">
                     <h3>Date or deadline</h3>
                     <div className="dates">
-                        <label>From<input type="date" value={ params.from ?? `` } max={ params.to ?? undefined } onChange={ ( { target } ) => set( { from: target.value || undefined } ) } /></label>
-                        <label>To<input type="date" value={ params.to ?? `` } min={ params.from ?? undefined } onChange={ ( { target } ) => set( { to: target.value || undefined } ) } /></label>
+                        <label>From<input type="date" value={ picked.from ?? `` } max={ picked.to } onChange={ ( { target } ) => set( { from: target.value || undefined } ) } /></label>
+                        <label>To<input type="date" value={ picked.to ?? `` } min={ picked.from } onChange={ ( { target } ) => set( { to: target.value || undefined } ) } /></label>
                     </div>
                     <div className="pills">
-                        { presets.map( ( [ name, from, to ] ) => <Pill key={ name } on={ ( params.from ?? undefined ) === from && ( params.to ?? undefined ) === to } onClick={ () => set( { from, to } ) }>{ name }</Pill> ) }
+                        { presets.map( ( [ name, from, to ] ) => {
+                            const on = picked.from === from && picked.to === to
+                            return <Pill key={ name } on={ on } onClick={ () => set( on ? { from: undefined, to: undefined } : { from, to } ) }>{ name }</Pill>
+                        } ) }
                     </div>
                 </section>
 
                 <footer>
                     <button type="button" onClick={ clear } disabled={ !active }>Clear all</button>
-                    <button type="button" className="done" onClick={ () => set_open( false ) }>Done</button>
+                    <button type="button" className="done" onClick={ () => set_open( false ) }>Show { count } { count === 1 ? `task` : `tasks` }</button>
                 </footer>
             </Sheet>
         </Modal> }

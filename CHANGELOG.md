@@ -4,6 +4,11 @@
 
 ### Added
 - Horizons filter: one Filter button → projects (incl. subprojects), labels, priorities (p4 = unprioritised), date range on date or deadline (presets: Today, Next 7 days, This month, Overdue). Values OR within a facet, AND across. Lives in the URL; applied facets show as removable chips
+- filter panel: subprojects of a picked project show as included; Done reads "Show N tasks"; empty result explains itself with Clear filter; Projects section hidden on a project's Horizons
+
+### Fixed
+- modals: a caller's key handler no longer replaces the Tab focus trap
+- Horizons filter: junk/unknown URL values (bad dates, deleted labels/projects) are ignored instead of emptying the board; reversed date ranges are swapped
 
 ## 2026-11-29
 

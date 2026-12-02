@@ -58,7 +58,8 @@ const Mover = styled.div`
 
 const Scope = styled.p`
     margin: -.75rem 0 1.25rem; color: var(--muted); font-size: .9rem;
-    a { color: inherit }
+    a, button { color: inherit }
+    button { all: unset; cursor: pointer; text-decoration: underline }
 `
 
 /**
@@ -127,7 +128,8 @@ export default function HorizonsPage() {
         <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide>
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
             { project_id && !project && <Scope>That project no longer exists. <Link to="/horizons">All projects</Link></Scope> }
-            <HorizonFilter state={ filter_state } today={ today } />
+            <HorizonFilter state={ filter_state } today={ today } scoped={ !!project_id } count={ filtered.length } />
+            { filter_state.active > 0 && !filtered.length && <Scope role="status">No tasks match this filter{ filter_state.filter.from || filter_state.filter.to ? ` (a date range hides undated tasks)` : `` }. <button type="button" onClick={ filter_state.clear }>Clear filter</button></Scope> }
             <Board>
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null
