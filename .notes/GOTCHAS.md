@@ -51,3 +51,5 @@
 - Grammar date sources contain capture groups: use named groups when adding groups to a rule regex.
 - Per-device UI prefs live in localStorage keys `dolist:keymap`, `dolist:sidebar`, `dolist:sidebar-collapsed`, `dolist:install-dismissed`; e2e contexts start clean, so tests see defaults.
 - `update_project` returns null on success, else a reason string (`missing|name|cycle|taken`) — not a boolean.
+- Modals rendered inside `Page` inherit its `header` rule (margin-bottom 1.5rem, baseline align): reset margin on a modal's own <header>.
+- URL-backed controlled checkboxes update a tick later (navigate is async): Playwright `.check()` fails → `.click()` + `toBeChecked()`.

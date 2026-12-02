@@ -7,8 +7,9 @@ import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import TaskCard from '../molecules/TaskCard'
+import HorizonFilter, { use_horizon_filter } from '../molecules/HorizonFilter'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { open_tasks } from '../../modules/selectors'
+import { filter_tasks, open_tasks } from '../../modules/selectors'
 import { use_project_scope } from '../../hooks/use_project_scope'
 import { use_app_store } from '../../stores/app'
 import { combo_of } from '../../modules/keymap'
@@ -63,6 +64,7 @@ const Scope = styled.p`
 /**
  * Horizons: the default recipe (rolling lanes, each task once by its soonest date).
  * /horizons/:project_id scopes the board to a project and its subprojects.
+ * The Filter button narrows it by projects, labels, priorities and a date range (all in the URL).
  * Reschedule by dragging (live accept/refuse preview), the card's Move button, or M on a focused card.
  */
 export default function HorizonsPage() {
@@ -77,7 +79,11 @@ export default function HorizonsPage() {
     const { project, ids } = use_project_scope( project_id )
     const scoped = useMemo( () => project_id && !ids ? [] : open_tasks( tasks ).filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
 
-    const { lanes, outside } = useMemo( () => distribute( scoped, recipe, ctx ), [ scoped, recipe, ctx ] )
+    // Filter facets (projects, labels, priorities, date range) narrow the board further; the route scope still applies
+    const filter_state = use_horizon_filter()
+    const filtered = useMemo( () => filter_tasks( scoped, filter_state.filter ), [ scoped, filter_state.filter ] )
+
+    const { lanes, outside } = useMemo( () => distribute( filtered, recipe, ctx ), [ filtered, recipe, ctx ] )
     const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ], [ lanes, outside ] )
 
     const [ dragging, set_dragging ] = useState( null )
@@ -121,6 +127,7 @@ export default function HorizonsPage() {
         <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide>
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
             { project_id && !project && <Scope>That project no longer exists. <Link to="/horizons">All projects</Link></Scope> }
+            <HorizonFilter state={ filter_state } today={ today } />
             <Board>
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null

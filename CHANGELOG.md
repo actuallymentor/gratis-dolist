@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02
+
+### Added
+- Horizons filter: one Filter button → projects (incl. subprojects), labels, priorities (p4 = unprioritised), date range on date or deadline (presets: Today, Next 7 days, This month, Overdue). Values OR within a facet, AND across. Lives in the URL; applied facets show as removable chips
+
 ## 2026-11-29
 
 ### Changed
