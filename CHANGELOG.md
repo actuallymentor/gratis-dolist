@@ -9,6 +9,7 @@
 ### Fixed
 - modals: a caller's key handler no longer replaces the Tab focus trap
 - Horizons filter: junk/unknown URL values (bad dates, deleted labels/projects) are ignored instead of emptying the board; reversed date ranges are swapped
+- Horizons filter: focus moves into the panel on open; dates can be typed digit by digit; editing one bound keeps the other; picking a parent folds in already-picked subprojects; "This month" covers the whole month
 
 ## 2026-11-29
 

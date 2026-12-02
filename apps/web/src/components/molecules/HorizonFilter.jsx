@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import styled from 'styled-components'
 import { Check, SlidersHorizontal, X } from 'lucide-react'
 import { ArrayParam, NumericArrayParam, StringParam, useQueryParams, withDefault } from 'use-query-params'
@@ -27,6 +27,8 @@ const shift = ( iso, days ) => {
     date.setDate( date.getDate() + days )
     return date.toLocaleDateString( `sv` )
 }
+
+const start_of_month = iso => `${ iso.slice( 0, 8 ) }01`
 
 const end_of_month = iso => {
     const date = new Date( `${ iso }T12:00` )
@@ -59,16 +61,20 @@ export const use_horizon_filter = () => {
 
         // URL values are untrusted: unknown (deleted, renamed, junk) values are dropped rather than emptying the board,
         // and every write goes back from these clean lists, so junk never sticks
-        const picked = [ ...new Set( params.project.filter( id => by_id.has( id ) ) ) ]
+        const known = [ ...new Set( params.project.filter( id => by_id.has( id ) ) ) ]
         const labels = [ ...new Set( params.label.map( name => label_of.get( `${ name ?? `` }`.toLowerCase() ) ).filter( Boolean ) ) ]
         const priorities = [ ...new Set( params.p.filter( value => PRIORITIES.includes( value ) ) ) ]
         const [ start, end ] = [ valid_date( params.from ), valid_date( params.to ) ]
         const [ from, to ] = start && end && start > end ? [ end, start ] : [ start, end ] // reversed range = swapped
+
+        // A picked project brings its subprojects: those show as implied (checked, locked), and a pick already
+        // covered by a picked ancestor is folded into it, so chips and checkboxes never disagree
+        const implied = new Set( known.flatMap( id => [ ...project_subtree( projects, id ) ].filter( sub => sub !== id ) ) )
+        const picked = known.filter( id => !implied.has( id ) )
+        const project_ids = picked.length ? new Set( [ ...picked, ...implied ] ) : null
+
         const clean = { project: picked, label: labels, p: priorities }
 
-        // A picked project brings its subprojects; those show as implied in the modal
-        const project_ids = picked.length ? new Set( picked.flatMap( id => [ ...project_subtree( projects, id ) ] ) ) : null
-        const implied = new Set( [ ...project_ids ?? [] ].filter( id => !picked.includes( id ) ) )
 
         const set = patch => set_params( patch, `replaceIn` )
         const without = ( key, value ) => set( { [ key ]: clean[ key ].filter( item => item !== value ) } )
@@ -146,6 +152,24 @@ const Sheet = styled.div`
     .close:hover, .close:focus-visible { background: var(--sunk) }
 `
 
+/**
+ * Date input with a local draft: typing passes through partial values (`0002-12-03` while the year is typed),
+ * so only complete, plausible dates reach the URL. Clearing commits at once.
+ */
+const DateField = ( { label, value, on_commit, ...props } ) => {
+
+    const [ draft, set_draft ] = useState( value ?? `` )
+    useEffect( () => set_draft( value ?? `` ), [ value ] )
+
+    const on_change = ( { target } ) => {
+        set_draft( target.value )
+        if( !target.value ) on_commit( undefined )
+        else if( valid_date( target.value ) && target.value >= `1900` ) on_commit( target.value )
+    }
+
+    return <label>{ label }<input type="date" value={ draft } onChange={ on_change } { ...props } /></label>
+}
+
 const Pill = ( { on, children, ...props } ) => <button type="button" aria-pressed={ on } { ...props }>
     { on && <Check size={ 14 } strokeWidth={ 2 } aria-hidden /> }{ children }
 </button>
@@ -163,7 +187,7 @@ export default function HorizonFilter( { state, today, scoped, count } ) {
     const presets = [
         [ `Today`, today, today ],
         [ `Next 7 days`, today, shift( today, 6 ) ],
-        [ `This month`, today, end_of_month( today ) ],
+        [ `This month`, start_of_month( today ), end_of_month( today ) ],
         [ `Overdue`, undefined, shift( today, -1 ) ],
     ]
 
@@ -184,7 +208,7 @@ export default function HorizonFilter( { state, today, scoped, count } ) {
             <Sheet>
                 <header>
                     <h2>Filter</h2>
-                    <button className="close" onClick={ () => set_open( false ) } aria-label="Close filter"><X size={ 18 } aria-hidden /></button>
+                    <button className="close" onClick={ () => set_open( false ) } aria-label="Close filter" autoFocus><X size={ 18 } aria-hidden /></button>
                 </header>
 
                 { !scoped && <section aria-label="Projects">
@@ -219,8 +243,8 @@ export default function HorizonFilter( { state, today, scoped, count } ) {
                 <section aria-label="Dates">
                     <h3>Date or deadline</h3>
                     <div className="dates">
-                        <label>From<input type="date" value={ picked.from ?? `` } max={ picked.to } onChange={ ( { target } ) => set( { from: target.value || undefined } ) } /></label>
-                        <label>To<input type="date" value={ picked.to ?? `` } min={ picked.from } onChange={ ( { target } ) => set( { to: target.value || undefined } ) } /></label>
+                        <DateField label="From" value={ picked.from } max={ picked.to } on_commit={ from => set( { from, to: picked.to } ) } />
+                        <DateField label="To" value={ picked.to } min={ picked.from } on_commit={ to => set( { from: picked.from, to } ) } />
                     </div>
                     <div className="pills">
                         { presets.map( ( [ name, from, to ] ) => {
@@ -231,7 +255,7 @@ export default function HorizonFilter( { state, today, scoped, count } ) {
                 </section>
 
                 <footer>
-                    <button type="button" onClick={ clear } disabled={ !active }>Clear all</button>
+                    <button type="button" onClick={ clear }>Clear all</button>
                     <button type="button" className="done" onClick={ () => set_open( false ) }>Show { count } { count === 1 ? `task` : `tasks` }</button>
                 </footer>
             </Sheet>

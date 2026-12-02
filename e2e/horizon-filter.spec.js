@@ -17,6 +17,7 @@ test( `horizons filter narrows by project, label, priority and dates`, async ( {
     // Project facet
     await bar( page ).getByRole( `button`, { name: /^Filter/ } ).click()
     const sheet = page.getByRole( `dialog`, { name: `Filter Horizons` } )
+    await expect( sheet.getByRole( `button`, { name: `Close filter` } ) ).toBeFocused() // focus moves in: Escape/Tab work at once
     await sheet.getByRole( `checkbox`, { name: `Home` } ).click()
     await expect( sheet.getByRole( `checkbox`, { name: `Home` } ) ).toBeChecked()
     await expect( card( page, `Garden plan` ) ).toBeVisible()
@@ -53,7 +54,7 @@ test( `horizons filter narrows by project, label, priority and dates`, async ( {
     await expect( card( page, `Loose idea` ) ).toBeVisible()
 } )
 
-test( `horizons filter ignores junk URL values and explains an empty board`, async ( { page } ) => {
+test( `horizons filter ignores junk URL values and explains an empty board`, async ( { page, browserName } ) => {
 
     await page.goto( `/horizons` )
     await add( page, `Loose idea` )
@@ -67,6 +68,20 @@ test( `horizons filter ignores junk URL values and explains an empty board`, asy
     await page.goto( `/horizons?from=2026-12-09&to=2026-12-02` )
     await expect( bar( page ).getByRole( `button`, { name: /Remove filter Dec 2 – Dec 9/ } ) ).toBeVisible()
     await expect( page.getByRole( `status` ).filter( { hasText: `No tasks match` } ) ).toBeVisible()
+
+    // Editing one bound keeps the other (normalised) bound
+    await bar( page ).getByRole( `button`, { name: /^Filter/ } ).click()
+    await page.getByLabel( `From`, { exact: true } ).fill( `2026-12-03` )
+    await expect( bar( page ).getByRole( `button`, { name: /Remove filter Dec 3 – Dec 9/ } ) ).toBeVisible()
+
+    // Typing a date digit by digit (Chromium segments emit partial years like 0002-…; they stay in the field, not the URL)
+    if( browserName === `chromium` ) {
+        await page.getByLabel( `To`, { exact: true } ).fill( `` )
+        await page.getByLabel( `To`, { exact: true } ).click()
+        await page.keyboard.type( `12312026` )
+        await expect( bar( page ).getByRole( `button`, { name: /Remove filter Dec 3 – Dec 31/ } ) ).toBeVisible()
+    }
+    await page.keyboard.press( `Escape` )
     await page.getByRole( `button`, { name: `Clear filter` } ).click()
     await expect( card( page, `Loose idea` ) ).toBeVisible()
 } )
