@@ -102,7 +102,7 @@ export const suggestions = ( partial, { projects = [], labels = [], limit = 6 } 
     }
 
     // A finished term stays first (Enter keeps #Work, not #Work/Clients); alone, it needs no list
-    const exact = ( [ term ] ) => term.toLowerCase() === base
+    const exact = ( [ term, , , names = [] ] ) => term.toLowerCase() === base || names.some( name => `${ term[ 0 ] }${ name }`.toLowerCase() === base )
     const found = candidates.filter( matches ).sort( ( a, b ) => exact( b ) - exact( a ) )
     if( found.length === 1 && exact( found[ 0 ] ) ) return []
 

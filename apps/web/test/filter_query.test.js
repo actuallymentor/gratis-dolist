@@ -49,6 +49,7 @@ describe( `suggestions`, () => {
         expect( inserts( `has:d` ) ).toEqual( [ `has:due`, `has:deadline` ] )
         expect( inserts( `p` ) ).toEqual( [ `p1`, `p2`, `p3`, `p4` ] )
         expect( inserts( `#work` ) ).toEqual( [ `#Work`, `#Work/Clients` ] ) // the finished name stays first
+        expect( inserts( `#clients` ) ).toEqual( [] ) // its own name is finished too
     } )
 
     it( `! negates the suggestion and its hint; a bare ! offers the has: terms`, () => {
