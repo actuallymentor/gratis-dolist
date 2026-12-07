@@ -55,3 +55,7 @@
 - WebKit e2e locally needs `sudo npx playwright install-deps webkit` (missing libgstreamer otherwise; all iphone tests fail in 1 ms).
 - **Debounced URL writes must never flush on unmount** (the router already moved: the write lands in the next view's URL). Commit on blur/clicks instead; reset drafts on pathname change (`use_filter`).
 - New keymap defaults must not steal keys from saved bindings (`read_keymap` leaves them unbound).
+- Modals rendered inside `Page` inherit its `header` rule (margin-bottom 1.5rem, baseline align): reset margin on a modal's own <header>.
+- URL-backed controlled checkboxes update a tick later (navigate is async): Playwright `.check()` fails → `.click()` + `toBeChecked()`.
+- `Modal` spreads props onto the dialog; it now composes `onKeyDown` with the Tab trap. Any other handler prop placed before `...props` there would still be overridable.
+- Chromium `<input type=date>` emits partial values while typing (`0002-12-03` after the first year digit). URL-controlled date inputs must buffer a local draft and commit only plausible dates. WebKit e2e can't segment-type dates: gate such steps to chromium.
