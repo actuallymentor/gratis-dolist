@@ -53,7 +53,7 @@ export const use_shortcuts = () => {
             const actions = {
                 search: () => navigate( `/search` ),
                 add: () => open_quick_add( true ),
-                filter: () => set_filter_open( !use_app_store.getState().filter_open ),
+                filter: () => document.getElementById( `filter-toggle` ) && set_filter_open( !use_app_store.getState().filter_open ), // only views with a filter bar
                 next: () => move( 1 ),
                 previous: () => move( -1 ),
                 complete,

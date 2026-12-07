@@ -87,7 +87,7 @@ export default function LabelPage() {
     const label = labels.find( row => row.id === id )
     const filter = use_filter()
     const all = useMemo( () => label ? label_tasks( tasks, label.name ) : [], [ tasks, label ] )
-    const shown = useMemo( () => all.filter( filter.search.fn ), [ all, filter.search ] )
+    const shown = useMemo( () => all.filter( filter.fn ), [ all, filter.fn ] )
 
     if( !label ) return <Page title="Label">
         <EmptyState icon={ AtSign } title="Label not found">It may have been deleted. <Link to="/labels">All labels</Link></EmptyState>

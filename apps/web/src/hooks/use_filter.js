@@ -1,40 +1,74 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { StringParam, useQueryParam, withDefault } from 'use-query-params'
 import { compile_search } from '@dolist/core'
 import { use_labels, use_projects } from '@dolist/store/react'
 import { use_today } from './use_today'
 import { use_app_store } from '../stores/app'
 
+// URL writes wait for a typing pause: each one is a router navigation (and Safari throttles replaceState)
+const URL_DELAY = 300
+
+// A parser throw must never blank the view (the query sits in a shareable URL): fall back to "no filter"
+const safe_compile = ( query, ctx ) => {
+    try {
+        return compile_search( query, ctx )
+    } catch ( error ) {
+        console.error( `Filter query failed to compile`, error )
+        return { spans: [ { type: `ignored`, start: 0, end: query.length, unknown: true } ], words: [], terms: 0, empty: true, fn: () => true }
+    }
+}
+
 /**
  * A view's shorthand filter, kept in the URL (?q=) so filtered views survive reloads and links.
  * The view's default query is left out of the URL; clearing it to nothing writes `?q=`.
  * @param {string} [fallback] - the view's default query (Triage: `!has:due !has:deadline`)
- * @returns {{ q: string, set_q: Function, fallback: string, search: object, open: boolean, set_open: Function }}
- *   search = compile_search result ( fn, spans, terms, empty )
+ * @returns {{ q: string, set_q: Function, commit: Function, fallback: string, differs: boolean, search: object, fn: Function, open: boolean, set_open: Function }}
+ *   search = compile_search of what's typed (highlights, count); fn = the same filter, deferred so typing never waits on the list;
+ *   commit = write a pending edit to the URL now (field blur)
  */
 export const use_filter = ( fallback = `` ) => {
 
     const [ param, set_param ] = useQueryParam( `q`, withDefault( StringParam, fallback ) )
-
-    // Typing reads local state: router navigations run as transitions, so a field fed straight from the URL drops keystrokes.
-    // The URL follows every edit; outside URL changes (back/forward, links) are adopted
-    const [ q, set_local ] = useState( param )
-    const written = useRef( param )
-    useEffect( () => {
-        if( param === written.current ) return
-        written.current = param
-        set_local( param )
-    }, [ param ] )
     const projects = use_projects()
     const labels = use_labels()
     const today = use_today()
 
-    const search = useMemo( () => compile_search( q, { today, projects, labels: labels.map( ( { name } ) => name ) } ), [ q, today, projects, labels ] )
-    const set_q = value => {
-        written.current = value
-        set_local( value )
-        set_param( value === fallback ? undefined : value, `replaceIn` )
+    // Typing reads local state; the URL follows after a pause. Outside URL changes (back/forward, links) are adopted
+    const [ q, set_local ] = useState( param )
+    const written = useRef( param )
+    const timer = useRef( null )
+    const flush = useRef( null )
+
+    useEffect( () => {
+        if( param === written.current ) return
+        clearTimeout( timer.current )
+        flush.current = null
+        written.current = param
+        set_local( param )
+    }, [ param ] )
+
+    // Unmount = already navigated: writing now would land in the next view's URL. The field commits on blur instead
+    useEffect( () => () => clearTimeout( timer.current ), [] )
+    const commit = () => {
+        clearTimeout( timer.current )
+        flush.current?.()
     }
+
+    const set_q = value => {
+        set_local( value )
+        clearTimeout( timer.current )
+        flush.current = () => {
+            flush.current = null
+            written.current = value
+            set_param( value === fallback ? undefined : value, `replaceIn` )
+        }
+        timer.current = setTimeout( () => flush.current?.(), URL_DELAY )
+    }
+
+    const ctx = useMemo( () => ( { today, projects, labels: labels.map( ( { name } ) => name ) } ), [ today, projects, labels ] )
+    const search = useMemo( () => safe_compile( q, ctx ), [ q, ctx ] )
+    const deferred = useDeferredValue( q )
+    const { fn } = useMemo( () => deferred === q ? search : safe_compile( deferred, ctx ), [ deferred, q, search, ctx ] )
 
     // Expanded state is global (F key works from anywhere) but each view starts calm
     const open = use_app_store( state => state.filter_open )
@@ -44,5 +78,5 @@ export const use_filter = ( fallback = `` ) => {
         return () => set_open( false )
     }, [ set_open ] )
 
-    return { q, set_q, fallback, search, open, set_open }
+    return { q, set_q, commit, fallback, differs: q !== fallback, search, fn, open, set_open }
 }

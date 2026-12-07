@@ -9,7 +9,7 @@
 - phones: `! # @ has:` key row under the filter field
 
 ### Changed
-- Triage toggles replaced by the default query `!has:due !has:deadline` (Reset returns to it); old `?no_date=` links fall back to the default
+- Triage toggles replaced by the default query `!has:due !has:deadline` (Reset returns to it); old `?no_date=` / `?no_project=` links are translated into the matching query
 - Search uses the same bar (autocomplete, ⓘ, `!`, `has:`); query in `?q=` everywhere
 
 ## 2026-11-29

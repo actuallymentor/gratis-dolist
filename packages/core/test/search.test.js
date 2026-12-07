@@ -61,7 +61,7 @@ describe( `compile_search`, () => {
         expect( find( `has:time` ) ).toEqual( [ `g`, `h`, `i` ] )
         expect( find( `has:notes` ) ).toEqual( [ `e` ] )
         expect( find( `has:date` ) ).toEqual( find( `has:due` ) )
-        expect( find( `has:nonsense` ) ).toEqual( [] )
+        expect( find( `has:nonsense` ) ).toHaveLength( tasks.length ) // half-typed / unknown field: no constraint yet
     } )
 
     it( `!#project, !@label, !recurring, !word`, () => {
@@ -87,5 +87,37 @@ describe( `compile_search`, () => {
         expect( terms ).toBe( 3 )
         expect( empty ).toBe( false )
         expect( compile_search( `!has:due`, { today } ).empty ).toBe( false )
+    } )
+
+    it( `hostile and half-typed input never throws`, () => {
+        const quoted = [ ...projects, { id: `x`, name: `My !x` } ]
+        const run = query => compile_search( query, { today, projects: quoted, labels } )
+        for( const query of [ `has:__proto__`, `!has:__proto__`, `has:constructor`, `!#"a !b"`, `!@"x !y"`, `#"abc !x`, `!`, `! !`, `!!`, `has:`, `!has:`, `#"Ops has:due"` ] ) {
+            expect( () => tasks.filter( run( query ).fn ), query ).not.toThrow()
+        }
+        expect( tasks.filter( run( `has:__proto__` ).fn ) ).toHaveLength( tasks.length )
+        expect( run( `!` ).empty ).toBe( true )
+        expect( tasks.filter( run( `!#"My !x"` ).fn ) ).toHaveLength( tasks.length ) // nothing is in My !x
+        expect( run( `#"My !x"` ).spans.some( ( { type } ) => type === `not` ) ).toBe( false )
+    } )
+
+    it( `overlong queries are cut at a word and the tail is flagged`, () => {
+        const long = `${ `!a `.repeat( 2000 ) }tail`
+        const started = performance.now()
+        const { spans } = compile_search( long, { today } )
+        expect( performance.now() - started ).toBeLessThan( 500 )
+        const ignored = spans.find( ( { type } ) => type === `ignored` )
+        expect( ignored.end ).toBe( long.length )
+        expect( long[ ignored.start ] ).toBe( ` ` )
+    } )
+
+    it( `10k tasks filter well inside a frame budget`, () => {
+        const many = Array.from( { length: 10_000 }, ( _, index ) => ( { id: `${ index }`, title: `Task ${ index } café`, notes: index % 3 ? `` : `some notes`, priority: index % 4 + 1, project_id: index % 2 ? `w` : null, scheduled: index % 5 ? null : `2026-11-25` } ) )
+        const search = compile_search( `!#work !has:due p1 p2 cafe`, { today, projects, labels } )
+        many.filter( search.fn ) // warm the fold cache, as a re-render would find it
+        const started = performance.now()
+        const hits = many.filter( search.fn )
+        expect( performance.now() - started ).toBeLessThan( 50 )
+        expect( hits.length ).toBeGreaterThan( 0 )
     } )
 } )

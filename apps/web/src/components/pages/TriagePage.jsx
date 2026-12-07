@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { useSearchParams } from 'react-router'
 import { ListFilter } from 'lucide-react'
 import { use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
@@ -12,6 +13,12 @@ import { open_tasks, triage_tasks } from '../../modules/selectors'
 // Default: nothing dated yet (projects welcome). Was the "No date" + "No deadline" toggles; add !has:project for "No project"
 export const TRIAGE_QUERY = `!has:due !has:deadline`
 
+// Links from the old toggles (?no_date=1&no_project=0) become the matching query, once
+const LEGACY = [ [ `no_date`, `!has:due` ], [ `no_deadline`, `!has:deadline` ], [ `no_project`, `!has:project` ] ]
+const legacy_query = params => LEGACY.some( ( [ key ] ) => params.has( key ) )
+    ? LEGACY.filter( ( [ key ] ) => params.has( key ) ? params.get( key ) === `1` : key !== `no_project` ).map( ( [ , term ] ) => term ).join( ` ` )
+    : null
+
 /**
  * Triage: open tasks through a shorthand filter that starts at TRIAGE_QUERY. Edits live in the URL (?q=); Reset returns to the default.
  */
@@ -20,7 +27,17 @@ export default function TriagePage() {
     const tasks = use_tasks()
     const { today, on_complete, on_open } = use_task_actions()
     const filter = use_filter( TRIAGE_QUERY )
-    const shown = useMemo( () => triage_tasks( tasks, filter.search.fn ), [ tasks, filter.search ] )
+
+    const [ params, set_params ] = useSearchParams()
+    useEffect( () => {
+        const query = legacy_query( params )
+        if( query === null ) return
+        LEGACY.forEach( ( [ key ] ) => params.delete( key ) )
+        if( query === TRIAGE_QUERY ) params.delete( `q` )
+        else params.set( `q`, query )
+        set_params( params, { replace: true } )
+    }, [ params, set_params ] )
+    const shown = useMemo( () => triage_tasks( tasks, filter.fn ), [ tasks, filter.fn ] )
     const total = useMemo( () => open_tasks( tasks ).length, [ tasks ] )
 
     return <Page title="Triage" actions={ <FilterButton filter={ filter } /> }>

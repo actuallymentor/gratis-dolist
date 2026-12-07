@@ -60,6 +60,7 @@ const Mover = styled.div`
 const Scope = styled.p`
     margin: -.75rem 0 1.25rem; color: var(--muted); font-size: .9rem;
     a { color: inherit }
+    .link { all: unset; cursor: pointer; text-decoration: underline }
 `
 
 /**
@@ -81,7 +82,7 @@ export default function HorizonsPage() {
 
     // Shorthand filter (?q=) narrows the board; lanes and moves are unchanged
     const filter = use_filter()
-    const filtered = useMemo( () => scoped.filter( filter.search.fn ), [ scoped, filter.search ] )
+    const filtered = useMemo( () => scoped.filter( filter.fn ), [ scoped, filter.fn ] )
 
     const { lanes, outside } = useMemo( () => distribute( filtered, recipe, ctx ), [ filtered, recipe, ctx ] )
     const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ], [ lanes, outside ] )
@@ -128,6 +129,11 @@ export default function HorizonsPage() {
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
             { project_id && !project && <Scope>That project no longer exists. <Link to="/horizons">All projects</Link></Scope> }
             <FilterBar filter={ filter } shown={ filtered.length } total={ scoped.length } />
+            { scoped.length > 0 && !filtered.length && <Scope>Nothing on the board matches “{ filter.q }”. <button type="button" className="link" onClick={ () => {
+                filter.set_q( filter.fallback )
+                filter.commit()
+            } }
+            >Clear filter</button></Scope> }
             <Board>
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null

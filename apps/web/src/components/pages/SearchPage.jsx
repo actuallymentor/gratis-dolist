@@ -17,10 +17,10 @@ export default function SearchPage() {
     const tasks = use_tasks()
     const { today, on_complete, on_open } = use_task_actions()
     const filter = use_filter()
-    const { search, q } = filter
+    const { search, q, fn } = filter
 
     // Completed ones live in Completed (with Reopen)
-    const results = useMemo( () => search.empty ? [] : tasks.filter( task => !task.completed_at && !task.deleted_at && search.fn( task ) ), [ tasks, search ] )
+    const results = useMemo( () => search.empty ? [] : tasks.filter( task => !task.completed_at && !task.deleted_at && fn( task ) ), [ tasks, search.empty, fn ] )
 
     return <Page title="Search">
         <FilterBar filter={ filter } always_open label="Search" placeholder={ `Search… try "#work by next week" or "!has:deadline p1"` } enterKeyHint="search" />

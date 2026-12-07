@@ -9,6 +9,13 @@ import { parse_quick_add } from './grammar.js'
 
 const fold = text => `${ text ?? `` }`.normalize( `NFD` ).replace( /\p{M}/gu, `` ).toLowerCase()
 
+// Folded title + notes per task row: rows are replaced on edit, so the cache clears itself
+const haystacks = new WeakMap()
+const haystack_of = item => {
+    if( !haystacks.has( item ) ) haystacks.set( item, fold( `${ item.title } ${ item.notes ?? `` }` ) )
+    return haystacks.get( item )
+}
+
 // Period phrases cover their period: "next week" the whole week, "next month" the month, "this weekend" Sat–Sun.
 // Everything else ("in 1 week", "fri") is the one day it resolves to
 const period_of = ( { raw, value }, week_start ) => {
@@ -67,7 +74,8 @@ const compile_terms = ( query = ``, { today, week_start = 1, projects = [], labe
         if( !deadlines.every( cutoff => before_cutoff( item, cutoff ) ) ) return false
         if( !times.every( time => item.time === time || item.deadline_time === time ) ) return false
         if( recurring && !item.recur ) return false
-        const haystack = fold( `${ item.title } ${ item.notes ?? `` }` )
+        if( !words.length ) return true
+        const haystack = haystack_of( item )
         return words.every( word => haystack.includes( word ) )
     }
 
@@ -92,8 +100,20 @@ const FILTER_TERM = /(?<=^|\s)(!?)(has:(\S*)|recurring)(?=$|\s)/gi
 // A negation mark: ! before anything but a digit or space (!1 is priority 1; !!1 negates it)
 const NOT_MARK = /(?<=^|\s)!(?=[^\s\d])/g
 
+// A lone ! (nothing after it yet) means nothing
+const LONE_NOT = /(?<=^|\s)!+(?=$|\s)/g
+
+// Quoted runs (#"Two words", "kept text"); an unclosed quote runs to the end
+const QUOTED = /["“][^"”]*(?:["”]|$)/g
+
+// Longer queries are cut at a word boundary: each ! re-parses its tail, so cost grows with length × marks
+export const MAX_QUERY = 500
+
 // Blank out [start, end) so later parses keep the same offsets
 const blank = ( text, start, end ) => text.slice( 0, start ) + ` `.repeat( end - start ) + text.slice( end )
+
+// The query with quoted runs masked (same length, no spaces or marks inside): ! and has: inside names stay names
+const mask_quotes = text => text.replace( QUOTED, run => `_`.repeat( run.length ) )
 
 /**
  * Compiles a shorthand filter / search query: quick-add grammar, has: terms, `!` negation. Space = and; plain priorities = any of.
@@ -104,40 +124,53 @@ const blank = ( text, start, end ) => text.slice( 0, start ) + ` `.repeat( end -
  */
 export const compile_search = ( query = ``, ctx = {} ) => {
 
-    let rest = query
-    const checks = []
     const spans = []
+    const checks = []
 
-    // 1. has:x / recurring
-    for( const match of query.matchAll( FILTER_TERM ) ) {
-        const [ whole, not, , field ] = match
+    // Overlong: drop the tail at a word boundary, flagged so the field shows it was ignored
+    if( query.length > MAX_QUERY ) {
+        const cut = query.lastIndexOf( ` `, MAX_QUERY ) > 0 ? query.lastIndexOf( ` `, MAX_QUERY ) : MAX_QUERY
+        spans.push( { type: `ignored`, start: cut, end: query.length, unknown: true } )
+        query = query.slice( 0, cut )
+    }
+
+    let rest = query
+
+    // 1. has:x / recurring (an empty or half-typed field constrains nothing yet)
+    for( const match of mask_quotes( query ).matchAll( FILTER_TERM ) ) {
+        const [ whole, not, , raw ] = match
         const start = match.index + not.length
-        const known = field === undefined || field.toLowerCase() in HAS_FIELDS
-        const test = field === undefined ? task => !!task.recur : known ? HAS_FIELDS[ field.toLowerCase() ] : () => false
+        const field = raw?.toLowerCase()
+        const known = raw === undefined || Object.hasOwn( HAS_FIELDS, field )
         if( not ) spans.push( { type: `not`, start: match.index, end: start } )
         spans.push( { type: `filter`, start, end: match.index + whole.length, ...!known && { unknown: true } } )
-        checks.push( not && known ? task => !test( task ) : test )
+        if( known ) {
+            const test = raw === undefined ? task => !!task.recur : HAS_FIELDS[ field ]
+            checks.push( not ? task => !test( task ) : test )
+        }
         rest = blank( rest, match.index, match.index + whole.length )
     }
 
     // 2. !term: the grammar term (or word) right after the mark, compiled alone and flipped
-    for( const match of [ ...rest.matchAll( NOT_MARK ) ] ) {
+    for( const match of [ ...mask_quotes( rest ).matchAll( NOT_MARK ) ] ) {
+        if( rest[ match.index ] !== `!` ) continue // swallowed by an earlier negated term
         const start = match.index + 1
         const head = parse_quick_add( rest.slice( start ), ctx ).spans.find( span => span.start === 0 && span.type !== `literal` )
-        const end = start + ( head ? head.end : rest.slice( start ).match( /^\S+/ )[ 0 ].length )
+        const word = rest.slice( start ).match( /^\S+/ )?.[ 0 ] ?? ``
+        const end = start + ( head ? head.end : word.length )
+        if( end === start ) continue
         const negated = compile_terms( rest.slice( start, end ), ctx )
         spans.push( { type: `not`, start: match.index, end: start }, ...negated.spans.map( span => ( { ...span, start: span.start + start, end: span.end + start } ) ) )
         checks.push( task => !negated.fn( task ) )
         rest = blank( rest, match.index, end )
     }
+    for( const match of [ ...mask_quotes( rest ).matchAll( LONE_NOT ) ] ) rest = blank( rest, match.index, match.index + match[ 0 ].length )
 
     // 3. Everything else, as before
     const positive = compile_terms( rest, ctx )
     spans.push( ...positive.spans )
     const terms = checks.length + positive.spans.filter( ( { type } ) => type !== `literal` ).length + positive.words.length
+    const fn = terms ? task => positive.fn( task ) && checks.every( check => check( task ) ) : () => true
 
-    return {
-        spans, words: positive.words, terms, empty: !terms,
-        fn: task => positive.fn( task ) && checks.every( check => check( task ) ),
-    }
+    return { spans, words: positive.words, terms, empty: !terms, fn }
 }

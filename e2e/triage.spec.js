@@ -23,6 +23,7 @@ test( `triage: undated by default; the filter query narrows / widens it and stic
     // Collapsed: the default query is spelled out, nothing to reset
     await expect( page.getByRole( `button`, { name: `Edit filter !has:due !has:deadline` } ) ).toBeVisible()
     await expect( page.getByRole( `button`, { name: `Reset` } ) ).toHaveCount( 0 )
+    await expect( page.getByRole( `button`, { name: /^Filter/ } ) ).not.toContainText( `2` ) // the default isn't "your" filter
 
     await page.getByRole( `button`, { name: /^Filter/ } ).click()
     await field( page ).fill( `!has:deadline` )
@@ -31,6 +32,7 @@ test( `triage: undated by default; the filter query narrows / widens it and stic
     await field( page ).fill( `!has:project` )
     await expect( card( page, `Report` ) ).toBeVisible()
     await expect( card( page, `Garden plan` ) ).toHaveCount( 0 )
+    await expect( page ).toHaveURL( /q=%21has%3Aproject|q=!has:project/ ) // written after a typing pause
 
     await page.reload()
     await expect( page.getByRole( `button`, { name: `Edit filter !has:project` } ) ).toBeVisible()
@@ -38,6 +40,22 @@ test( `triage: undated by default; the filter query narrows / widens it and stic
     await page.getByRole( `button`, { name: `Reset` } ).click()
     await expect( card( page, `Dentist` ) ).toHaveCount( 0 )
     await expect( card( page, `Garden plan` ) ).toBeVisible()
+
+    // Emptied completely: everything shows, and Reset is still there to get back
+    await page.getByRole( `button`, { name: /^Filter/ } ).click()
+    await field( page ).fill( `` )
+    await field( page ).press( `Enter` )
+    await expect( card( page, `Report` ) ).toBeVisible()
+    await expect( page.getByText( /default filter off/ ) ).toBeVisible()
+    await page.getByRole( `button`, { name: `Reset` } ).click()
+    await expect( card( page, `Report` ) ).toHaveCount( 0 )
+
+    // Links from the old toggles still mean what they said
+    await page.goto( `/triage?no_date=0&no_project=1` )
+    await expect( page ).toHaveURL( /q=/ )
+    await expect( card( page, `Dentist` ) ).toBeVisible()
+    await expect( card( page, `Garden plan` ) ).toHaveCount( 0 )
+    await expect( card( page, `Report` ) ).toHaveCount( 0 )
 } )
 
 test( `filter bar: autocomplete, GUI, help, F and Escape`, async ( { page } ) => {
@@ -72,6 +90,19 @@ test( `filter bar: autocomplete, GUI, help, F and Escape`, async ( { page } ) =>
     await expect( field( page ) ).toHaveValue( `#Home !recurring !has:deadline` )
     await page.getByRole( `group`, { name: `Priority` } ).getByRole( `button`, { name: /Priority 1/ } ).click()
     await expect( field( page ) ).toHaveValue( `#Home !recurring !has:deadline p1` )
+
+    // A plain word + Enter is never hijacked by a suggestion (to → today); Enter collapses to the list
+    await field( page ).press( `End` )
+    await field( page ).pressSequentially( ` to` )
+    await expect( page.getByRole( `option`, { name: /today/ } ) ).toBeVisible()
+    await page.keyboard.press( `Enter` )
+    await expect( field( page ) ).toHaveCount( 0 )
+    await expect( page.getByRole( `button`, { name: /^Edit filter .* to$/ } ) ).toBeVisible()
+    await page.getByRole( `button`, { name: /^Edit filter/ } ).click()
+    await field( page ).press( `End` )
+    await field( page ).press( `Backspace` )
+    await field( page ).press( `Backspace` )
+    await field( page ).press( `Backspace` )
 
     // ⓘ explains the syntax
     await page.getByRole( `button`, { name: `Filter syntax` } ).click()

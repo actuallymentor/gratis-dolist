@@ -1,6 +1,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { Info, ListFilter, SlidersHorizontal, X } from 'lucide-react'
+import { MAX_QUERY } from '@dolist/core'
 import { use_labels, use_projects } from '@dolist/store/react'
 import ShorthandField, { segments_of } from '../atoms/ShorthandField'
 import FilterHelp from './FilterHelp'
@@ -27,10 +28,13 @@ export const FILTER_BUTTON_ID = `filter-toggle`
  * @param {{ filter: ReturnType<import('../../hooks/use_filter').use_filter> }} props
  */
 export const FilterButton = ( { filter } ) => {
-    const { open, set_open, search } = filter
-    return <Toggle id={ FILTER_BUTTON_ID } type="button" aria-expanded={ open } data-active={ search.terms > 0 || undefined } onClick={ () => set_open( !open ) }>
+    const { open, set_open, search, differs } = filter
+
+    // The badge means "you narrowed this view": a view's own default (Triage) doesn't count
+    const count = differs ? search.terms : 0
+    return <Toggle id={ FILTER_BUTTON_ID } type="button" aria-expanded={ open } data-active={ count > 0 || undefined } onClick={ () => set_open( !open ) }>
         <ListFilter size={ 17 } strokeWidth={ 1.5 } aria-hidden />Filter
-        { search.terms > 0 && <span className="count" aria-label={ `${ search.terms } active` }>{ search.terms }</span> }
+        { count > 0 && <span className="count" aria-label={ `${ count } active` }>{ count }</span> }
     </Toggle>
 }
 
@@ -152,8 +156,14 @@ const Highlighted = ( { value, spans } ) => segments_of( value, spans ).map( ( {
  */
 export default function FilterBar( { filter, shown, total, always_open = false, label = `Filter`, placeholder = `Filter… try #work, p1, !has:deadline`, ...field_props } ) {
 
-    const { q, set_q, fallback, search } = filter
+    const { q, set_q, commit, fallback, differs, search } = filter
     const open = always_open || filter.open
+
+    // Clicks (GUI, Reset) write the URL at once; typing waits for a pause (use_filter)
+    const apply = value => {
+        set_q( value )
+        commit()
+    }
 
     const projects = use_projects()
     const labels = use_labels()
@@ -164,6 +174,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     const list_id = useId()
     const [ caret, set_caret ] = useState( null ) // null = autocomplete hidden
     const [ active, set_active ] = useState( 0 )
+    const [ arrowed, set_arrowed ] = useState( false ) // Enter only takes a suggestion you looked at (or a #/@/!/has: term)
     const [ help, set_help ] = useState( false )
     const [ gui, set_gui ] = useState( false )
 
@@ -186,39 +197,50 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     // Accessory keys insert at the caret, spaced off a previous word
     const insert = key => {
         const at = input.current?.selectionStart ?? q.length
-        const spaced = at > 0 && !/\s/.test( q[ at - 1 ] ) && key !== `!` ? ` ${ key }` : key
+        const spaced = at > 0 && !/\s/.test( q[ at - 1 ] ) ? ` ${ key }` : key
         set_q( q.slice( 0, at ) + spaced + q.slice( at ) )
         place_caret( at + spaced.length )
     }
 
-    const close = () => {
+    // Collapse to the summary; focus = the Filter button (Escape) or the first task, so j/k carry on (Enter)
+    const close = to_list => {
+        commit()
         filter.set_open( false )
-        requestAnimationFrame( () => document.getElementById( FILTER_BUTTON_ID )?.focus() )
+        requestAnimationFrame( () => ( to_list && document.querySelector( `[data-task-id] .title` ) || document.getElementById( FILTER_BUTTON_ID ) )?.focus() )
     }
 
     const on_key = event => {
+        const deliberate = arrowed || /^(?:!|#|@|has:)/i.test( term?.text ?? `` )
         if( options.length && [ `ArrowDown`, `ArrowUp` ].includes( event.key ) ) {
             event.preventDefault()
+            set_arrowed( true )
             set_active( ( current + ( event.key === `ArrowDown` ? 1 : -1 ) + options.length ) % options.length )
-        } else if( options.length && ( event.key === `Enter` || event.key === `Tab` && !event.shiftKey ) ) {
+        } else if( options.length && ( event.key === `Tab` && !event.shiftKey || event.key === `Enter` && deliberate ) ) {
             event.preventDefault()
             pick( options[ current ] )
+        } else if( event.key === `Enter` ) {
+            event.preventDefault()
+            if( always_open ) commit()
+            else close( true )
         } else if( event.key === `Escape` ) {
             event.stopPropagation()
             if( options.length ) set_caret( null )
-            else if( !always_open ) close()
+            else if( !always_open ) close( false )
         }
     }
 
-    const differs = q !== fallback
-    const reset = <button type="button" className="link" onClick={ () => set_q( fallback ) }>{ fallback ? `Reset` : `Clear` }</button>
+    const reset = <button type="button" className="link" onClick={ () => apply( fallback ) }>{ fallback ? `Reset` : `Clear` }</button>
 
-    if( !open && !q && !help ) return null
+    if( !open && !q && !differs && !help ) return null
 
     return <Wrap>
-        { !open && q && <p className="summary">
-            { total !== undefined && <span>Showing { shown } of { total }:</span> }
-            <button type="button" className="query" onClick={ () => filter.set_open( true ) } aria-label={ `Edit filter ${ q }` }><Highlighted value={ q } spans={ search.spans } /></button>
+        { !open && ( q || differs ) && <p className="summary">
+            { q
+                ? <>
+                    { total !== undefined && <span>Showing { shown } of { total }:</span> }
+                    <button type="button" className="query" onClick={ () => filter.set_open( true ) } aria-label={ `Edit filter ${ q }` }><Highlighted value={ q } spans={ search.spans } /></button>
+                </>
+                : <span>Showing all { total }, default filter off</span> }
             { differs && <>· { reset }</> }
         </p> }
 
@@ -232,15 +254,20 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
                         set_q( target.value )
                         set_caret( target.selectionStart )
                         set_active( 0 )
+                        set_arrowed( false )
                     } }
                     onSelect={ ( { target } ) => document.activeElement === target && set_caret( target.selectionStart ) }
-                    onBlur={ () => set_caret( null ) }
+                    onBlur={ () => {
+                        set_caret( null )
+                        commit()
+                    } }
+                    maxLength={ MAX_QUERY }
                     onKeyDown={ on_key }
                     { ...field_props }
                 />
                 { total !== undefined && <span className="tally" aria-live="polite">{ shown } of { total }</span> }
-                { differs && q && <button type="button" className="icon" aria-label={ fallback ? `Reset filter` : `Clear filter` } onClick={ () => {
-                    set_q( fallback )
+                { differs && <button type="button" className="icon" aria-label={ fallback ? `Reset filter` : `Clear filter` } onClick={ () => {
+                    apply( fallback )
                     place_caret( fallback.length )
                 } }
                 ><X size={ 16 } strokeWidth={ 1.75 } aria-hidden /></button> }
@@ -253,13 +280,13 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
                     >
                         <b data-negated={ option.insert.startsWith( `!` ) || undefined }>{ option.insert }</b><span>{ option.hint }</span>
                     </li> ) }
-                    <p>↑↓ choose · Enter or Tab inserts · ! in front negates</p>
+                    <p>↑↓ choose · Tab inserts · ! in front negates</p>
                 </List> }
             </Bar>
             <Keys aria-label="Insert">
                 { KEYS.map( key => <button key={ key } type="button" onMouseDown={ event => event.preventDefault() } onClick={ () => insert( key ) }>{ key }</button> ) }
             </Keys>
-            { gui && <Gui q={ q } set_q={ set_q } /> }
+            { gui && <Gui q={ q } set_q={ apply } /> }
         </> }
 
         { help && <FilterHelp on_close={ () => set_help( false ) } /> }

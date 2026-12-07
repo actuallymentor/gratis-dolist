@@ -135,7 +135,7 @@ export default function ProjectPage() {
     const [ editing, set_editing ] = useState( false )
     const filter = use_filter()
     const all = useMemo( () => ids ? project_tasks( tasks, ids ) : [], [ tasks, ids ] )
-    const shown = useMemo( () => all.filter( filter.search.fn ), [ all, filter.search ] )
+    const shown = useMemo( () => all.filter( filter.fn ), [ all, filter.fn ] )
 
     if( !project ) return <Page title="Project">
         <EmptyState icon={ FolderTree } title="Project not found">It may have been deleted. <Link to="/projects">All projects</Link></EmptyState>
