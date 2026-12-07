@@ -23,8 +23,8 @@ const safe_compile = ( query, ctx ) => {
  * A view's shorthand filter, kept in the URL (?q=) so filtered views survive reloads and links.
  * The view's default query is left out of the URL; clearing it to nothing writes `?q=`.
  * @param {string} [fallback] - the view's default query (Triage: `!has:due !has:deadline`)
- * @returns {{ q: string, set_q: Function, commit: Function, fallback: string, differs: boolean, search: object, fn: Function, open: boolean, set_open: Function }}
- *   search = compile_search of what's typed (highlights, count); fn = the same filter, deferred so typing never waits on the list;
+ * @returns {{ q: string, set_q: Function, commit: Function, fallback: string, differs: boolean, search: object, settled: object, fn: Function, open: boolean, set_open: Function }}
+ *   search = compile_search of what's typed (highlights, count); settled = the same, deferred so typing never waits on the list (fn = settled.fn);
  *   commit = write a pending edit to the URL now (field blur)
  */
 export const use_filter = ( fallback = `` ) => {
@@ -83,7 +83,7 @@ export const use_filter = ( fallback = `` ) => {
     const search = useMemo( () => safe_compile( q, ctx ), [ q, ctx ] )
     // Lists filter on a deferred copy: one stable fn per settled query, so typing never waits on 10k rows
     const deferred = useDeferredValue( q )
-    const fn = useMemo( () => safe_compile( deferred, ctx ).fn, [ deferred, ctx ] )
+    const settled = useMemo( () => safe_compile( deferred, ctx ), [ deferred, ctx ] )
 
     // Expanded state is global (F key works from anywhere) but each view starts calm
     const open = use_app_store( state => state.filter_open )
@@ -93,5 +93,5 @@ export const use_filter = ( fallback = `` ) => {
         return () => set_open( false )
     }, [ set_open ] )
 
-    return { q, set_q, commit, fallback, differs: q.trim() !== fallback, search, fn, open, set_open }
+    return { q, set_q, commit, fallback, differs: q.trim() !== fallback, search, settled, fn: settled.fn, open, set_open }
 }

@@ -50,7 +50,10 @@ const compile_terms = ( query = ``, { today, week_start = 1, projects = [], labe
     const deadlines = of( `deadline` )
     const times = of( `time` ).map( ( { value } ) => value )
     const recurring = of( `recur` ).length > 0
-    const words = fold( task.title ).split( /\s+/ ).map( word => word.replace( /^["“]+|["”]+$/g, `` ) ).filter( Boolean ) // "recurring" = the word, not the filter
+    // Leftover text: "quoted phrases" match as one run (and "recurring" = the word, not the filter); the rest word by word
+    const leftover = fold( task.title )
+    const phrases = [ ...leftover.matchAll( /["“]([^"”]*)["”]?/g ) ].map( match => match[ 1 ].trim() ).filter( Boolean )
+    const words = [ ...phrases, ...leftover.replace( /["“][^"”]*["”]?/g, ` ` ).split( /\s+/ ).filter( Boolean ) ]
 
     // Project = it and every subproject
     const project = of( `project` ).at( -1 )
@@ -99,8 +102,8 @@ export const HAS_FIELDS = {
 // Filter-only terms, whole tokens: has:x or recurring, negated by an odd number of !
 const FILTER_TERM = /(?<=^|\s)(!*)(has:(\S*)|recurring)(?=$|\s)/gi
 
-// A negation mark: ! before anything but a digit or space (!1 is priority 1; !!1 negates it)
-const NOT_MARK = /(?<=^|\s)!(?=[^\s\d])/g
+// A negation mark: ! before any term except quick add's priority token !1–!4 (!!1 negates that; !3pm is "not at 3pm")
+const NOT_MARK = /(?<=^|\s)!(?![1-4](?:\s|$))(?=\S)/g
 
 // A lone ! (nothing after it yet) means nothing
 const LONE_NOT = /(?<=^|\s)!+(?=$|\s)/g

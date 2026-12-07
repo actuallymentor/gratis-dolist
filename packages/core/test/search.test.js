@@ -131,6 +131,9 @@ describe( `compile_search`, () => {
         expect( hits( `!!has:deadline` ) ).toEqual( hits( `has:deadline` ) )
         expect( hits( `!!recurring` ) ).toEqual( [ `g` ] )
         expect( hits( `!""` ) ).toHaveLength( more.length )
+        expect( hits( `"lunch team"` ) ).toEqual( [] ) // a phrase is one run, not scattered words
+        expect( hits( `!at 9` ) ).not.toContain( `g` )
+        expect( hits( `!9am` ) ).toEqual( hits( `!at 9` ) )
         expect( hits( `"has:due"` ) ).toEqual( [] ) // quoted = literal text, not the filter
     } )
 } )

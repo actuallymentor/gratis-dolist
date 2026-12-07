@@ -197,7 +197,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     // Accessory keys insert at the caret, spaced off a previous word
     const insert = key => {
         const at = input.current?.selectionStart ?? q.length
-        const spaced = at > 0 && !/\s/.test( q[ at - 1 ] ) ? ` ${ key }` : key
+        const spaced = at > 0 && !/[\s!]/.test( q[ at - 1 ] ) ? ` ${ key }` : key // ! then has: = !has:
         set_q( q.slice( 0, at ) + spaced + q.slice( at ) )
         place_caret( at + spaced.length )
     }
@@ -210,6 +210,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     }
 
     const on_key = event => {
+        if( event.nativeEvent.isComposing ) return // Enter confirms an IME composition, not the filter
         // Meant = looked at (arrows) or a sigil term; Tab also takes 2+ typed letters, so a lone `t` + Tab still leaves the field
         const partial = term?.text ?? ``
         const deliberate = arrowed || /^(?:!|#|@|has:)/i.test( partial )

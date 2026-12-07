@@ -97,12 +97,16 @@ export const suggestions = ( partial, { projects = [], labels = [], limit = 6 } 
     const matches = ( [ term, , , names = [] ] ) => {
         const sigil = term[ 0 ] === `#` || term[ 0 ] === `@` ? term[ 0 ] : ``
         const typed = sigil && base.startsWith( sigil ) ? base.slice( 1 ).replace( /^"/, `` ) : null
-        if( sigil ) return typed !== null && names.some( name => name.toLowerCase().startsWith( typed ) ) && term.toLowerCase() !== base
-        return term.startsWith( base ) && term !== base
+        if( sigil ) return typed !== null && names.some( name => name.toLowerCase().startsWith( typed ) )
+        return term.startsWith( base )
     }
 
-    return candidates
-        .filter( matches )
+    // A finished term stays first (Enter keeps #Work, not #Work/Clients); alone, it needs no list
+    const exact = ( [ term ] ) => term.toLowerCase() === base
+    const found = candidates.filter( matches ).sort( ( a, b ) => exact( b ) - exact( a ) )
+    if( found.length === 1 && exact( found[ 0 ] ) ) return []
+
+    return found
         .slice( 0, limit )
         .map( ( [ term, hint, negated_hint ] ) => ( { insert: negated ? `!${ term }` : term, hint: negated ? negated_hint : hint } ) )
 }
