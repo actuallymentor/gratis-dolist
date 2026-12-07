@@ -9,16 +9,11 @@ const by_soonest = ( a, b ) => {
 }
 
 /**
- * Triage: open tasks; each flag on = keep only tasks that lack it (lacks.date = unscheduled)
+ * Triage: open tasks that pass a filter (compile_search fn), soonest first
  * @param {object[]} tasks
- * @param {{ date: boolean, deadline: boolean, project: boolean }} lacks
+ * @param {( task: object ) => boolean} fn
  */
-export const triage_tasks = ( tasks, lacks ) => tasks
-    .filter( task => is_open( task )
-        && !( lacks.date && task.scheduled )
-        && !( lacks.deadline && task.deadline )
-        && !( lacks.project && task.project_id ) )
-    .sort( by_soonest )
+export const triage_tasks = ( tasks, fn ) => tasks.filter( task => is_open( task ) && fn( task ) ).sort( by_soonest )
 
 export const open_tasks = tasks => tasks.filter( is_open )
 

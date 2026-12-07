@@ -6,6 +6,7 @@
 export const ACTIONS = [
     { id: `add`, label: `Add task`, fallback: `n` },
     { id: `search`, label: `Search`, fallback: `/` },
+    { id: `filter`, label: `Filter this view`, fallback: `f` },
     { id: `next`, label: `Next task`, fallback: `j` },
     { id: `previous`, label: `Previous task`, fallback: `k` },
     { id: `complete`, label: `Complete selected task`, fallback: `e` },

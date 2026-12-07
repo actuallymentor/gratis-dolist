@@ -52,4 +52,40 @@ describe( `compile_search`, () => {
         expect( find( `#Nowhere` ) ).toEqual( [] )
         expect( compile_search( `  `, { today } ).empty ).toBe( true )
     } )
+
+    it( `has: checks a field; ! flips any term`, () => {
+        expect( find( `has:deadline` ) ).toEqual( [ `b`, `d`, `h`, `i` ] )
+        expect( find( `!has:deadline has:project` ) ).toEqual( [ `a`, `e` ] )
+        expect( find( `has:due !has:project` ) ).toEqual( [ `g` ] )
+        expect( find( `has:label` ) ).toEqual( [ `c`, `d`, `f` ] )
+        expect( find( `has:time` ) ).toEqual( [ `g`, `h`, `i` ] )
+        expect( find( `has:notes` ) ).toEqual( [ `e` ] )
+        expect( find( `has:date` ) ).toEqual( find( `has:due` ) )
+        expect( find( `has:nonsense` ) ).toEqual( [] )
+    } )
+
+    it( `!#project, !@label, !recurring, !word`, () => {
+        expect( find( `!#work has:project` ) ).toEqual( [ `e` ] )
+        expect( find( `@sensitive !@call` ) ).toEqual( [ `c`, `d`, `f` ] )
+        expect( find( `recurring` ) ).toEqual( [ `g` ] )
+        expect( find( `!recurring has:time` ) ).toEqual( [ `h`, `i` ] )
+        expect( find( `form !b` ) ).toEqual( [ `h` ] )
+        expect( find( `has:deadline !by next week` ) ).toEqual( [ `d` ] )
+    } )
+
+    it( `!1 stays priority 1; !!1 and !p1 negate it; plain priorities still OR`, () => {
+        expect( find( `!1` ) ).toEqual( [ `c` ] )
+        expect( find( `@sensitive !!1` ) ).toEqual( [ `d`, `f` ] )
+        expect( find( `@sensitive !p1 !p3` ) ).toEqual( [ `f` ] )
+        expect( find( `p1 p2 !@sensitive` ) ).toEqual( [ `a` ] )
+    } )
+
+    it( `spans mark the ! separately; terms counts constraints`, () => {
+        const { spans, terms, empty } = compile_search( `!#work has:due tea`, { today, projects, labels } )
+        const typed = spans.map( ( { type, start, end } ) => [ type, start, end ] ).sort( ( a, b ) => a[ 1 ] - b[ 1 ] )
+        expect( typed ).toEqual( [ [ `not`, 0, 1 ], [ `project`, 1, 6 ], [ `filter`, 7, 14 ] ] )
+        expect( terms ).toBe( 3 )
+        expect( empty ).toBe( false )
+        expect( compile_search( `!has:due`, { today } ).empty ).toBe( false )
+    } )
 } )

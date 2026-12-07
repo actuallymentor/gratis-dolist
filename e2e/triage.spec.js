@@ -4,9 +4,9 @@ import { add } from './ui.js'
 // Triage filters, the sidebar Add task, shorthand search, deadline times
 
 const card = ( page, title ) => page.getByRole( `button`, { name: title, exact: true } )
-const toggle = ( page, name ) => page.getByRole( `group`, { name: `Only tasks with` } ).getByRole( `button`, { name } )
+const field = page => page.getByRole( `combobox`, { name: `Filter` } )
 
-test( `triage: undated by default; "No …" toggles narrow it and stick in the URL`, async ( { page } ) => {
+test( `triage: undated by default; the filter query narrows / widens it and sticks in the URL`, async ( { page } ) => {
 
     await page.goto( `/triage` )
     await expect( page.getByRole( `textbox`, { name: `New task` } ) ).toHaveCount( 0 ) // no inline add bar
@@ -19,21 +19,71 @@ test( `triage: undated by default; "No …" toggles narrow it and stick in the U
     await expect( card( page, `Garden plan` ) ).toBeVisible()
     await expect( card( page, `Dentist` ) ).toHaveCount( 0 )
     await expect( card( page, `Report` ) ).toHaveCount( 0 )
-    await expect( toggle( page, `No date` ) ).toHaveAttribute( `aria-pressed`, `true` )
-    await expect( toggle( page, `No project` ) ).toHaveAttribute( `aria-pressed`, `false` )
 
-    await toggle( page, `No date` ).click()
+    // Collapsed: the default query is spelled out, nothing to reset
+    await expect( page.getByRole( `button`, { name: `Edit filter !has:due !has:deadline` } ) ).toBeVisible()
+    await expect( page.getByRole( `button`, { name: `Reset` } ) ).toHaveCount( 0 )
+
+    await page.getByRole( `button`, { name: /^Filter/ } ).click()
+    await field( page ).fill( `!has:deadline` )
     await expect( card( page, `Dentist` ) ).toBeVisible()
-    await toggle( page, `No deadline` ).click()
+    await expect( card( page, `Report` ) ).toHaveCount( 0 )
+    await field( page ).fill( `!has:project` )
     await expect( card( page, `Report` ) ).toBeVisible()
-    await toggle( page, `No project` ).click()
     await expect( card( page, `Garden plan` ) ).toHaveCount( 0 )
-    await expect( card( page, `Loose idea` ) ).toBeVisible()
 
     await page.reload()
-    await expect( toggle( page, `No date` ) ).toHaveAttribute( `aria-pressed`, `false` )
-    await expect( toggle( page, `No project` ) ).toHaveAttribute( `aria-pressed`, `true` )
+    await expect( page.getByRole( `button`, { name: `Edit filter !has:project` } ) ).toBeVisible()
     await expect( card( page, `Garden plan` ) ).toHaveCount( 0 )
+    await page.getByRole( `button`, { name: `Reset` } ).click()
+    await expect( card( page, `Dentist` ) ).toHaveCount( 0 )
+    await expect( card( page, `Garden plan` ) ).toBeVisible()
+} )
+
+test( `filter bar: autocomplete, GUI, help, F and Escape`, async ( { page } ) => {
+
+    await page.goto( `/horizons` )
+    await add( page, `Garden plan #Home p1`, { create: true } )
+    await add( page, `Rent every month #Home` )
+    await add( page, `Report by fri` )
+
+    await page.keyboard.press( `f` )
+    await expect( field( page ) ).toBeFocused()
+
+    // #ho → #Home; Enter inserts it with a trailing space
+    await field( page ).pressSequentially( `#ho` )
+    await expect( page.getByRole( `option`, { name: /#Home/ } ) ).toBeVisible()
+    await page.keyboard.press( `Enter` )
+    await expect( field( page ) ).toHaveValue( `#Home ` )
+    await expect( card( page, `Report` ) ).toHaveCount( 0 )
+
+    // ! negates, also in the suggestions
+    await field( page ).pressSequentially( `!rec` )
+    await expect( page.getByRole( `option`, { name: /!recurring One-off/ } ) ).toBeVisible()
+    await page.keyboard.press( `Tab` )
+    await expect( field( page ) ).toHaveValue( `#Home !recurring ` )
+    await expect( card( page, `Garden plan` ) ).toBeVisible()
+    await expect( card( page, `Rent` ) ).toHaveCount( 0 )
+    await expect( page.locator( `main mark[data-type="not"]` ) ).toHaveText( `!` )
+
+    // The GUI only writes text
+    await page.getByRole( `button`, { name: `Filter controls` } ).click()
+    await page.getByRole( `group`, { name: `Deadline` } ).getByRole( `button`, { name: `Lacks` } ).click()
+    await expect( field( page ) ).toHaveValue( `#Home !recurring !has:deadline` )
+    await page.getByRole( `group`, { name: `Priority` } ).getByRole( `button`, { name: /Priority 1/ } ).click()
+    await expect( field( page ) ).toHaveValue( `#Home !recurring !has:deadline p1` )
+
+    // ⓘ explains the syntax
+    await page.getByRole( `button`, { name: `Filter syntax` } ).click()
+    await expect( page.getByRole( `dialog`, { name: `Filter syntax` } ) ).toContainText( `has:deadline` )
+    await page.getByRole( `button`, { name: `Got it` } ).click()
+
+    // Escape collapses to a summary with a count badge; Clear empties it
+    await field( page ).press( `Escape` )
+    await expect( field( page ) ).toHaveCount( 0 )
+    await expect( page.getByRole( `button`, { name: /^Filter/ } ) ).toContainText( `4` )
+    await expect( page.getByText( /Showing 1 of 3/ ) ).toBeVisible()
+    await page.getByRole( `button`, { name: `Clear` } ).click()
     await expect( card( page, `Report` ) ).toBeVisible()
 } )
 
@@ -58,7 +108,7 @@ test( `search reads shorthand`, async ( { page } ) => {
     await add( page, `Call bank @sensitive p1`, { create: true } )
     await add( page, `Taxes @sensitive p3` )
 
-    const box = page.getByRole( `textbox`, { name: `Search` } )
+    const box = page.getByRole( `combobox`, { name: `Search` } )
     const results = async ( query, titles ) => {
         await box.fill( query )
         for( const title of [ `Pitch deck`, `Team lunch`, `Call bank`, `Taxes` ] ) {

@@ -51,3 +51,5 @@
 - Grammar date sources contain capture groups: use named groups when adding groups to a rule regex.
 - Per-device UI prefs live in localStorage keys `dolist:keymap`, `dolist:sidebar`, `dolist:sidebar-collapsed`, `dolist:install-dismissed`; e2e contexts start clean, so tests see defaults.
 - `update_project` returns null on success, else a reason string (`missing|name|cycle|taken`) — not a boolean.
+- **Inputs fed straight from `useQueryParam` drop keystrokes** (router navigations are transitions; fast typing reads stale value). Keep local state, mirror to URL, adopt outside URL changes (`use_filter`).
+- WebKit e2e locally needs `sudo npx playwright install-deps webkit` (missing libgstreamer otherwise; all iphone tests fail in 1 ms).

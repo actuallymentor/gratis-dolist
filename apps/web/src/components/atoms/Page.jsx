@@ -10,12 +10,13 @@ const Wrap = styled.main`
     header p { color: var(--muted); font-size: .9rem }
 `
 
-// Page frame: title, optional subtitle, content
-export default function Page( { title, subtitle, wide, children } ) {
+// Page frame: title, optional subtitle, optional header actions (right-aligned), content
+export default function Page( { title, subtitle, actions, wide, children } ) {
     return <Wrap $wide={ wide }>
         <header>
             <h1>{ title }</h1>
             { subtitle && <p>{ subtitle }</p> }
+            { actions }
         </header>
         { children }
     </Wrap>

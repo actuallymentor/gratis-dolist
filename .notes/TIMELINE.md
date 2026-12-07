@@ -30,3 +30,4 @@
 - 2026-11-29: Manifest shortcuts: Add task → `/horizons?add` (QuickAddModal opens on `?add`, strips it with replace). Triage replaces dead /today. Android shows max 3 shortcuts, PNG ≥96px; installed WebAPKs pick up manifest changes on Chrome's (≤daily) update check.
 - 2026-11-29: phoneafriend 5/5 on 302556a → `?add` exempt from Welcome, modal closes on pathname change, open modal marks unsaved (holds SW auto-reload). Skipped: `/?add` redirect race (shortcut targets /horizons).
 - 2026-12-07: Filter redesign requested (shorthand query bar w/ ! negation + has:, i help, opt-in GUI). Published UI options canvas; implementation waits on user's pick (see HUMAN.md).
+- 2026-12-07: Filter bar shipped as PR (user asked for PR, not main): core compile_search gains `!` + has: + recurring; FilterBar (button+summary, autocomplete, ⓘ, GUI) on Horizons/Triage/Project/Label/Search; Triage toggles → `!has:due !has:deadline`; keymap `f`.

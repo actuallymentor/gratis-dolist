@@ -7,6 +7,8 @@ import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import TaskCard from '../molecules/TaskCard'
+import FilterBar, { FilterButton } from '../molecules/FilterBar'
+import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { open_tasks } from '../../modules/selectors'
 import { use_project_scope } from '../../hooks/use_project_scope'
@@ -62,7 +64,7 @@ const Scope = styled.p`
 
 /**
  * Horizons: the default recipe (rolling lanes, each task once by its soonest date).
- * /horizons/:project_id scopes the board to a project and its subprojects.
+ * /horizons/:project_id scopes the board to a project and its subprojects; the shorthand filter (?q=) narrows it further.
  * Reschedule by dragging (live accept/refuse preview), the card's Move button, or M on a focused card.
  */
 export default function HorizonsPage() {
@@ -77,7 +79,11 @@ export default function HorizonsPage() {
     const { project, ids } = use_project_scope( project_id )
     const scoped = useMemo( () => project_id && !ids ? [] : open_tasks( tasks ).filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
 
-    const { lanes, outside } = useMemo( () => distribute( scoped, recipe, ctx ), [ scoped, recipe, ctx ] )
+    // Shorthand filter (?q=) narrows the board; lanes and moves are unchanged
+    const filter = use_filter()
+    const filtered = useMemo( () => scoped.filter( filter.search.fn ), [ scoped, filter.search ] )
+
+    const { lanes, outside } = useMemo( () => distribute( filtered, recipe, ctx ), [ filtered, recipe, ctx ] )
     const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ], [ lanes, outside ] )
 
     const [ dragging, set_dragging ] = useState( null )
@@ -118,9 +124,10 @@ export default function HorizonsPage() {
     const verdict_of = lane => dragging ? move( dragging, lane.id, recipe, ctx ) : null
 
     return <div onKeyDown={ on_page_key }>
-        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide>
+        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide actions={ <FilterButton filter={ filter } /> }>
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
             { project_id && !project && <Scope>That project no longer exists. <Link to="/horizons">All projects</Link></Scope> }
+            <FilterBar filter={ filter } shown={ filtered.length } total={ scoped.length } />
             <Board>
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null
