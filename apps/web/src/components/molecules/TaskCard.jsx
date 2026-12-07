@@ -59,7 +59,7 @@ function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open
         <Check $priority={ priority } $done={ done } aria-label={ `Complete ${ label }` } onClick={ () => on_complete?.( task ) } />
         { /* Open button first in DOM: after j/k selects it, Tab walks on into its links */ }
         <button className="title" aria-label={ label } onClick={ () => on_open?.( task ) } />
-        <span className="text"><LinkedTitle title={ title } /></span>
+        <span className="text"><LinkedTitle title={ title } quiet_text /></span>
         { on_move ? <button className="move" aria-label={ `Move ${ label }` } title="Move (M)" onClick={ () => on_move( task ) }><ArrowRightLeft size={ 16 } strokeWidth={ 1.5 } /></button> : <span /> }
         <div className="meta">
             { scheduled && <span className={ late ? `late` : undefined }><CalendarDays size={ 12 } aria-hidden />{ resolve_date_label( scheduled, today ) }</span> }

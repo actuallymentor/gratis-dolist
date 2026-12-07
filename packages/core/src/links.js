@@ -8,11 +8,11 @@
 
 // Label has no brackets, target allows one level of balanced parens (`wiki/Foo_(bar)`).
 // Both classes exclude their own openers, so hostile input like "[[[[" or "[a]([a](" stays linear.
-// The grammar masks the same shape, so nothing inside a link ever parses as shorthand.
-export const MD_LINK_RX = /\[([^[\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))*)\)/g
+const MD_LINK_RX = /\[([^[\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))*)\)/g
 
-// Must parse as a URL: web links need a host, mail links an address
+// Must parse as a URL: web links need `//` and a host (`https:x.io` would resolve against the app), mail links an address
 const is_safe_href = href => {
+    if( /^https?:/i.test( href ) && !/^https?:\/\//i.test( href ) ) return false
     try {
         const { protocol, host, pathname } = new URL( href )
         return [ `http:`, `https:` ].includes( protocol ) ? !!host : protocol === `mailto:` && !!pathname

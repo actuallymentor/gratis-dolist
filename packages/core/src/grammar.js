@@ -12,7 +12,6 @@
 // URLs, markdown links and emails are masked first; nothing inside them ever parses.
 
 import { MONTHS, WEEKDAYS, add_days, add_months, days_in_month, is_iso, iso_of, parts_of, start_of_week, weekday_of } from './dates.js'
-import { MD_LINK_RX } from './links.js'
 import { DOW_SRC, MONTH_SRC, ORD_SRC, RECUR_BODY_SRC, anchor_recur, first_occurrence, next_occurrence, parse_recur } from './recurrence.js'
 
 const MASK = ``
@@ -243,6 +242,9 @@ const RULES = [
 --------------------------------------------------------------------------- */
 
 const URL_RX = /\b[a-z][a-z0-9+.-]*:\/\/\S+|\bwww\.\S+|\bmailto:\S+/gi
+// Masks from `[` to the first `)`, wider than the renderer's link shape on purpose: a label never parses,
+// even when the target is nested or malformed and the card leaves it as literal text (URL_RX covers the rest)
+const MD_LINK_RX = /\[[^\]\n]*\]\([^)\s]*\)/g
 const EMAIL_RX = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g
 
 // Same-length mask (per UTF-16 unit) keeps indices aligned with the original text

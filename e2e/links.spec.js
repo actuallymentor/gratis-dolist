@@ -35,30 +35,17 @@ test( `unsafe link targets stay plain text`, async ( { page } ) => {
     await expect( page.getByRole( `link`, { name: `x` } ) ).toHaveCount( 0 )
 } )
 
-test( `dragging from a link never moves the card`, async ( { page } ) => {
+test( `dragging from a link never moves the card; dragging the words does`, async ( { page } ) => {
 
     await page.goto( `/horizons` )
     await add( page, `Plan [doc](https://example.com/doc) tomorrow` )
+    const lane = page.locator( `main section[aria-label="This month"]` )
+    const card = page.locator( `main [data-task-id]`, { has: page.getByRole( `button`, { name: `Plan doc`, exact: true } ) } )
 
-    const card = page.locator( `[data-task-id]`, { has: page.getByRole( `button`, { name: `Plan doc`, exact: true } ) } )
-    await expect( card ).toHaveAttribute( `draggable`, `true` )
+    await card.getByRole( `link`, { name: `doc` } ).dragTo( lane )
+    await expect( page.getByText( /^Moved to/ ) ).toHaveCount( 0 )
 
-    // Pointer down on the link, then a dragstart: the card cancels it
-    const cancelled = await card.evaluate( node => {
-        const link = node.querySelector( `.link` )
-        link.dispatchEvent( new PointerEvent( `pointerdown`, { bubbles: true } ) )
-        const event = new DragEvent( `dragstart`, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() } )
-        node.dispatchEvent( event )
-        return event.defaultPrevented
-    } )
-    expect( cancelled ).toBe( true )
-
-    // Pointer down on the words: a normal card drag
-    const allowed = await card.evaluate( node => {
-        node.querySelector( `.text` ).dispatchEvent( new PointerEvent( `pointerdown`, { bubbles: true } ) )
-        const event = new DragEvent( `dragstart`, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() } )
-        node.dispatchEvent( event )
-        return event.defaultPrevented
-    } )
-    expect( allowed ).toBe( false )
+    // The words pass the pointer through to the stretched button, which drags the card
+    await card.getByText( `Plan` ).dragTo( lane, { force: true } )
+    await expect( page.getByText( `Moved to This month` ) ).toBeVisible()
 } )

@@ -31,6 +31,7 @@ describe( `markdown links in titles`, () => {
         `Spaced [x]( https://x.io )`,
         `Bare [x](https://)`,
         `Broken [x](https://?)`,
+        `Slashless [x](https:example.org/docs)`,
         `Empty [x](mailto:)`,
     ] )( `leaves %s as text`, title => {
         expect( title_parts( title ).every( part => !part.href ) ).toBe( true )
@@ -55,6 +56,13 @@ describe( `markdown links in titles`, () => {
 
     it( `plain_title keeps labels only`, () => {
         expect( plain_title( `Pay [invoice](https://bank.io/42) now` ) ).toBe( `Pay invoice now` )
+    } )
+
+    it( `quick-add never parses inside a label, even with nested parens in the target`, () => {
+        const text = `[notes by fri draft](https://example.org/a_(b_(c)))`
+        const { task } = parse_quick_add( text, { today: `2026-12-07` } )
+        expect( task.title ).toBe( text )
+        expect( task.deadline ?? null ).toBe( null )
     } )
 
     it( `survives quick-add parsing untouched`, () => {
