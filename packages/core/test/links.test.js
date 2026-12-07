@@ -29,9 +29,26 @@ describe( `markdown links in titles`, () => {
         `[rel](/projects/1)`,
         `Brackets [only] here`,
         `Spaced [x]( https://x.io )`,
+        `Bare [x](https://)`,
     ] )( `leaves %s as text`, title => {
         expect( title_parts( title ).every( part => !part.href ) ).toBe( true )
         expect( plain_title( title ) ).toBe( title )
+    } )
+
+    it( `keeps one level of parens in the target`, () => {
+        expect( title_parts( `See [Foo](https://en.wikipedia.org/wiki/Foo_(bar)) now` ) ).toEqual( [
+            { text: `See ` },
+            { text: `Foo`, href: `https://en.wikipedia.org/wiki/Foo_(bar)` },
+            { text: ` now` },
+        ] )
+    } )
+
+    it( `tolerates null and stays fast on hostile input`, () => {
+        expect( title_parts( null ) ).toEqual( [] )
+        const started = performance.now()
+        title_parts( `[`.repeat( 50_000 ) )
+        title_parts( `[a](`.repeat( 20_000 ) )
+        expect( performance.now() - started ).toBeLessThan( 500 )
     } )
 
     it( `plain_title keeps labels only`, () => {

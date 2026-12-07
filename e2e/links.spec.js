@@ -9,7 +9,8 @@ test( `markdown links in a title render as links; the rest still opens the task`
     await add( page, `Read [the spec](https://example.com/spec) soon` )
 
     const title = page.getByRole( `button`, { name: `Read the spec soon`, exact: true } )
-    const link = title.getByRole( `link`, { name: `the spec` } )
+    const card = page.locator( `[data-task-id]`, { has: title } )
+    const link = card.getByRole( `link`, { name: `the spec` } )
     await expect( link ).toHaveAttribute( `href`, `https://example.com/spec` )
     await expect( link ).toHaveAttribute( `target`, `_blank` )
 
@@ -19,7 +20,7 @@ test( `markdown links in a title render as links; the rest still opens the task`
     await expect( page.getByRole( `dialog` ) ).toHaveCount( 0 )
 
     // Clicking the plain words opens the detail, with the raw markdown editable
-    await title.click( { position: { x: 4, y: 4 } } )
+    await card.getByText( `Read` ).click( { force: true } ) // the words pass clicks through to the stretched button
     await expect( page.getByRole( `dialog` ) ).toBeVisible()
     await expect( page.getByLabel( `Title` ) ).toHaveValue( `Read [the spec](https://example.com/spec) soon` )
 } )

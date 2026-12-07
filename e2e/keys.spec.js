@@ -62,7 +62,7 @@ test.describe( `keyboard`, () => {
 
         await page.goto( `/triage` )
         for( const title of [ `First`, `Second`, `Third` ] ) await add_with_n( page, title )
-        const titles = page.locator( `main [data-task-id] .title, [data-task-id] .title` )
+        const titles = page.locator( `main [data-task-id] .text, [data-task-id] .text` )
         await expect( titles ).toHaveText( [ `First`, `Second`, `Third` ] )
 
         await page.locator( `body` ).click( { position: { x: 1, y: 1 } } )
