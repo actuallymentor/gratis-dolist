@@ -12,6 +12,9 @@ describe( `term_at / replace_term`, () => {
         expect( term_at( text, 6 ) ).toEqual( { start: 3, end: 6, text: `#wo` } )
         expect( term_at( `(p1 or !(#ho)`, 12 ) ).toEqual( { start: 9, end: 12, text: `#ho` } )
         expect( replace_term( `(#ho)`, term_at( `(#ho)`, 4 ), `#Home` ) ).toEqual( { text: `(#Home)`, caret: 6 } )
+        expect( term_at( `#wo||p2`, 3 ) ).toEqual( { start: 0, end: 3, text: `#wo` } )
+        expect( replace_term( `#wo||p2`, term_at( `#wo||p2`, 3 ), `#Work` ).text ).toBe( `#Work ||p2` )
+        expect( term_at( `p1&&#ho`, 7 ) ).toEqual( { start: 4, end: 7, text: `#ho` } )
         expect( term_at( text, text.length ).text ).toBe( `!has:d` )
         expect( term_at( `p1 `, 3 ).text ).toBe( `` )
         expect( replace_term( text, term_at( text, 6 ), `#Work` ) ).toEqual( { text: `p1 #Work !has:d`, caret: 9 } )
@@ -56,6 +59,8 @@ describe( `suggestions`, () => {
 
     it( `! negates the suggestion and its hint; a bare ! offers the has: terms`, () => {
         expect( suggestions( `!has:dea`, { projects, labels } ) ).toEqual( [ { insert: `!has:deadline`, hint: `No deadline` } ] )
+        expect( inserts( `#op`, { projects: [ { path: `Ops(Q1)`, name: `Ops(Q1)` } ], labels: [ `R&&D` ] } ) ).toEqual( [ `#"Ops(Q1)"` ] ) // ( ) would split the name
+        expect( inserts( `@r`, { projects: [], labels: [ `R&&D` ] } ) ).toEqual( [ `@"R&&D"` ] )
         expect( inserts( `!#w` ) ).toEqual( [ `!#Work`, `!#Work/Clients` ] )
         expect( inserts( `!` ) ).toHaveLength( 6 )
         expect( inserts( `!1` ) ).toEqual( [] )

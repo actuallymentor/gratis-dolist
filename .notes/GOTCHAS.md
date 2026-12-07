@@ -60,3 +60,5 @@
 - `Modal` spreads props onto the dialog; it now composes `onKeyDown` with the Tab trap. Any other handler prop placed before `...props` there would still be overridable.
 - Chromium `<input type=date>` emits partial values while typing (`0002-12-03` after the first year digit). URL-controlled date inputs must buffer a local draft and commit only plausible dates. WebKit e2e can't segment-type dates: gate such steps to chromium.
 - Moving a caret after a controlled-value change: use a layout effect (pending position ref), never rAF/next-effect. A fast keystroke lands first (CI WebKit under load: `#Home rec!`). Reproduce flakes with `--repeat-each=25 --workers=12`.
+- A push to main can fail to trigger the Deploy workflow (seen 2026-12-07). Check `gh run list` for the head SHA; dispatch manually with `gh workflow run deploy.yml --ref main`.
+- Local e2e flakes (capture timing, sync) track host load (load avg >100 on the shared box): check `uptime` before chasing them.

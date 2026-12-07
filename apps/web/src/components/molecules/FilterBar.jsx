@@ -120,9 +120,9 @@ const ROWS = [
 // Keys above the phone keyboard: # and @ are deep in iOS's layers
 const KEYS = [ `!`, `#`, `@`, `has:` ]
 
-// The controls only append and-ed terms: with or / groups that would change the query's meaning, so they step aside
+// The controls add and remove plain terms: next to operators or groups that could change the meaning, so they step aside
 const Gui = ( { q, set_q, combined } ) => combined ? <Panel aria-label="Filter controls">
-    <p className="hint">This query combines terms with or / ( ). Edit it as text; the controls only build and-queries.</p>
+    <p className="hint">This query uses and / or / ( ). Edit it as text; the controls only build plain term lists.</p>
 </Panel> : <Panel aria-label="Filter controls">
     { ROWS.map( ( [ base, label, [ has, lacks ] ] ) => <div className="row" key={ base }>
         <span>{ label }</span>
@@ -313,7 +313,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
                 { KEYS.map( key => <button key={ key } type="button" onMouseDown={ event => event.preventDefault() } onClick={ () => insert( key ) }>{ key }</button> ) }
             </Keys>
             { search.errors[ 0 ] && <p className="error" role="status">{ search.errors[ 0 ].message }</p> }
-            { gui && <Gui q={ q } set_q={ apply } combined={ search.spans.some( span => span.type === `paren` || span.type === `op` && /^(?:or|\|\|)$/i.test( q.slice( span.start, span.end ) ) ) } /> }
+            { gui && <Gui q={ q } set_q={ apply } combined={ search.spans.some( ( { type } ) => [ `op`, `paren`, `error` ].includes( type ) ) } /> }
         </> }
 
         { help && <FilterHelp on_close={ () => set_help( false ) } /> }

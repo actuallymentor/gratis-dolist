@@ -169,6 +169,10 @@ describe( `compile_search`, () => {
         expect( find( `(p1 or p2` ) ).toEqual( [ `a`, `c` ] ) // unclosed = closed at the end
         expect( find( `p1 or` ) ).toEqual( [ `c` ] )
         expect( find( `()` ) ).toHaveLength( tasks.length )
+        expect( errors_of( `p1||!(p2)` ) ).toEqual( [] ) // !( right after || is a negated group
+        expect( find( `p1||!(p2)` ) ).toEqual( find( `p1 or !(p2)` ) )
+        const stray = compile_search( `p1) p2`, { today, projects, labels } )
+        expect( stray.errors.map( ( { start, end } ) => [ start, end ] ) ).toEqual( [ [ 2, 3 ] ] ) // one error, real offsets
     } )
 
     it( `operators are whole words outside quotes`, () => {

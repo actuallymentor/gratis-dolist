@@ -176,8 +176,8 @@ const compile_run = ( query, ctx ) => {
    Combining runs: and && or || ( ) !(
 --------------------------------------------------------------------------- */
 
-// Operators outside quotes. Words only as whole tokens (parentheses count as edges); `!(` = a negated group
-const OPERATOR = /(?<![^\s()])!+\(|\(|\)|\|\||&&|(?<![^\s()])(?:and|or)(?![^\s()])/gi
+// Operators outside quotes. Words only as whole tokens (parentheses, || and && count as edges); `!(` = a negated group
+const OPERATOR = /(?<![^\s()|&])!+\(|\(|\)|\|\||&&|(?<![^\s()|&])(?:and|or)(?![^\s()|&])/gi
 
 const op_of = text => /^(?:and|&&)$/i.test( text ) ? `and` : `or`
 
@@ -242,8 +242,9 @@ export const compile_search = ( query = ``, ctx = {} ) => {
         const unit = ( fn, token ) => {
             if( units.length > ops.length ) {
                 const prev = units.at( -1 ).token
-                const [ start, end ] = token.kind === `open` ? [ token.end - 1, token.end ] : [ prev.last - 1, prev.last ] // the ( or ) facing the gap
-                error( start, end, `Add and / or between these` )
+                // The ( or ) facing the gap; two runs only touch across a stray ), which is flagged already
+                if( token.kind === `open` ) error( token.end - 1, token.end, `Add and / or between these` )
+                else if( prev.last ) error( prev.last - 1, prev.last, `Add and / or between these` )
                 ops.push( { op: `and`, implied: true } )
             }
             units.push( { fn, token } )

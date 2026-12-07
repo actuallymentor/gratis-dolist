@@ -15,9 +15,9 @@ const forms_of = base => [ base, ...ALIASES[ base ] ?? [] ]
  * @returns {{ start: number, end: number, text: string }} text = the part before the caret (what autocomplete completes)
  */
 export const term_at = ( text, caret ) => {
-    // Parentheses bound a term too: `(#ho` completes `#ho`, keeping the group intact
-    const [ before ] = text.slice( 0, caret ).match( /[^\s()]*$/ )
-    const [ after ] = text.slice( caret ).match( /^[^\s()]*/ )
+    // Parentheses, || and && bound a term too: `(#ho` completes `#ho`, `#wo||p2` keeps `||p2`
+    const before = text.slice( 0, caret ).match( /[^\s()]*$/ )[ 0 ].split( /\|\||&&/ ).at( -1 )
+    const [ after ] = text.slice( caret ).match( /^[^\s()]*/ )[ 0 ].split( /\|\||&&/ )
     return { start: caret - before.length, end: caret + after.length, text: before }
 }
 
@@ -72,9 +72,10 @@ const OTHER_TERMS = [
     [ `next week`, `Anything dated next week`, `Not next week` ],
 ]
 
-// #Two words needs quotes
-const project_term = path => /\s/.test( path ) ? `#"${ path }"` : `#${ path }`
-const label_term = name => /\s/.test( name ) ? `@"${ name }"` : `@${ name }`
+// Spaces, parentheses and ||/&& would split the name: quote it
+const needs_quotes = name => /[\s()]|\|\||&&/.test( name )
+const project_term = path => needs_quotes( path ) ? `#"${ path }"` : `#${ path }`
+const label_term = name => needs_quotes( name ) ? `@"${ name }"` : `@${ name }`
 
 /**
  * Autocomplete for a partial term

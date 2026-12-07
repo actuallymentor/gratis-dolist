@@ -5,7 +5,7 @@
 ### Added
 - combine filter terms: `and` / `&&`, `or` / `||`, `( groups )`, `!( … )`; a space inside a run still means and
 - explicit by design: a missing operator between groups and and/or mixed without ( ) are underlined red with a reason, then read leniently (missing = and, mixed = and first)
-- ⓘ sheet and cheatsheet gain a Combine section; controls panel steps aside for or/group queries; autocomplete works inside ( )
+- ⓘ sheet and cheatsheet gain a Combine section; controls panel steps aside for queries with operators, groups or errors; autocomplete works inside ( ) and next to || / &&
 - shorthand filter bar on Horizons, Triage, project and label pages: Filter button (count badge, `F` key) opens a highlighted query field; collapsed, a summary line says what's hidden
 - filter syntax = quick-add shorthand plus `has:project|due|deadline|label|time|notes`, `recurring`, and `!` to negate any term (`!#work`, `!has:deadline`, `!p1` / `!!1`)
 - autocomplete for projects, labels, `has:`, priorities, dates (negated wording after `!`); ⓘ opens a syntax sheet; optional controls panel (Any/Has/Lacks, priorities) writes the text for you
