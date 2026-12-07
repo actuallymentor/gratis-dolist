@@ -27,6 +27,16 @@ describe( `modes`, () => {
         expect( cycle_mode( `p1`, `p1` ) ).toBe( `!p1` )
         expect( cycle_mode( `!p1`, `p1` ) ).toBe( `` )
     } )
+
+    it( `knows aliases and never edits inside quoted names`, () => {
+        expect( mode_of( `has:date`, `has:due` ) ).toBe( `has` )
+        expect( mode_of( `!has:labels`, `has:label` ) ).toBe( `lacks` )
+        expect( mode_of( `!1`, `p1` ) ).toBe( `has` )
+        expect( mode_of( `!!1`, `p1` ) ).toBe( `lacks` )
+        expect( set_mode( `has:date #x`, `has:due`, `lacks` ) ).toBe( `#x !has:due` )
+        expect( set_mode( `#"Ops has:due Queue"`, `has:due`, `lacks` ) ).toBe( `#"Ops has:due Queue" !has:due` )
+        expect( set_mode( `#"Work  recurring" recurring`, `recurring`, `any` ) ).toBe( `#"Work  recurring"` )
+    } )
 } )
 
 describe( `suggestions`, () => {

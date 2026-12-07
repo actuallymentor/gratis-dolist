@@ -32,10 +32,10 @@ export default function TriagePage() {
     useEffect( () => {
         const query = legacy_query( params )
         if( query === null ) return
-        LEGACY.forEach( ( [ key ] ) => params.delete( key ) )
-        if( query === TRIAGE_QUERY ) params.delete( `q` )
-        else params.set( `q`, query )
-        set_params( params, { replace: true } )
+        const next = new URLSearchParams( params )
+        LEGACY.forEach( ( [ key ] ) => next.delete( key ) )
+        if( !next.has( `q` ) && query !== TRIAGE_QUERY ) next.set( `q`, query ) // an explicit ?q= wins
+        set_params( next, { replace: true } )
     }, [ params, set_params ] )
     const shown = useMemo( () => triage_tasks( tasks, filter.fn ), [ tasks, filter.fn ] )
     const total = useMemo( () => open_tasks( tasks ).length, [ tasks ] )

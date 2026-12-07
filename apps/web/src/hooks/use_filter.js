@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { StringParam, useQueryParam, withDefault } from 'use-query-params'
 import { compile_search } from '@dolist/core'
 import { use_labels, use_projects } from '@dolist/store/react'
@@ -39,6 +40,7 @@ export const use_filter = ( fallback = `` ) => {
     const timer = useRef( null )
     const flush = useRef( null )
 
+    const { pathname } = useLocation()
     useEffect( () => {
         if( param === written.current ) return
         clearTimeout( timer.current )
@@ -46,6 +48,17 @@ export const use_filter = ( fallback = `` ) => {
         written.current = param
         set_local( param )
     }, [ param ] )
+
+    // Same page, another view (Back from project B to A): drop B's pending edit and draft, even when both URLs carry the same q
+    const shown_path = useRef( pathname )
+    useEffect( () => {
+        if( pathname === shown_path.current ) return
+        shown_path.current = pathname
+        clearTimeout( timer.current )
+        flush.current = null
+        written.current = param
+        set_local( param )
+    }, [ pathname, param ] )
 
     // Unmount = already navigated: writing now would land in the next view's URL. The field commits on blur instead
     useEffect( () => () => clearTimeout( timer.current ), [] )
@@ -59,16 +72,18 @@ export const use_filter = ( fallback = `` ) => {
         clearTimeout( timer.current )
         flush.current = () => {
             flush.current = null
-            written.current = value
-            set_param( value === fallback ? undefined : value, `replaceIn` )
+            const is_default = value.trim() === fallback
+            written.current = is_default ? fallback : value // what the URL will decode to, so the echo isn't "outside"
+            set_param( is_default ? undefined : value, `replaceIn` )
         }
         timer.current = setTimeout( () => flush.current?.(), URL_DELAY )
     }
 
     const ctx = useMemo( () => ( { today, projects, labels: labels.map( ( { name } ) => name ) } ), [ today, projects, labels ] )
     const search = useMemo( () => safe_compile( q, ctx ), [ q, ctx ] )
+    // Lists filter on a deferred copy: one stable fn per settled query, so typing never waits on 10k rows
     const deferred = useDeferredValue( q )
-    const { fn } = useMemo( () => deferred === q ? search : safe_compile( deferred, ctx ), [ deferred, q, search, ctx ] )
+    const fn = useMemo( () => safe_compile( deferred, ctx ).fn, [ deferred, ctx ] )
 
     // Expanded state is global (F key works from anywhere) but each view starts calm
     const open = use_app_store( state => state.filter_open )
@@ -78,5 +93,5 @@ export const use_filter = ( fallback = `` ) => {
         return () => set_open( false )
     }, [ set_open ] )
 
-    return { q, set_q, commit, fallback, differs: q !== fallback, search, fn, open, set_open }
+    return { q, set_q, commit, fallback, differs: q.trim() !== fallback, search, fn, open, set_open }
 }

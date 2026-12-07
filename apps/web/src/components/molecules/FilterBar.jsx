@@ -174,7 +174,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     const list_id = useId()
     const [ caret, set_caret ] = useState( null ) // null = autocomplete hidden
     const [ active, set_active ] = useState( 0 )
-    const [ arrowed, set_arrowed ] = useState( false ) // Enter only takes a suggestion you looked at (or a #/@/!/has: term)
+    const [ arrowed, set_arrowed ] = useState( false ) // Enter / Tab only take a suggestion you meant (see on_key)
     const [ help, set_help ] = useState( false )
     const [ gui, set_gui ] = useState( false )
 
@@ -210,12 +210,14 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     }
 
     const on_key = event => {
-        const deliberate = arrowed || /^(?:!|#|@|has:)/i.test( term?.text ?? `` )
+        // Meant = looked at (arrows) or a sigil term; Tab also takes 2+ typed letters, so a lone `t` + Tab still leaves the field
+        const partial = term?.text ?? ``
+        const deliberate = arrowed || /^(?:!|#|@|has:)/i.test( partial )
         if( options.length && [ `ArrowDown`, `ArrowUp` ].includes( event.key ) ) {
             event.preventDefault()
             set_arrowed( true )
             set_active( ( current + ( event.key === `ArrowDown` ? 1 : -1 ) + options.length ) % options.length )
-        } else if( options.length && ( event.key === `Tab` && !event.shiftKey || event.key === `Enter` && deliberate ) ) {
+        } else if( options.length && ( event.key === `Tab` && !event.shiftKey && ( deliberate || partial.length > 1 ) || event.key === `Enter` && deliberate ) ) {
             event.preventDefault()
             pick( options[ current ] )
         } else if( event.key === `Enter` ) {

@@ -120,4 +120,17 @@ describe( `compile_search`, () => {
         expect( performance.now() - started ).toBeLessThan( 50 )
         expect( hits.length ).toBeGreaterThan( 0 )
     } )
+
+    it( `quotes: !"a phrase" negates it whole; "recurring" searches the word; !! cancels on filter terms`, () => {
+        const more = [ ...tasks, { id: `r`, title: `Recurring invoices` }, { id: `t`, title: `Team lunch prep` } ]
+        const hits = query => more.filter( compile_search( query, { today, projects, labels } ).fn ).map( ( { id } ) => id )
+        expect( hits( `"recurring"` ) ).toEqual( [ `r` ] )
+        expect( hits( `!"team lunch" @sensitive` ) ).toEqual( [ `c`, `d`, `f` ] )
+        expect( hits( `!"team lunch"` ) ).not.toContain( `b` )
+        expect( hits( `!"team lunch"` ) ).toContain( `a` )
+        expect( hits( `!!has:deadline` ) ).toEqual( hits( `has:deadline` ) )
+        expect( hits( `!!recurring` ) ).toEqual( [ `g` ] )
+        expect( hits( `!""` ) ).toHaveLength( more.length )
+        expect( hits( `"has:due"` ) ).toEqual( [] ) // quoted = literal text, not the filter
+    } )
 } )

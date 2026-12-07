@@ -50,7 +50,7 @@ const compile_terms = ( query = ``, { today, week_start = 1, projects = [], labe
     const deadlines = of( `deadline` )
     const times = of( `time` ).map( ( { value } ) => value )
     const recurring = of( `recur` ).length > 0
-    const words = fold( task.title ).split( /\s+/ ).filter( Boolean )
+    const words = fold( task.title ).split( /\s+/ ).map( word => word.replace( /^["“]+|["”]+$/g, `` ) ).filter( Boolean ) // "recurring" = the word, not the filter
 
     // Project = it and every subproject
     const project = of( `project` ).at( -1 )
@@ -68,8 +68,10 @@ const compile_terms = ( query = ``, { today, week_start = 1, projects = [], labe
         if( impossible ) return false
         if( priorities.size && !priorities.has( item.priority ) ) return false
         if( project_ids && !project_ids.has( item.project_id ) ) return false
-        const own_labels = ( item.labels || [] ).map( fold )
-        if( !wanted_labels.every( label => own_labels.includes( label ) ) ) return false
+        if( wanted_labels.length ) {
+            const own_labels = ( item.labels || [] ).map( fold )
+            if( !wanted_labels.every( label => own_labels.includes( label ) ) ) return false
+        }
         if( !periods.every( period => within( item.scheduled, period ) || within( item.deadline, period ) ) ) return false
         if( !deadlines.every( cutoff => before_cutoff( item, cutoff ) ) ) return false
         if( !times.every( time => item.time === time || item.deadline_time === time ) ) return false
@@ -94,8 +96,8 @@ export const HAS_FIELDS = {
     notes: task => !!`${ task.notes ?? `` }`.trim(),
 }
 
-// Filter-only terms, whole tokens: has:x or recurring, optionally negated
-const FILTER_TERM = /(?<=^|\s)(!?)(has:(\S*)|recurring)(?=$|\s)/gi
+// Filter-only terms, whole tokens: has:x or recurring, negated by an odd number of !
+const FILTER_TERM = /(?<=^|\s)(!*)(has:(\S*)|recurring)(?=$|\s)/gi
 
 // A negation mark: ! before anything but a digit or space (!1 is priority 1; !!1 negates it)
 const NOT_MARK = /(?<=^|\s)!(?=[^\s\d])/g
@@ -142,11 +144,12 @@ export const compile_search = ( query = ``, ctx = {} ) => {
         const start = match.index + not.length
         const field = raw?.toLowerCase()
         const known = raw === undefined || Object.hasOwn( HAS_FIELDS, field )
+        const negated = not.length % 2 === 1
         if( not ) spans.push( { type: `not`, start: match.index, end: start } )
         spans.push( { type: `filter`, start, end: match.index + whole.length, ...!known && { unknown: true } } )
         if( known ) {
             const test = raw === undefined ? task => !!task.recur : HAS_FIELDS[ field ]
-            checks.push( not ? task => !test( task ) : test )
+            checks.push( negated ? task => !test( task ) : test )
         }
         rest = blank( rest, match.index, match.index + whole.length )
     }
@@ -155,14 +158,16 @@ export const compile_search = ( query = ``, ctx = {} ) => {
     for( const match of [ ...mask_quotes( rest ).matchAll( NOT_MARK ) ] ) {
         if( rest[ match.index ] !== `!` ) continue // swallowed by an earlier negated term
         const start = match.index + 1
-        const head = parse_quick_add( rest.slice( start ), ctx ).spans.find( span => span.start === 0 && span.type !== `literal` )
-        const word = rest.slice( start ).match( /^\S+/ )?.[ 0 ] ?? ``
+        const tail = rest.slice( start )
+        const head = parse_quick_add( tail, ctx ).spans.find( span => span.start === 0 && span.type !== `literal` )
+        const word = ( /^["“]/.test( tail ) ? tail.match( /^["“][^"”]*(?:["”]|$)/ ) : tail.match( /^\S+/ ) )?.[ 0 ] ?? `` // !"two words" = the whole phrase
         const end = start + ( head ? head.end : word.length )
         if( end === start ) continue
         const negated = compile_terms( rest.slice( start, end ), ctx )
+        rest = blank( rest, match.index, end )
+        if( !negated.spans.length && !negated.words.length ) continue // !"" says nothing
         spans.push( { type: `not`, start: match.index, end: start }, ...negated.spans.map( span => ( { ...span, start: span.start + start, end: span.end + start } ) ) )
         checks.push( task => !negated.fn( task ) )
-        rest = blank( rest, match.index, end )
     }
     for( const match of [ ...mask_quotes( rest ).matchAll( LONE_NOT ) ] ) rest = blank( rest, match.index, match.index + match[ 0 ].length )
 

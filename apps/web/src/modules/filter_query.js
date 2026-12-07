@@ -1,7 +1,12 @@
 // Filter query text helpers: the filter bar's GUI and autocomplete only ever rewrite the query string.
 // The string stays the single source of truth (and the URL's ?q=).
 
-const words_of = query => query.split( /\s+/ ).filter( Boolean )
+// Terms, with quoted runs (#"Two words") kept whole so GUI edits never reach inside a name
+const words_of = query => query.match( /(?:[^\s"“]+|["“][^"”]*["”]?)+/g ) ?? []
+
+// Other spellings a GUI control must recognise as its own (negated: one more !)
+const ALIASES = { 'has:due': [ `has:date` ], 'has:label': [ `has:labels` ], p1: [ `!1` ], p2: [ `!2` ], p3: [ `!3` ], p4: [ `!4` ] }
+const forms_of = base => [ base, ...ALIASES[ base ] ?? [] ]
 
 /**
  * The whitespace-delimited term around the caret
@@ -27,16 +32,18 @@ export const replace_term = ( text, term, insert ) => {
 /**
  * How a term appears in the query: `has` (as written), `lacks` (with !) or `any` (absent)
  * @param {string} query
- * @param {string} base - e.g. has:deadline, recurring, p1
+ * @param {string} base - e.g. has:deadline, recurring, p1 (aliases like has:date, !1 count too)
  */
 export const mode_of = ( query, base ) => {
     const words = words_of( query ).map( word => word.toLowerCase() )
-    return words.includes( base ) ? `has` : words.includes( `!${ base }` ) ? `lacks` : `any`
+    const forms = forms_of( base )
+    return words.some( word => forms.includes( word ) ) ? `has` : words.some( word => forms.includes( word.slice( 1 ) ) && word[ 0 ] === `!` ) ? `lacks` : `any`
 }
 
-// Put a term in a mode: removes any existing form, appends the new one
+// Put a term in a mode: removes every existing form (aliases too), appends the new one
 export const set_mode = ( query, base, mode ) => {
-    const words = words_of( query ).filter( word => ![ base, `!${ base }` ].includes( word.toLowerCase() ) )
+    const forms = forms_of( base ).flatMap( form => [ form, `!${ form }` ] )
+    const words = words_of( query ).filter( word => !forms.includes( word.toLowerCase() ) )
     if( mode === `has` ) words.push( base )
     if( mode === `lacks` ) words.push( `!${ base }` )
     return words.join( ` ` )
