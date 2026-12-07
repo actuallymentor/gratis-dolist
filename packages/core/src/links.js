@@ -3,14 +3,23 @@
 //   title_parts  → [ { text }, { text, href }, … ] for rendering
 //   plain_title  → the title as a reader sees it (labels instead of markdown), for toasts and aria labels
 //
-// Only http(s) and mailto targets with something after the scheme become links; anything else
-// (javascript:, relative paths, bare `https://`) stays literal text.
+// Only well-formed http(s) and mailto targets become links; anything else
+// (javascript:, relative paths, bare or malformed `https://`) stays literal text.
 
 // Label has no brackets, target allows one level of balanced parens (`wiki/Foo_(bar)`).
 // Both classes exclude their own openers, so hostile input like "[[[[" or "[a]([a](" stays linear.
 // The grammar masks the same shape, so nothing inside a link ever parses as shorthand.
 export const MD_LINK_RX = /\[([^[\]\n]*)\]\(((?:[^()\s]|\([^()\s]*\))*)\)/g
-const SAFE_HREF_RX = /^(?:https?:\/\/|mailto:)./i
+
+// Must parse as a URL: web links need a host, mail links an address
+const is_safe_href = href => {
+    try {
+        const { protocol, host, pathname } = new URL( href )
+        return [ `http:`, `https:` ].includes( protocol ) ? !!host : protocol === `mailto:` && !!pathname
+    } catch {
+        return false
+    }
+}
 
 /**
  * Split a title into plain and linked runs.
@@ -24,7 +33,7 @@ export const title_parts = title => {
     let at = 0
 
     for( const { 0: whole, 1: label, 2: href, index } of text.matchAll( MD_LINK_RX ) ) {
-        if( !SAFE_HREF_RX.test( href ) ) continue
+        if( !is_safe_href( href ) ) continue
         if( index > at ) parts.push( { text: text.slice( at, index ) } )
         // An empty label shows the address itself
         parts.push( { text: label.trim() || href, href } )

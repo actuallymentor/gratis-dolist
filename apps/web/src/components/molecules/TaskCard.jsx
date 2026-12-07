@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useRef } from 'react'
 import styled from 'styled-components'
 import { ArrowRightLeft, CalendarDays, Clock, Flag, Hash, Repeat, Tag } from 'lucide-react'
 import { plain_title, resolve_date_label } from '@dolist/core'
@@ -50,10 +50,16 @@ function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open
     const late = scheduled && scheduled < today
     const label = plain_title( title )
 
-    return <Card data-leaving={ leaving || undefined } draggable={ draggable || undefined } onDragStart={ on_drag_start } data-task-id={ task.id }>
+    // A draggable card drags even when the gesture starts on a link (draggable=false only covers the link's own URL drag)
+    const from_link = useRef( false )
+    const note_origin = event => from_link.current = !!event.target.closest?.( `.link` )
+    const drag_start = event => from_link.current ? event.preventDefault() : on_drag_start?.( event )
+
+    return <Card data-leaving={ leaving || undefined } draggable={ draggable || undefined } onPointerDown={ note_origin } onDragStart={ drag_start } data-task-id={ task.id }>
         <Check $priority={ priority } $done={ done } aria-label={ `Complete ${ label }` } onClick={ () => on_complete?.( task ) } />
-        <span className="text"><LinkedTitle title={ title } /></span>
+        { /* Open button first in DOM: after j/k selects it, Tab walks on into its links */ }
         <button className="title" aria-label={ label } onClick={ () => on_open?.( task ) } />
+        <span className="text"><LinkedTitle title={ title } /></span>
         { on_move ? <button className="move" aria-label={ `Move ${ label }` } title="Move (M)" onClick={ () => on_move( task ) }><ArrowRightLeft size={ 16 } strokeWidth={ 1.5 } /></button> : <span /> }
         <div className="meta">
             { scheduled && <span className={ late ? `late` : undefined }><CalendarDays size={ 12 } aria-hidden />{ resolve_date_label( scheduled, today ) }</span> }

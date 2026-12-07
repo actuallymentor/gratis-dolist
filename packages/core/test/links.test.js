@@ -30,6 +30,8 @@ describe( `markdown links in titles`, () => {
         `Brackets [only] here`,
         `Spaced [x]( https://x.io )`,
         `Bare [x](https://)`,
+        `Broken [x](https://?)`,
+        `Empty [x](mailto:)`,
     ] )( `leaves %s as text`, title => {
         expect( title_parts( title ).every( part => !part.href ) ).toBe( true )
         expect( plain_title( title ) ).toBe( title )

@@ -20,7 +20,9 @@ test( `markdown links in a title render as links; the rest still opens the task`
     await expect( page.getByRole( `dialog` ) ).toHaveCount( 0 )
 
     // Clicking the plain words opens the detail, with the raw markdown editable
-    await card.getByText( `Read` ).click( { force: true } ) // the words pass clicks through to the stretched button
+    // A real pointer click on the plain words (they pass clicks through to the stretched open button)
+    const words = await card.getByText( `Read` ).boundingBox()
+    await page.mouse.click( words.x + 6, words.y + words.height / 2 )
     await expect( page.getByRole( `dialog` ) ).toBeVisible()
     await expect( page.getByLabel( `Title` ) ).toHaveValue( `Read [the spec](https://example.com/spec) soon` )
 } )
@@ -31,4 +33,32 @@ test( `unsafe link targets stay plain text`, async ( { page } ) => {
     await add( page, `Odd [x](javascript:alert) one` )
     await expect( page.getByRole( `button`, { name: `Odd [x](javascript:alert) one`, exact: true } ) ).toBeVisible()
     await expect( page.getByRole( `link`, { name: `x` } ) ).toHaveCount( 0 )
+} )
+
+test( `dragging from a link never moves the card`, async ( { page } ) => {
+
+    await page.goto( `/horizons` )
+    await add( page, `Plan [doc](https://example.com/doc) tomorrow` )
+
+    const card = page.locator( `[data-task-id]`, { has: page.getByRole( `button`, { name: `Plan doc`, exact: true } ) } )
+    await expect( card ).toHaveAttribute( `draggable`, `true` )
+
+    // Pointer down on the link, then a dragstart: the card cancels it
+    const cancelled = await card.evaluate( node => {
+        const link = node.querySelector( `.link` )
+        link.dispatchEvent( new PointerEvent( `pointerdown`, { bubbles: true } ) )
+        const event = new DragEvent( `dragstart`, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() } )
+        node.dispatchEvent( event )
+        return event.defaultPrevented
+    } )
+    expect( cancelled ).toBe( true )
+
+    // Pointer down on the words: a normal card drag
+    const allowed = await card.evaluate( node => {
+        node.querySelector( `.text` ).dispatchEvent( new PointerEvent( `pointerdown`, { bubbles: true } ) )
+        const event = new DragEvent( `dragstart`, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() } )
+        node.dispatchEvent( event )
+        return event.defaultPrevented
+    } )
+    expect( allowed ).toBe( false )
 } )
