@@ -1,57 +1,49 @@
-import { useMemo } from 'react'
-import styled from 'styled-components'
-import { Check, ListFilter } from 'lucide-react'
-import { BooleanParam, useQueryParams, withDefault } from 'use-query-params'
+import { useEffect, useMemo } from 'react'
+import { useSearchParams } from 'react-router'
+import { ListFilter } from 'lucide-react'
 import { use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import EmptyState from '../atoms/EmptyState'
 import TaskList from '../molecules/TaskList'
+import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { triage_tasks } from '../../modules/selectors'
+import { use_filter } from '../../hooks/use_filter'
+import { open_tasks, triage_tasks } from '../../modules/selectors'
 
-// Each toggle keeps only tasks that lack it; all off = every open task. Default: nothing dated yet (projects welcome).
-// URL keys (?no_date=0) are new names, so links from the old "has" toggles can't silently mean the opposite
-const TOGGLES = [
-    [ `date`, `no_date`, `No date`, true ],
-    [ `deadline`, `no_deadline`, `No deadline`, true ],
-    [ `project`, `no_project`, `No project`, false ],
-]
-const PARAMS = Object.fromEntries( TOGGLES.map( ( [ , param, , fallback ] ) => [ param, withDefault( BooleanParam, fallback ) ] ) )
+// Default: nothing dated yet (projects welcome). Was the "No date" + "No deadline" toggles; add !has:project for "No project"
+export const TRIAGE_QUERY = `!has:due !has:deadline`
 
-const Toggles = styled.div`
-    display: flex; flex-wrap: wrap; gap: .4rem; margin: -.5rem 0 1.25rem;
-
-    button {
-        display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: 0 .85rem; cursor: pointer;
-        border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: .88rem;
-        transition: background 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
-    }
-    button:hover { border-color: var(--accent) }
-    button:focus-visible { box-shadow: 0 0 0 5px var(--accent-tint) }
-    button[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); color: var(--fg) }
-`
+// Links from the old toggles (?no_date=1&no_project=0) become the matching query, once
+const LEGACY = [ [ `no_date`, `!has:due` ], [ `no_deadline`, `!has:deadline` ], [ `no_project`, `!has:project` ] ]
+const legacy_query = params => LEGACY.some( ( [ key ] ) => params.has( key ) )
+    ? LEGACY.filter( ( [ key ] ) => params.has( key ) ? params.get( key ) === `1` : key !== `no_project` ).map( ( [ , term ] ) => term ).join( ` ` )
+    : null
 
 /**
- * Triage: a filter view over open tasks. Toggles live in the URL (?date=1), so a setup survives reloads and links.
+ * Triage: open tasks through a shorthand filter that starts at TRIAGE_QUERY. Edits live in the URL (?q=); Reset returns to the default.
  */
 export default function TriagePage() {
 
     const tasks = use_tasks()
     const { today, on_complete, on_open } = use_task_actions()
-    const [ params, set_params ] = useQueryParams( PARAMS )
-    const lacks = useMemo( () => Object.fromEntries( TOGGLES.map( ( [ key, param ] ) => [ key, params[ param ] ] ) ), [ params ] )
-    const shown = useMemo( () => triage_tasks( tasks, lacks ), [ tasks, lacks ] )
+    const filter = use_filter( TRIAGE_QUERY )
 
-    return <Page title="Triage">
-        <Toggles role="group" aria-label="Only tasks with">
-            { TOGGLES.map( ( [ key, param, label ] ) => <button key={ key } type="button" aria-pressed={ lacks[ key ] }
-                onClick={ () => set_params( { [ param ]: !lacks[ key ] }, `replaceIn` ) }
-            >
-                { lacks[ key ] && <Check size={ 14 } strokeWidth={ 2 } aria-hidden /> }{ label }
-            </button> ) }
-        </Toggles>
+    const [ params, set_params ] = useSearchParams()
+    useEffect( () => {
+        const query = legacy_query( params )
+        if( query === null ) return
+        const next = new URLSearchParams( params )
+        LEGACY.forEach( ( [ key ] ) => next.delete( key ) )
+        if( !next.has( `q` ) && query !== TRIAGE_QUERY ) next.set( `q`, query ) // an explicit ?q= wins
+        set_params( next, { replace: true } )
+    }, [ params, set_params ] )
+    const shown = useMemo( () => triage_tasks( tasks, filter.fn ), [ tasks, filter.fn ] )
+    const total = useMemo( () => open_tasks( tasks ).length, [ tasks ] )
+
+    return <Page title="Triage" actions={ <FilterButton filter={ filter } /> }>
+        <FilterBar filter={ filter } shown={ shown.length } total={ total } />
         <TaskList tasks={ shown } today={ today } on_complete={ on_complete } on_open={ on_open } empty={
-            <EmptyState icon={ ListFilter } title="Nothing to triage">Undated tasks land here. Turn filters off above to widen the view.</EmptyState>
+            <EmptyState icon={ ListFilter } title="Nothing to triage">Undated tasks land here. Edit the filter above to widen the view.</EmptyState>
         }
         />
     </Page>

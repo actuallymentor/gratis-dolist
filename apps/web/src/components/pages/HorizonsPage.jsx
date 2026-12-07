@@ -7,9 +7,10 @@ import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import TaskCard from '../molecules/TaskCard'
-import HorizonFilter, { use_horizon_filter } from '../molecules/HorizonFilter'
+import FilterBar, { FilterButton } from '../molecules/FilterBar'
+import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { filter_tasks, open_tasks } from '../../modules/selectors'
+import { open_tasks } from '../../modules/selectors'
 import { use_project_scope } from '../../hooks/use_project_scope'
 import { use_app_store } from '../../stores/app'
 import { combo_of } from '../../modules/keymap'
@@ -58,14 +59,13 @@ const Mover = styled.div`
 
 const Scope = styled.p`
     margin: -.75rem 0 1.25rem; color: var(--muted); font-size: .9rem;
-    a, button { color: inherit }
-    button { all: unset; cursor: pointer; text-decoration: underline }
+    a { color: inherit }
+    .link { all: unset; cursor: pointer; text-decoration: underline }
 `
 
 /**
  * Horizons: the default recipe (rolling lanes, each task once by its soonest date).
- * /horizons/:project_id scopes the board to a project and its subprojects.
- * The Filter button narrows it by projects, labels, priorities and a date range (all in the URL).
+ * /horizons/:project_id scopes the board to a project and its subprojects; the shorthand filter (?q=) narrows it further.
  * Reschedule by dragging (live accept/refuse preview), the card's Move button, or M on a focused card.
  */
 export default function HorizonsPage() {
@@ -80,9 +80,9 @@ export default function HorizonsPage() {
     const { project, ids } = use_project_scope( project_id )
     const scoped = useMemo( () => project_id && !ids ? [] : open_tasks( tasks ).filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
 
-    // Filter facets (projects, labels, priorities, date range) narrow the board further; the route scope still applies
-    const filter_state = use_horizon_filter()
-    const filtered = useMemo( () => filter_tasks( scoped, filter_state.filter ), [ scoped, filter_state.filter ] )
+    // Shorthand filter (?q=) narrows the board; lanes and moves are unchanged
+    const filter = use_filter()
+    const filtered = useMemo( () => scoped.filter( filter.fn ), [ scoped, filter.fn ] )
 
     const { lanes, outside } = useMemo( () => distribute( filtered, recipe, ctx ), [ filtered, recipe, ctx ] )
     const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ], [ lanes, outside ] )
@@ -125,11 +125,15 @@ export default function HorizonsPage() {
     const verdict_of = lane => dragging ? move( dragging, lane.id, recipe, ctx ) : null
 
     return <div onKeyDown={ on_page_key }>
-        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide>
+        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide actions={ <FilterButton filter={ filter } /> }>
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
             { project_id && !project && <Scope>That project no longer exists. <Link to="/horizons">All projects</Link></Scope> }
-            <HorizonFilter state={ filter_state } today={ today } scoped={ !!project_id } count={ filtered.length } />
-            { filter_state.active > 0 && !filtered.length && <Scope role="status">No tasks match this filter{ filter_state.filter.from || filter_state.filter.to ? ` (a date range hides undated tasks)` : `` }. <button type="button" onClick={ filter_state.clear }>Clear filter</button></Scope> }
+            <FilterBar filter={ filter } shown={ filtered.length } total={ scoped.length } />
+            { scoped.length > 0 && !filtered.length && <Scope>Nothing on the board matches “{ filter.q }”. <button type="button" className="link" onClick={ () => {
+                filter.set_q( filter.fallback )
+                filter.commit()
+            } }
+            >Clear filter</button></Scope> }
             <Board>
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null

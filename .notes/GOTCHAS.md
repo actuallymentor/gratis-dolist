@@ -51,6 +51,10 @@
 - Grammar date sources contain capture groups: use named groups when adding groups to a rule regex.
 - Per-device UI prefs live in localStorage keys `dolist:keymap`, `dolist:sidebar`, `dolist:sidebar-collapsed`, `dolist:install-dismissed`; e2e contexts start clean, so tests see defaults.
 - `update_project` returns null on success, else a reason string (`missing|name|cycle|taken`) — not a boolean.
+- **Inputs fed straight from `useQueryParam` drop keystrokes** (router navigations are transitions; fast typing reads stale value). Keep local state, mirror to URL, adopt outside URL changes (`use_filter`).
+- WebKit e2e locally needs `sudo npx playwright install-deps webkit` (missing libgstreamer otherwise; all iphone tests fail in 1 ms).
+- **Debounced URL writes must never flush on unmount** (the router already moved: the write lands in the next view's URL). Commit on blur/clicks instead; reset drafts on pathname change (`use_filter`).
+- New keymap defaults must not steal keys from saved bindings (`read_keymap` leaves them unbound).
 - Modals rendered inside `Page` inherit its `header` rule (margin-bottom 1.5rem, baseline align): reset margin on a modal's own <header>.
 - URL-backed controlled checkboxes update a tick later (navigate is async): Playwright `.check()` fails → `.click()` + `toBeChecked()`.
 - `Modal` spreads props onto the dialog; it now composes `onKeyDown` with the Tab trap. Any other handler prop placed before `...props` there would still be overridable.

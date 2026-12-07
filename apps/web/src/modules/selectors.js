@@ -9,16 +9,11 @@ const by_soonest = ( a, b ) => {
 }
 
 /**
- * Triage: open tasks; each flag on = keep only tasks that lack it (lacks.date = unscheduled)
+ * Triage: open tasks that pass a filter (compile_search fn), soonest first
  * @param {object[]} tasks
- * @param {{ date: boolean, deadline: boolean, project: boolean }} lacks
+ * @param {( task: object ) => boolean} fn
  */
-export const triage_tasks = ( tasks, lacks ) => tasks
-    .filter( task => is_open( task )
-        && !( lacks.date && task.scheduled )
-        && !( lacks.deadline && task.deadline )
-        && !( lacks.project && task.project_id ) )
-    .sort( by_soonest )
+export const triage_tasks = ( tasks, fn ) => tasks.filter( task => is_open( task ) && fn( task ) ).sort( by_soonest )
 
 export const open_tasks = tasks => tasks.filter( is_open )
 
@@ -69,26 +64,3 @@ export const visible_tree = ( tree, is_folded ) => {
 
 // Open top-level tasks carrying a label, by name
 export const label_tasks = ( tasks, name ) => tasks.filter( task => is_open( task ) && task.labels?.includes( name ) ).sort( by_soonest )
-
-/* ---------------------------------------------------------------------------
-   Horizons filter: every set facet must match (AND), values within one facet OR
---------------------------------------------------------------------------- */
-
-/**
- * Keeps tasks matching every active facet. Empty facet = no constraint.
- * Priority 4 also matches unprioritised tasks (that's what p4 means). A date range keeps
- * tasks whose scheduled date or deadline falls inside it (inclusive), so undated tasks drop out.
- * @param {object[]} tasks
- * @param {{ project_ids?: Set<string>|null, labels?: string[], priorities?: number[], from?: string, to?: string }} filter
- * @returns {object[]}
- */
-export const filter_tasks = ( tasks, { project_ids, labels = [], priorities = [], from, to } = {} ) => {
-
-    const in_range = date => date && ( !from || date >= from ) && ( !to || date <= to )
-    const ranged = from || to
-
-    return tasks.filter( task => ( !project_ids || project_ids.has( task.project_id ) )
-        && ( !labels.length || labels.some( name => task.labels?.includes( name ) ) )
-        && ( !priorities.length || priorities.includes( task.priority || 4 ) )
-        && ( !ranged || in_range( task.scheduled ) || in_range( task.deadline ) ) )
-}

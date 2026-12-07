@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-07
+
+### Added
+- shorthand filter bar on Horizons, Triage, project and label pages: Filter button (count badge, `F` key) opens a highlighted query field; collapsed, a summary line says what's hidden
+- filter syntax = quick-add shorthand plus `has:project|due|deadline|label|time|notes`, `recurring`, and `!` to negate any term (`!#work`, `!has:deadline`, `!p1` / `!!1`)
+- autocomplete for projects, labels, `has:`, priorities, dates (negated wording after `!`); ⓘ opens a syntax sheet; optional controls panel (Any/Has/Lacks, priorities) writes the text for you
+- phones: `! # @ has:` key row under the filter field
+
+### Changed
+- Triage toggles replaced by the default query `!has:due !has:deadline` (Reset returns to it); old `?no_date=` / `?no_project=` links are translated into the matching query
+- Search uses the same bar (autocomplete, ⓘ, `!`, `has:`); query in `?q=` everywhere
+
+### Removed
+- 12-02 chip/panel Horizons filter: superseded by the shorthand bar (`#proj @label p1 by fri today`); old `?projects=`/`?from=` links no longer filter
+
 ## 2026-12-02
 
 ### Added

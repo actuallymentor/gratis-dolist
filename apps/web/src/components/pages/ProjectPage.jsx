@@ -8,6 +8,8 @@ import { use_projects, use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import EmptyState from '../atoms/EmptyState'
 import TaskList from '../molecules/TaskList'
+import FilterBar, { FilterButton } from '../molecules/FilterBar'
+import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_project_scope } from '../../hooks/use_project_scope'
 import { project_tasks, project_tree, subtree_ids } from '../../modules/selectors'
@@ -131,6 +133,9 @@ export default function ProjectPage() {
     const { today, on_complete, on_open } = use_task_actions()
     const { project, ids, children } = use_project_scope( id )
     const [ editing, set_editing ] = useState( false )
+    const filter = use_filter()
+    const all = useMemo( () => ids ? project_tasks( tasks, ids ) : [], [ tasks, ids ] )
+    const shown = useMemo( () => all.filter( filter.fn ), [ all, filter.fn ] )
 
     if( !project ) return <Page title="Project">
         <EmptyState icon={ FolderTree } title="Project not found">It may have been deleted. <Link to="/projects">All projects</Link></EmptyState>
@@ -138,7 +143,7 @@ export default function ProjectPage() {
 
     const parent = project.path.includes( `/` ) ? project.path.split( `/` ).slice( 0, -1 ).join( ` / ` ) : null
 
-    return <Page title={ project.name } subtitle={ parent && `in ${ parent }` }>
+    return <Page title={ project.name } subtitle={ parent && `in ${ parent }` } actions={ <FilterButton filter={ filter } /> }>
         { editing
             ? <ProjectEditor key={ project.id } project={ project } on_done={ () => set_editing( false ) } />
             : <Links aria-label="Project">
@@ -146,9 +151,10 @@ export default function ProjectPage() {
                 <Link to={ `/horizons/${ project.id }` }><Columns3 size={ 16 } strokeWidth={ 1.5 } aria-hidden />Horizons</Link>
                 { children.map( child => <Link key={ child.id } to={ `/projects/${ child.id }` }>#{ child.name }</Link> ) }
             </Links> }
-        <TaskList tasks={ project_tasks( tasks, ids ) } today={ today } on_complete={ on_complete } on_open={ on_open } empty={
-            <EmptyState icon={ FolderTree } title={ `Nothing in ${ project.name }` }>Add a task while you're here, or use #{ project.name } anywhere.</EmptyState>
-        }
+        <FilterBar filter={ filter } shown={ shown.length } total={ all.length } />
+        <TaskList tasks={ shown } today={ today } on_complete={ on_complete } on_open={ on_open } empty={ all.length
+            ? <EmptyState icon={ FolderTree } title="Nothing matches">No task in { project.name } fits “{ filter.q }”.</EmptyState>
+            : <EmptyState icon={ FolderTree } title={ `Nothing in ${ project.name }` }>Add a task while you're here, or use #{ project.name } anywhere.</EmptyState> }
         />
     </Page>
 }

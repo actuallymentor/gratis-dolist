@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { filter_tasks, project_tree, triage_tasks, visible_tree } from '../src/modules/selectors.js'
+import { compile_search } from '@dolist/core'
+import { project_tree, triage_tasks, visible_tree } from '../src/modules/selectors.js'
 
 const rows = [
     { id: `w`, name: `Work` },
@@ -29,38 +30,12 @@ describe( `visible_tree`, () => {
 
 describe( `triage_tasks`, () => {
 
-    it( `each flag keeps only tasks lacking that field`, () => {
-        const tasks = [ { id: 1, title: `a` }, { id: 2, scheduled: `2026-01-01` }, { id: 3, project_id: `w` } ]
-        expect( triage_tasks( tasks, { date: true } ).map( ( { id } ) => id ) ).toEqual( [ 1, 3 ] )
-        expect( triage_tasks( tasks, { date: true, project: true } ).map( ( { id } ) => id ) ).toEqual( [ 1 ] )
-        expect( triage_tasks( tasks, {} ) ).toHaveLength( 3 )
-    } )
-
-} )
-
-describe( `filter_tasks`, () => {
-
-    const tasks = [
-        { id: `a`, project_id: `w`, labels: [ `call` ], priority: 1, scheduled: `2026-12-03` },
-        { id: `b`, project_id: `h`, labels: [], deadline: `2026-12-20` },
-        { id: `c`, labels: [ `errand` ], priority: 2 },
-    ]
-    const ids = filter => filter_tasks( tasks, filter ).map( ( { id } ) => id )
-
-    it( `passes everything without facets`, () => expect( ids( {} ) ).toEqual( [ `a`, `b`, `c` ] ) )
-
-    it( `ORs within a facet, ANDs across facets`, () => {
-        expect( ids( { labels: [ `call`, `errand` ] } ) ).toEqual( [ `a`, `c` ] )
-        expect( ids( { labels: [ `call`, `errand` ], priorities: [ 2 ] } ) ).toEqual( [ `c` ] )
-        expect( ids( { project_ids: new Set( [ `w`, `h` ] ) } ) ).toEqual( [ `a`, `b` ] )
-    } )
-
-    it( `p4 matches unprioritised tasks`, () => expect( ids( { priorities: [ 4 ] } ) ).toEqual( [ `b` ] ) )
-
-    it( `date range keeps scheduled or deadline inside it, inclusive; undated drop out`, () => {
-        expect( ids( { from: `2026-12-03`, to: `2026-12-03` } ) ).toEqual( [ `a` ] )
-        expect( ids( { from: `2026-12-10` } ) ).toEqual( [ `b` ] )
-        expect( ids( { to: `2026-12-31` } ) ).toEqual( [ `a`, `b` ] )
+    it( `open tasks through a shorthand filter (the old toggles as has: terms)`, () => {
+        const tasks = [ { id: 1, title: `a` }, { id: 2, title: `b`, scheduled: `2026-01-01` }, { id: 3, title: `c`, project_id: `w` }, { id: 4, title: `d`, completed_at: 1 } ]
+        const ids = query => triage_tasks( tasks, compile_search( query, { today: `2026-01-01` } ).fn ).map( ( { id } ) => id )
+        expect( ids( `!has:due !has:deadline` ) ).toEqual( [ 1, 3 ] )
+        expect( ids( `!has:due !has:project` ) ).toEqual( [ 1 ] )
+        expect( ids( `` ) ).toHaveLength( 3 )
     } )
 
 } )

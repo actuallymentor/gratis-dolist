@@ -1,0 +1,112 @@
+// Filter query text helpers: the filter bar's GUI and autocomplete only ever rewrite the query string.
+// The string stays the single source of truth (and the URL's ?q=).
+
+// Terms, with quoted runs (#"Two words") kept whole so GUI edits never reach inside a name
+const words_of = query => query.match( /(?:[^\s"“]+|["“][^"”]*["”]?)+/g ) ?? []
+
+// Other spellings a GUI control must recognise as its own (negated: one more !)
+const ALIASES = { 'has:due': [ `has:date` ], 'has:label': [ `has:labels` ], p1: [ `!1` ], p2: [ `!2` ], p3: [ `!3` ], p4: [ `!4` ] }
+const forms_of = base => [ base, ...ALIASES[ base ] ?? [] ]
+
+/**
+ * The whitespace-delimited term around the caret
+ * @param {string} text
+ * @param {number} caret
+ * @returns {{ start: number, end: number, text: string }} text = the part before the caret (what autocomplete completes)
+ */
+export const term_at = ( text, caret ) => {
+    const [ before ] = text.slice( 0, caret ).match( /\S*$/ )
+    const [ after ] = text.slice( caret ).match( /^\S*/ )
+    return { start: caret - before.length, end: caret + after.length, text: before }
+}
+
+/**
+ * Swap a term for an inserted one, followed by a single space
+ * @returns {{ text: string, caret: number }}
+ */
+export const replace_term = ( text, term, insert ) => {
+    const tail = text.slice( term.end ).replace( /^\s*/, `` )
+    return { text: `${ text.slice( 0, term.start ) }${ insert } ${ tail }`, caret: term.start + insert.length + 1 }
+}
+
+/**
+ * How a term appears in the query: `has` (as written), `lacks` (with !) or `any` (absent)
+ * @param {string} query
+ * @param {string} base - e.g. has:deadline, recurring, p1 (aliases like has:date, !1 count too)
+ */
+export const mode_of = ( query, base ) => {
+    const words = words_of( query ).map( word => word.toLowerCase() )
+    const forms = forms_of( base )
+    return words.some( word => forms.includes( word ) ) ? `has` : words.some( word => forms.includes( word.slice( 1 ) ) && word[ 0 ] === `!` ) ? `lacks` : `any`
+}
+
+// Put a term in a mode: removes every existing form (aliases too), appends the new one
+export const set_mode = ( query, base, mode ) => {
+    const forms = forms_of( base ).flatMap( form => [ form, `!${ form }` ] )
+    const words = words_of( query ).filter( word => !forms.includes( word.toLowerCase() ) )
+    if( mode === `has` ) words.push( base )
+    if( mode === `lacks` ) words.push( `!${ base }` )
+    return words.join( ` ` )
+}
+
+// Tap-to-cycle: any → has → lacks → any
+export const cycle_mode = ( query, base ) => set_mode( query, base, { any: `has`, has: `lacks`, lacks: `any` }[ mode_of( query, base ) ] )
+
+// has: fields worth offering (aliases like has:date still work when typed)
+export const HAS_TERMS = [
+    [ `has:due`, `Has a date`, `No date` ],
+    [ `has:deadline`, `Has a deadline`, `No deadline` ],
+    [ `has:project`, `In a project`, `No project` ],
+    [ `has:label`, `Has labels`, `No labels` ],
+    [ `has:time`, `Has a time`, `No time` ],
+    [ `has:notes`, `Has notes`, `No notes` ],
+]
+
+const OTHER_TERMS = [
+    [ `recurring`, `Repeats`, `One-off` ],
+    ...[ 1, 2, 3, 4 ].map( n => [ `p${ n }`, `Priority ${ n }`, `Not priority ${ n }` ] ),
+    [ `today`, `Scheduled or due today`, `Not today` ],
+    [ `tomorrow`, `Scheduled or due tomorrow`, `Not tomorrow` ],
+    [ `next week`, `Anything dated next week`, `Not next week` ],
+]
+
+// #Two words needs quotes
+const project_term = path => /\s/.test( path ) ? `#"${ path }"` : `#${ path }`
+const label_term = name => /\s/.test( name ) ? `@"${ name }"` : `@${ name }`
+
+/**
+ * Autocomplete for a partial term
+ * @param {string} partial - the term before the caret (`#wo`, `!has:d`, `p`)
+ * @param {{ projects?: Array<{ path: string, name: string }>, labels?: string[], limit?: number }} ctx - projects as project_tree rows
+ * @returns {Array<{ insert: string, hint: string }>}
+ */
+export const suggestions = ( partial, { projects = [], labels = [], limit = 6 } = {} ) => {
+
+    const negated = /^!(?!\d)/.test( partial )
+    const base = ( negated ? partial.slice( 1 ) : partial ).toLowerCase()
+    if( !base && !negated ) return []
+
+    const candidates = [
+        ...projects.map( ( { path, name } ) => [ project_term( path ), `Project`, `Not in this project`, [ path, name ] ] ),
+        ...labels.map( name => [ label_term( name ), `Label`, `Without this label`, [ name ] ] ),
+        ...HAS_TERMS,
+        ...OTHER_TERMS,
+    ]
+
+    // #cli finds #Work/Clients: projects and labels also match by their own name
+    const matches = ( [ term, , , names = [] ] ) => {
+        const sigil = term[ 0 ] === `#` || term[ 0 ] === `@` ? term[ 0 ] : ``
+        const typed = sigil && base.startsWith( sigil ) ? base.slice( 1 ).replace( /^"/, `` ) : null
+        if( sigil ) return typed !== null && names.some( name => name.toLowerCase().startsWith( typed ) )
+        return term.startsWith( base )
+    }
+
+    // A finished term stays first (Enter keeps #Work, not #Work/Clients); alone, it needs no list
+    const exact = ( [ term, , , names = [] ] ) => term.toLowerCase() === base || names.some( name => `${ term[ 0 ] }${ name }`.toLowerCase() === base )
+    const found = candidates.filter( matches ).sort( ( a, b ) => exact( b ) - exact( a ) )
+    if( found.length === 1 && exact( found[ 0 ] ) ) return []
+
+    return found
+        .slice( 0, limit )
+        .map( ( [ term, hint, negated_hint ] ) => ( { insert: negated ? `!${ term }` : term, hint: negated ? negated_hint : hint } ) )
+}
