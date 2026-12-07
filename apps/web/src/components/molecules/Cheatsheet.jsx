@@ -21,6 +21,7 @@ const SEARCH = [
     [ `@call p1 p2`, `Labelled call, priority 1 or 2` ],
     [ `has:deadline`, `Has a deadline (also has:due, has:project, has:label, has:time)` ],
     [ `!#work !recurring`, `! flips any term: outside Work, one-off only. !p1 or !!1 = not priority 1` ],
+    [ `(has:due p2) or (#work p3)`, `Combine with and / && and or / ||; mixing them needs ( ). !( … ) flips a group` ],
 ]
 
 // Keys come from the (rebindable) keymap; Enter and Esc are fixed

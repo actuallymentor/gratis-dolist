@@ -9,14 +9,15 @@ const ALIASES = { 'has:due': [ `has:date` ], 'has:label': [ `has:labels` ], p1: 
 const forms_of = base => [ base, ...ALIASES[ base ] ?? [] ]
 
 /**
- * The whitespace-delimited term around the caret
+ * The term around the caret (whitespace or parentheses delimit it)
  * @param {string} text
  * @param {number} caret
  * @returns {{ start: number, end: number, text: string }} text = the part before the caret (what autocomplete completes)
  */
 export const term_at = ( text, caret ) => {
-    const [ before ] = text.slice( 0, caret ).match( /\S*$/ )
-    const [ after ] = text.slice( caret ).match( /^\S*/ )
+    // Parentheses bound a term too: `(#ho` completes `#ho`, keeping the group intact
+    const [ before ] = text.slice( 0, caret ).match( /[^\s()]*$/ )
+    const [ after ] = text.slice( caret ).match( /^[^\s()]*/ )
     return { start: caret - before.length, end: caret + after.length, text: before }
 }
 
@@ -26,6 +27,7 @@ export const term_at = ( text, caret ) => {
  */
 export const replace_term = ( text, term, insert ) => {
     const tail = text.slice( term.end ).replace( /^\s*/, `` )
+    if( tail.startsWith( `)` ) ) return { text: `${ text.slice( 0, term.start ) }${ insert }${ tail }`, caret: term.start + insert.length } // hug the group's )
     return { text: `${ text.slice( 0, term.start ) }${ insert } ${ tail }`, caret: term.start + insert.length + 1 }
 }
 

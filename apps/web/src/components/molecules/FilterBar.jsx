@@ -52,6 +52,10 @@ const Wrap = styled.div`
     .summary mark { background: none; color: var(--accent-strong) }
     .summary mark[data-type="not"] { color: var(--bad) }
     .summary mark[data-unknown] { color: var(--muted); text-decoration: underline dotted }
+    .summary mark[data-type="op"] { color: var(--fg); background: var(--sunk); border-radius: 3px; padding: 0 .1em }
+    .summary mark[data-type="paren"] { color: var(--muted) }
+    .summary mark[data-type="error"] { color: var(--bad); text-decoration: underline wavy var(--bad) }
+    .error { color: var(--bad); font-size: .85rem; margin: -.25rem 0 0 .25rem }
     .summary .link { color: var(--accent-strong); text-decoration: underline }
 `
 
@@ -116,7 +120,10 @@ const ROWS = [
 // Keys above the phone keyboard: # and @ are deep in iOS's layers
 const KEYS = [ `!`, `#`, `@`, `has:` ]
 
-const Gui = ( { q, set_q } ) => <Panel aria-label="Filter controls">
+// The controls only append and-ed terms: with or / groups that would change the query's meaning, so they step aside
+const Gui = ( { q, set_q, combined } ) => combined ? <Panel aria-label="Filter controls">
+    <p className="hint">This query combines terms with or / ( ). Edit it as text; the controls only build and-queries.</p>
+</Panel> : <Panel aria-label="Filter controls">
     { ROWS.map( ( [ base, label, [ has, lacks ] ] ) => <div className="row" key={ base }>
         <span>{ label }</span>
         <div className="seg" role="group" aria-label={ label }>
@@ -305,7 +312,8 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
             <Keys aria-label="Insert">
                 { KEYS.map( key => <button key={ key } type="button" onMouseDown={ event => event.preventDefault() } onClick={ () => insert( key ) }>{ key }</button> ) }
             </Keys>
-            { gui && <Gui q={ q } set_q={ apply } /> }
+            { search.errors[ 0 ] && <p className="error" role="status">{ search.errors[ 0 ].message }</p> }
+            { gui && <Gui q={ q } set_q={ apply } combined={ search.spans.some( span => span.type === `paren` || span.type === `op` && /^(?:or|\|\|)$/i.test( q.slice( span.start, span.end ) ) ) } /> }
         </> }
 
         { help && <FilterHelp on_close={ () => set_help( false ) } /> }

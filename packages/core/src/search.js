@@ -3,6 +3,9 @@
 //   by fri / by tom 16 (deadline on or before) · at 9 (that time) · every … / recurring (repeats) · anything left = words in title + notes
 // Filter-only terms on top: has:project · has:due (has:date) · has:deadline · has:label · has:time · has:notes
 // `!` before any term flips it: !#work · !has:deadline · !recurring · !p1 / !!1 (a bare !1 is quick add's priority 1)
+// Combining: `and` / `&&`, `or` / `||`, ( groups ), !( negated group ). Within a run of terms a space still means and.
+// Explicit by design (errors are flagged, then read leniently): groups need an operator between them, and mixing and with or
+// at one level needs parentheses. Lenient reading = missing operator → and; mixed level → and binds first
 
 import { add_days, end_of_month, end_of_week, start_of_month, start_of_week, weekday_of } from './dates.js'
 import { parse_quick_add } from './grammar.js'
@@ -120,25 +123,11 @@ const blank = ( text, start, end ) => text.slice( 0, start ) + ` `.repeat( end -
 // The query with quoted runs masked (same length, no spaces or marks inside): ! and has: inside names stay names
 const mask_quotes = text => text.replace( QUOTED, run => `_`.repeat( run.length ) )
 
-/**
- * Compiles a shorthand filter / search query: quick-add grammar, has: terms, `!` negation. Space = and; plain priorities = any of.
- * @param {string} query
- * @param {{ today: string, week_start?: number, projects?: object[], labels?: string[] }} ctx - projects as { id, name, parent_id } rows
- * @returns {{ spans: object[], words: string[], terms: number, empty: boolean, fn: (task: object) => boolean }}
- *   spans for highlighting (type `not` marks a `!`, type `filter` a has:/recurring term); terms = how many constraints; empty = none
- */
-export const compile_search = ( query = ``, ctx = {} ) => {
+// One run of terms (no operators or parentheses): grammar, has:, `!`. Space = and; plain priorities = any of
+const compile_run = ( query, ctx ) => {
 
     const spans = []
     const checks = []
-
-    // Overlong: drop the tail at a word boundary, flagged so the field shows it was ignored
-    if( query.length > MAX_QUERY ) {
-        const cut = query.lastIndexOf( ` `, MAX_QUERY ) > 0 ? query.lastIndexOf( ` `, MAX_QUERY ) : MAX_QUERY
-        spans.push( { type: `ignored`, start: cut, end: query.length, unknown: true } )
-        query = query.slice( 0, cut )
-    }
-
     let rest = query
 
     // 1. has:x / recurring (an empty or half-typed field constrains nothing yet)
@@ -180,5 +169,147 @@ export const compile_search = ( query = ``, ctx = {} ) => {
     const terms = checks.length + positive.spans.filter( ( { type } ) => type !== `literal` ).length + positive.words.length
     const fn = terms ? task => positive.fn( task ) && checks.every( check => check( task ) ) : () => true
 
-    return { spans, words: positive.words, terms, empty: !terms, fn }
+    return { spans, words: positive.words, terms, fn }
+}
+
+/* ---------------------------------------------------------------------------
+   Combining runs: and && or || ( ) !(
+--------------------------------------------------------------------------- */
+
+// Operators outside quotes. Words only as whole tokens (parentheses count as edges); `!(` = a negated group
+const OPERATOR = /(?<![^\s()])!+\(|\(|\)|\|\||&&|(?<![^\s()])(?:and|or)(?![^\s()])/gi
+
+const op_of = text => /^(?:and|&&)$/i.test( text ) ? `and` : `or`
+
+/**
+ * Compiles a shorthand filter / search query: runs of quick-add terms combined with and / or / groups.
+ * @param {string} query
+ * @param {{ today: string, week_start?: number, projects?: object[], labels?: string[] }} ctx - projects as { id, name, parent_id } rows
+ * @returns {{ spans: object[], words: string[], terms: number, empty: boolean, errors: object[], fn: (task: object) => boolean }}
+ *   spans for highlighting: `not` (a !), `filter` (has:/recurring), `op` (and/or), `paren`, `error` (with a message);
+ *   errors = the error spans, in order; terms = how many constraints; empty = none
+ */
+export const compile_search = ( query = ``, ctx = {} ) => {
+
+    const spans = []
+    const error = ( start, end, message ) => spans.push( { type: `error`, start, end, message } )
+
+    // Overlong: drop the tail at a word boundary, flagged so the field shows it was ignored
+    if( query.length > MAX_QUERY ) {
+        const cut = query.lastIndexOf( ` `, MAX_QUERY ) > 0 ? query.lastIndexOf( ` `, MAX_QUERY ) : MAX_QUERY
+        spans.push( { type: `ignored`, start: cut, end: query.length, unknown: true } )
+        query = query.slice( 0, cut )
+    }
+
+    // 1. Tokens: operators, and the runs of terms between them
+    const tokens = []
+    let cursor = 0
+    const run_until = end => {
+        const text = query.slice( cursor, end )
+        const lead = text.length - text.trimStart().length
+        if( text.trim() ) tokens.push( { kind: `run`, start: cursor + lead, end: cursor + text.trimEnd().length } )
+    }
+    for( const match of mask_quotes( query ).matchAll( OPERATOR ) ) {
+        run_until( match.index )
+        const [ text ] = match
+        const start = match.index
+        const end = start + text.length
+        if( text.endsWith( `(` ) ) tokens.push( { kind: `open`, start, end, negated: ( text.length - 1 ) % 2 === 1 } )
+        else if( text === `)` ) tokens.push( { kind: `close`, start, end } )
+        else tokens.push( { kind: `op`, op: op_of( text ), start, end } )
+        cursor = end
+    }
+    run_until( query.length )
+
+    // 2. Runs compile on their own text; their spans shift back into place
+    let terms = 0
+    const words = []
+    const run_node = ( { start, end } ) => {
+        const run = compile_run( query.slice( start, end ), ctx )
+        spans.push( ...run.spans.map( span => ( { ...span, start: span.start + start, end: span.end + start } ) ) )
+        terms += run.terms
+        words.push( ...run.words )
+        return run.terms ? run.fn : null // a run that says nothing yet (a lone !) constrains nothing
+    }
+
+    // 3. One level: units joined by operators → { fn (null = says nothing), close (its ) token, if any) }
+    let index = 0
+    const level = open => {
+
+        const units = []
+        const ops = []
+        let close = null
+        const unit = ( fn, token ) => {
+            if( units.length > ops.length ) {
+                const prev = units.at( -1 ).token
+                const [ start, end ] = token.kind === `open` ? [ token.end - 1, token.end ] : [ prev.last - 1, prev.last ] // the ( or ) facing the gap
+                error( start, end, `Add and / or between these` )
+                ops.push( { op: `and`, implied: true } )
+            }
+            units.push( { fn, token } )
+        }
+
+        while( index < tokens.length ) {
+            const token = tokens[ index++ ]
+            if( token.kind === `run` ) unit( run_node( token ), token )
+            else if( token.kind === `op` ) {
+                if( units.length === ops.length ) error( token.start, token.end, `Nothing before this ${ token.op }` )
+                else {
+                    ops.push( token )
+                    spans.push( { type: `op`, start: token.start, end: token.end } )
+                }
+            } else if( token.kind === `open` ) {
+                const bang = token.end - token.start - 1
+                if( bang ) spans.push( { type: `not`, start: token.start, end: token.end - 1 } )
+                spans.push( { type: `paren`, start: token.end - 1, end: token.end } )
+                const inner = level( token )
+                const fn = inner.fn && token.negated ? task => !inner.fn( task ) : inner.fn
+                unit( fn, { ...token, last: inner.close?.end ?? token.end } )
+            } else {
+                if( !open ) error( token.start, token.end, `No ( to close` )
+                else {
+                    spans.push( { type: `paren`, start: token.start, end: token.end } )
+                    if( !units.length ) error( open.end - 1, token.end, `Empty group` )
+                    close = token
+                    break
+                }
+            }
+        }
+        if( open && !close ) error( open.end - 1, open.end, `This ( is never closed` )
+
+        // A dangling operator says nothing
+        if( ops.length && ops.length === units.length ) {
+            const last = ops.pop()
+            const at = spans.findIndex( span => span.type === `op` && span.start === last.start )
+            if( at >= 0 ) spans.splice( at, 1 )
+            error( last.start, last.end, `Nothing after this ${ last.op }` )
+        }
+
+        // and with or at one level: flag the ops that differ from the first, then read and-first
+        const first = ops.find( op => !op.implied )?.op
+        ops.forEach( op => {
+            if( op.implied || op.op === first ) return
+            const at = spans.findIndex( span => span.type === `op` && span.start === op.start )
+            if( at >= 0 ) spans.splice( at, 1 )
+            error( op.start, op.end, `Mixing and with or: group with ( )` )
+        } )
+
+        // Or of and-groups; units that say nothing drop out
+        const groups = [ [] ]
+        units.forEach( ( { fn }, at ) => {
+            if( at && ops[ at - 1 ].op === `or` ) groups.push( [] )
+            if( fn ) groups.at( -1 ).push( fn )
+        } )
+        const ands = groups.filter( group => group.length ).map( group => group.length === 1 ? group[ 0 ] : task => group.every( fn => fn( task ) ) )
+        const fn = !ands.length ? null : ands.length === 1 ? ands[ 0 ] : task => ands.some( test => test( task ) )
+        return { fn, close }
+    }
+
+    // The top level reads every token (a stray ) is flagged there and skipped)
+    const fn = level( null ).fn ?? ( () => true )
+
+    // Errors win the highlight where they sit on a paren or operator
+    const errors = spans.filter( ( { type } ) => type === `error` ).sort( ( a, b ) => a.start - b.start )
+    const shown = spans.filter( span => span.type === `error` || !errors.some( bad => bad.start < span.end && span.start < bad.end ) )
+    return { spans: shown, words, terms, empty: !terms, errors, fn }
 }

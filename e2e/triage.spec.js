@@ -123,6 +123,40 @@ test( `filter bar: autocomplete, GUI, help, F and Escape`, async ( { page } ) =>
     await expect( card( page, `Report` ) ).toBeVisible()
 } )
 
+test( `filter bar: and / or / groups, with errors flagged`, async ( { page } ) => {
+
+    await page.goto( `/horizons` )
+    await add( page, `Garden plan #Home p1`, { create: true } )
+    await add( page, `Report by fri p2` )
+    await add( page, `Loose idea p3` )
+
+    await page.keyboard.press( `f` )
+    await field( page ).fill( `(#Home p1) or (has:deadline && p2)` )
+    await expect( card( page, `Garden plan` ) ).toBeVisible()
+    await expect( card( page, `Report` ) ).toBeVisible()
+    await expect( card( page, `Loose idea` ) ).toHaveCount( 0 )
+    await expect( page.locator( `main mark[data-type="op"]` ) ).toHaveText( [ `or`, `&&` ] )
+    await expect( page.getByRole( `status` ).filter( { hasText: /and \/ or/ } ) ).toHaveCount( 0 )
+
+    // Missing operator between groups: red, explained, still read as and
+    await field( page ).fill( `(p1) (p2)` )
+    await expect( page.locator( `main mark[data-type="error"]` ) ).toHaveText( `(` )
+    await expect( page.getByText( `Add and / or between these` ) ).toBeVisible()
+
+    // Mixing needs parentheses
+    await field( page ).fill( `p1 or p3 and #Home` )
+    await expect( page.locator( `main mark[data-type="error"]` ) ).toHaveText( `and` )
+    await expect( page.getByText( `Mixing and with or: group with ( )` ) ).toBeVisible()
+
+    // Autocomplete inside a group; the controls step aside for or-queries
+    await field( page ).fill( `p3 or (` )
+    await field( page ).pressSequentially( `#ho` )
+    await page.keyboard.press( `Enter` )
+    await expect( field( page ) ).toHaveValue( /^p3 or \(#Home/ )
+    await page.getByRole( `button`, { name: `Filter controls` } ).click()
+    await expect( page.getByText( /Edit it as text/ ) ).toBeVisible()
+} )
+
 test( `by tom 16 = deadline tomorrow at 16:00`, async ( { page } ) => {
 
     await page.goto( `/horizons` )

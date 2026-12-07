@@ -23,6 +23,13 @@ const ROWS = [
         [ `!recurring`, `One-off tasks only` ],
         [ `!p1 · !!1`, `Anything but priority 1 (a bare !1 is still priority 1)` ],
     ] ],
+    [ `Combine`, [
+        [ `p2 or p3 · p2 || p3`, `Either` ],
+        [ `has:due and p3 · &&`, `Both (a space between terms means and too)` ],
+        [ `(has:due p2) or (#work p3)`, `Groups: put and / or between them` ],
+        [ `!(#work p1)`, `Everything except that group` ],
+        [ `"rock and roll"`, `Quote to search for the words and / or` ],
+    ] ],
 ]
 
 const Body = styled.div`
@@ -52,7 +59,7 @@ export default function FilterHelp( { on_close } ) {
     return <Modal on_close={ on_close } label="Filter syntax">
         <Body onKeyDown={ event => event.key === `Escape` && on_close() }>
             <h2>Filtering with shorthand</h2>
-            <p>Type what you would type when adding a task. Terms combine with and; several priorities mean any of them. Put <b className="bad">!</b> in front of any term to flip it.</p>
+            <p>Type what you would type when adding a task. Terms combine with and; several priorities mean any of them. Put <b className="bad">!</b> in front of any term to flip it. Mixing and with or needs ( ).</p>
             { ROWS.map( ( [ title, rows ] ) => <section key={ title }>
                 <h3>{ title }</h3>
                 <dl>{ rows.map( ( [ term, text ] ) => [ <dt key={ term }>{ term_of( term ) }</dt>, <dd key={ `${ term }-d` }>{ text }</dd> ] ) }</dl>

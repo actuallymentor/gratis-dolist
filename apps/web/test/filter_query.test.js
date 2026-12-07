@@ -10,6 +10,8 @@ describe( `term_at / replace_term`, () => {
     it( `finds the term around the caret and swaps it, one space after`, () => {
         const text = `p1 #wo !has:d`
         expect( term_at( text, 6 ) ).toEqual( { start: 3, end: 6, text: `#wo` } )
+        expect( term_at( `(p1 or !(#ho)`, 12 ) ).toEqual( { start: 9, end: 12, text: `#ho` } )
+        expect( replace_term( `(#ho)`, term_at( `(#ho)`, 4 ), `#Home` ) ).toEqual( { text: `(#Home)`, caret: 6 } )
         expect( term_at( text, text.length ).text ).toBe( `!has:d` )
         expect( term_at( `p1 `, 3 ).text ).toBe( `` )
         expect( replace_term( text, term_at( text, 6 ), `#Work` ) ).toEqual( { text: `p1 #Work !has:d`, caret: 9 } )

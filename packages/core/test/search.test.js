@@ -136,4 +136,48 @@ describe( `compile_search`, () => {
         expect( hits( `!9am` ) ).toEqual( hits( `!at 9` ) )
         expect( hits( `"has:due"` ) ).toEqual( [] ) // quoted = literal text, not the filter
     } )
+
+    it( `and / && / or / || combine; groups nest; !( ) flips a group`, () => {
+        expect( find( `p1 or p2` ) ).toEqual( [ `a`, `c` ] )
+        expect( find( `p1 || p2` ) ).toEqual( find( `p1 or p2` ) )
+        expect( find( `p1 OR p2` ) ).toEqual( find( `p1 or p2` ) )
+        expect( find( `@sensitive and p3` ) ).toEqual( [ `d` ] )
+        expect( find( `@sensitive && p3` ) ).toEqual( [ `d` ] )
+        expect( find( `p1 and p2` ) ).toEqual( [] ) // explicit and: one task, one priority
+        expect( find( `(has:due p2) or (has:deadline and #work)` ) ).toEqual( [ `a`, `b` ] )
+        expect( find( `((p1 or p2) and @sensitive) or #home` ) ).toEqual( [ `c`, `e` ] )
+        expect( find( `!(#work or @sensitive)` ) ).toEqual( [ `e`, `g`, `h`, `i` ] )
+        expect( find( `!!(p1)` ) ).toEqual( [ `c` ] )
+        expect( find( `(p1)||(p2)` ) ).toEqual( [ `a`, `c` ] )
+        expect( find( `by tom or next week` ) ).toEqual( [ `b`, `d`, `e`, `h`, `i` ] ) // multi-word dates stay whole between operators
+    } )
+
+    it( `structural mistakes are flagged as errors, then read leniently`, () => {
+        const errors_of = query => compile_search( query, { today, projects, labels } ).errors.map( ( { start, end } ) => query.slice( start, end ) )
+        expect( errors_of( `(p1 or p2) and @call` ) ).toEqual( [] )
+        expect( errors_of( `(p1) (p2)` ) ).toEqual( [ `(` ] )
+        expect( errors_of( `(p1) #work` ) ).toEqual( [ `)` ] )
+        expect( errors_of( `p1 or p2 and @call` ) ).toEqual( [ `and` ] )
+        expect( errors_of( `p1 and p2 || @call` ) ).toEqual( [ `||` ] )
+        expect( errors_of( `(p1 or p2` ) ).toEqual( [ `(` ] )
+        expect( errors_of( `p1)` ) ).toEqual( [ `)` ] )
+        expect( errors_of( `p1 or` ) ).toEqual( [ `or` ] )
+        expect( errors_of( `and p1` ) ).toEqual( [ `and` ] )
+        expect( errors_of( `()` ) ).toEqual( [ `()` ] )
+        expect( find( `(p1) (@sensitive)` ) ).toEqual( [ `c` ] ) // missing operator = and
+        expect( find( `p1 or p2 and @sensitive` ) ).toEqual( [ `c` ] ) // mixed = and first
+        expect( find( `(p1 or p2` ) ).toEqual( [ `a`, `c` ] ) // unclosed = closed at the end
+        expect( find( `p1 or` ) ).toEqual( [ `c` ] )
+        expect( find( `()` ) ).toHaveLength( tasks.length )
+    } )
+
+    it( `operators are whole words outside quotes`, () => {
+        const more = [ ...tasks, { id: `r`, title: `Rock and roll` }, { id: `s`, title: `Brandon` } ]
+        const hits = query => more.filter( compile_search( query, { today, projects, labels } ).fn ).map( ( { id } ) => id )
+        expect( hits( `"rock and roll"` ) ).toEqual( [ `r` ] )
+        expect( hits( `brandon` ) ).toEqual( [ `s` ] ) // "and" inside a word is a word
+        expect( hits( `#"Work" or #home` ) ).toEqual( [ `a`, `b`, `e` ] )
+        const { spans } = compile_search( `p1 or (p2)`, { today, projects, labels } )
+        expect( spans.filter( ( { type } ) => [ `op`, `paren` ].includes( type ) ).map( ( { type, start } ) => `${ type }${ start }` ) ).toEqual( [ `op3`, `paren6`, `paren9` ] )
+    } )
 } )
