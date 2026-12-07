@@ -51,3 +51,4 @@
 - Grammar date sources contain capture groups: use named groups when adding groups to a rule regex.
 - Per-device UI prefs live in localStorage keys `dolist:keymap`, `dolist:sidebar`, `dolist:sidebar-collapsed`, `dolist:install-dismissed`; e2e contexts start clean, so tests see defaults.
 - `update_project` returns null on success, else a reason string (`missing|name|cycle|taken`) — not a boolean.
+- TaskCard title is `span.title[role=button][tabindex=0]`, not a <button> (it holds <a> links). Keys on it only fire when target === currentTarget. Show titles outside cards via `plain_title` (toasts, aria labels) or `LinkedTitle`.

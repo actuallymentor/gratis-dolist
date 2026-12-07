@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { Trash2, X } from 'lucide-react'
-import { parse_quick_add } from '@dolist/core'
+import { parse_quick_add, plain_title } from '@dolist/core'
 import { add_task, delete_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
 import toast from 'react-hot-toast'
@@ -241,14 +241,14 @@ export default function TaskDetail( { task, on_close } ) {
         on_close()
         const saved = await flush().then( () => true, () => false )
         if( !saved ) return
-        toast( t => <span>Deleted “{ task.title }” <button onClick={ () => {
+        toast( t => <span>Deleted “{ plain_title( task.title ) }” <button onClick={ () => {
             restore_task( store, task.id )
             toast.dismiss( t.id )
         } }
         >Undo</button></span> )
     }
 
-    return <Panel ref={ panel_ref } label={ `Task: ${ task.title }` } on_close={ on_close } width="38rem">
+    return <Panel ref={ panel_ref } label={ `Task: ${ plain_title( task.title ) }` } on_close={ on_close } width="38rem">
         <header>
             <ShorthandField className="title" value={ title } spans={ title_highlights } aria-label="Title"
                 onChange={ ( { target: { value } } ) => set_title( value ) }

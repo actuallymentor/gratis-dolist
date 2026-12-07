@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07
+
+### Added
+- inline markdown links in task titles: `[label](https://…)` renders as a link (new tab); clicking the rest still opens the task. Only http(s)/mailto targets; toasts and labels show the plain label
+
 ## 2026-11-29
 
 ### Changed

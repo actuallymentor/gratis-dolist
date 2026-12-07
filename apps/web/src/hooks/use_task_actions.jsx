@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { StringParam, useQueryParam } from 'use-query-params'
 import toast from 'react-hot-toast'
+import { plain_title } from '@dolist/core'
 import { complete_task, uncomplete_task } from '@dolist/store'
 import { use_store } from '@dolist/store/react'
 import { use_today } from './use_today'
@@ -23,7 +24,7 @@ export const use_task_actions = () => {
         const saved = await flush().then( () => true, () => false )
         if( !saved ) return
         toast( t => <span>
-            Completed “{ task.title }”
+            Completed “{ plain_title( task.title ) }”
             <button onClick={ () => {
                 uncomplete_task( store, task.id, occurrence )
                 toast.dismiss( t.id )

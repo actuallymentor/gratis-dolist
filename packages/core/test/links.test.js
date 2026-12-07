@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { parse_quick_add, plain_title, title_parts } from '../src/index.js'
+
+describe( `markdown links in titles`, () => {
+
+    it( `splits plain and linked runs`, () => {
+        expect( title_parts( `Read [the RFC](https://example.com/rfc) today-ish` ) ).toEqual( [
+            { text: `Read ` },
+            { text: `the RFC`, href: `https://example.com/rfc` },
+            { text: ` today-ish` },
+        ] )
+    } )
+
+    it( `handles several links, edges and mailto`, () => {
+        expect( title_parts( `[a](http://a.io) and [b](mailto:b@c.io)` ) ).toEqual( [
+            { text: `a`, href: `http://a.io` },
+            { text: ` and ` },
+            { text: `b`, href: `mailto:b@c.io` },
+        ] )
+    } )
+
+    it( `shows the address when the label is empty`, () => {
+        expect( title_parts( `[](https://x.io)` ) ).toEqual( [ { text: `https://x.io`, href: `https://x.io` } ] )
+    } )
+
+    it.each( [
+        `Plain title`,
+        `[click](javascript:alert(1))`,
+        `[rel](/projects/1)`,
+        `Brackets [only] here`,
+        `Spaced [x]( https://x.io )`,
+    ] )( `leaves %s as text`, title => {
+        expect( title_parts( title ).every( part => !part.href ) ).toBe( true )
+        expect( plain_title( title ) ).toBe( title )
+    } )
+
+    it( `plain_title keeps labels only`, () => {
+        expect( plain_title( `Pay [invoice](https://bank.io/42) now` ) ).toBe( `Pay invoice now` )
+    } )
+
+    it( `survives quick-add parsing untouched`, () => {
+        const { task } = parse_quick_add( `Read [notes by fri](https://x.io/at-5) tomorrow`, { today: `2026-12-07` } )
+        expect( task.title ).toBe( `Read [notes by fri](https://x.io/at-5)` )
+        expect( title_parts( task.title )[ 1 ] ).toEqual( { text: `notes by fri`, href: `https://x.io/at-5` } )
+    } )
+
+} )

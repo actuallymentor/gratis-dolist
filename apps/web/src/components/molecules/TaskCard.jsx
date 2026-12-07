@@ -1,8 +1,9 @@
 import { memo } from 'react'
 import styled from 'styled-components'
 import { ArrowRightLeft, CalendarDays, Clock, Flag, Hash, Repeat, Tag } from 'lucide-react'
-import { resolve_date_label } from '@dolist/core'
+import { plain_title, resolve_date_label } from '@dolist/core'
 import Check from '../atoms/Check'
+import LinkedTitle from '../atoms/LinkedTitle'
 
 const Card = styled.article`
     position: relative;
@@ -16,6 +17,7 @@ const Card = styled.article`
     &[draggable="true"] { cursor: grab }
 
     .title { all: unset; cursor: pointer; font-size: .95rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere }
+    .title .link { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 2px; cursor: pointer }
 
     /* Keyboard selection (j/k, Tab) lights the whole card */
     &:has( .title:focus-visible ) { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-tint) }
@@ -41,11 +43,19 @@ function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open
 
     const { title, priority, scheduled, deadline, deadline_time, time, labels = [], project, recur } = task
     const late = scheduled && scheduled < today
+    const label = plain_title( title )
+
+    // A span acting as button: a real <button> can't hold the title's links. Keys on a nested link stay the link's.
+    const open_by_key = event => {
+        if( event.target !== event.currentTarget || ![ `Enter`, ` ` ].includes( event.key ) ) return
+        event.preventDefault()
+        on_open?.( task )
+    }
 
     return <Card data-leaving={ leaving || undefined } draggable={ draggable || undefined } onDragStart={ on_drag_start } data-task-id={ task.id }>
-        <Check $priority={ priority } $done={ done } aria-label={ `Complete ${ title }` } onClick={ () => on_complete?.( task ) } />
-        <button className="title" onClick={ () => on_open?.( task ) }>{ title }</button>
-        { on_move ? <button className="move" aria-label={ `Move ${ title }` } title="Move (M)" onClick={ () => on_move( task ) }><ArrowRightLeft size={ 16 } strokeWidth={ 1.5 } /></button> : <span /> }
+        <Check $priority={ priority } $done={ done } aria-label={ `Complete ${ label }` } onClick={ () => on_complete?.( task ) } />
+        <span className="title" role="button" tabIndex={ 0 } onClick={ () => on_open?.( task ) } onKeyDown={ open_by_key }><LinkedTitle title={ title } /></span>
+        { on_move ? <button className="move" aria-label={ `Move ${ label }` } title="Move (M)" onClick={ () => on_move( task ) }><ArrowRightLeft size={ 16 } strokeWidth={ 1.5 } /></button> : <span /> }
         <div className="meta">
             { scheduled && <span className={ late ? `late` : undefined }><CalendarDays size={ 12 } aria-hidden />{ resolve_date_label( scheduled, today ) }</span> }
             { time && <span><Clock size={ 12 } aria-hidden />{ time }</span> }
