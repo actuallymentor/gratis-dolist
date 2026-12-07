@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { Info, ListFilter, SlidersHorizontal, X } from 'lucide-react'
 import { MAX_QUERY } from '@dolist/core'
@@ -182,23 +182,26 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     const options = term ? suggestions( term.text, { projects: tree, labels: label_names } ) : []
     const current = Math.min( active, options.length - 1 )
 
-    const place_caret = position => requestAnimationFrame( () => {
-        input.current?.focus()
-        input.current?.setSelectionRange( position, position )
+    // The caret moves right after React writes the new value (layout effect): a next-frame move
+    // would let a fast keystroke land first (`#Home ` + `!` → `#Home rec!`)
+    const pending_caret = useRef( null )
+    const place_caret = position => {
+        pending_caret.current = position
         set_caret( position )
+    }
+    useLayoutEffect( () => {
+        const position = pending_caret.current
+        if( position === null || !input.current ) return
+        pending_caret.current = null
+        input.current.focus()
+        input.current.setSelectionRange( position, position )
     } )
 
     // Opened on an existing query: start a fresh term, so typing never glues onto the last one
-    useEffect( () => {
+    useLayoutEffect( () => {
         if( !open || !q || /\s$/.test( q ) ) return
-        const next = `${ q } `
-        set_q( next )
-        // Sync, not place_caret's next frame: a fast first keystroke would land before the caret move
-        const field = input.current
-        if( field ) {
-            field.value = next
-            field.setSelectionRange( next.length, next.length )
-        }
+        set_q( `${ q } ` )
+        place_caret( q.length + 1 )
     }, [ open ] ) // once per opening, not per keystroke
 
     const pick = option => {
