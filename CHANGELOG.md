@@ -12,6 +12,9 @@
 - Triage toggles replaced by the default query `!has:due !has:deadline` (Reset returns to it); old `?no_date=` / `?no_project=` links are translated into the matching query
 - Search uses the same bar (autocomplete, ⓘ, `!`, `has:`); query in `?q=` everywhere
 
+### Fixed
+- opening the filter on an existing query starts a fresh term (typing no longer glues onto the last one); URL drops trailing spaces
+
 ### Removed
 - 12-02 chip/panel Horizons filter: superseded by the shorthand bar (`#proj @label p1 by fri today`); old `?projects=`/`?from=` links no longer filter
 

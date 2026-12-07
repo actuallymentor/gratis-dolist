@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { Info, ListFilter, SlidersHorizontal, X } from 'lucide-react'
 import { MAX_QUERY } from '@dolist/core'
@@ -187,6 +187,19 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
         input.current?.setSelectionRange( position, position )
         set_caret( position )
     } )
+
+    // Opened on an existing query: start a fresh term, so typing never glues onto the last one
+    useEffect( () => {
+        if( !open || !q || /\s$/.test( q ) ) return
+        const next = `${ q } `
+        set_q( next )
+        // Sync, not place_caret's next frame: a fast first keystroke would land before the caret move
+        const field = input.current
+        if( field ) {
+            field.value = next
+            field.setSelectionRange( next.length, next.length )
+        }
+    }, [ open ] ) // once per opening, not per keystroke
 
     const pick = option => {
         const next = replace_term( q, term, option.insert )

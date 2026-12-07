@@ -25,7 +25,12 @@ test( `triage: undated by default; the filter query narrows / widens it and stic
     await expect( page.getByRole( `button`, { name: `Reset` } ) ).toHaveCount( 0 )
     await expect( page.getByRole( `button`, { name: /^Filter/ } ) ).not.toContainText( `2` ) // the default isn't "your" filter
 
+    // Opening starts a fresh term: typing never glues onto the last one
     await page.getByRole( `button`, { name: /^Filter/ } ).click()
+    await page.keyboard.type( `#Ho` )
+    await expect( field( page ) ).toHaveValue( `!has:due !has:deadline #Ho` )
+    await expect( page.getByRole( `option`, { name: /#Home/ } ) ).toBeVisible()
+
     await field( page ).fill( `!has:deadline` )
     await expect( card( page, `Dentist` ) ).toBeVisible()
     await expect( card( page, `Report` ) ).toHaveCount( 0 )

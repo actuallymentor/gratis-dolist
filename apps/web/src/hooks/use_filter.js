@@ -72,9 +72,10 @@ export const use_filter = ( fallback = `` ) => {
         clearTimeout( timer.current )
         flush.current = () => {
             flush.current = null
-            const is_default = value.trim() === fallback
-            written.current = is_default ? fallback : value // what the URL will decode to, so the echo isn't "outside"
-            set_param( is_default ? undefined : value, `replaceIn` )
+            const tidy = value.trimEnd() // the field may keep a trailing space for the next term; the URL doesn't
+            const is_default = tidy.trim() === fallback
+            written.current = is_default ? fallback : tidy // what the URL will decode to, so the echo isn't "outside"
+            set_param( is_default ? undefined : tidy, `replaceIn` )
         }
         timer.current = setTimeout( () => flush.current?.(), URL_DELAY )
     }
