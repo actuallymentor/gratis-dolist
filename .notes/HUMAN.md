@@ -37,3 +37,6 @@
 - Options canvas: https://claude.ai/artifact/BpWB7pf6hRvZLJzWR8cxqR (A always-on bar · B quiet button · C chips · D autocomplete · GUI G1/G2 · help modal · phone · elsewhere). User picks, then implement.
 - Open syntax calls: `!` + digit stays priority (`!1`), `!!1`/`!p1` = not p1; `has:due` with `has:date` alias; scope (project/label page) = fixed pill, not text; query in URL `?q=`; Triage toggles → default query `!has:due !has:deadline`.
 - Calls made while building: no project-scope pill on Project/Label pages (title already says it); GUI has no project chips (long lists → use autocomplete); old Triage `?no_date=` links fall back to the default query.
+## 2026-12-08 — Subtask hierarchy: awaiting picks
+- Options page: https://claude.ai/artifact/NiSF6PGxL1kjcJUC6APdQg (slug afd8f685-1f9b-4fb8-bef7-15f8f7e53ecd). Picks live in db doc `prefs/choices` ({answers, views, notes}); read with db_get before implementing.
+- Questions: family (card shape), cause (child-triggered marker), lane (Horizons placement), triage (No date inherit?), drag, alone (child-without-parent marker), depth, views (which views group).
