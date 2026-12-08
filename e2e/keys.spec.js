@@ -117,17 +117,18 @@ test( `editing a title parses its shorthand and strips it`, async ( { page } ) =
     await title.press( `Enter` )
 
     await expect( title ).toHaveValue( `Gym` )
-    await expect( detail.getByLabel( `Time`, { exact: true } ) ).toHaveValue( `09:00` )
-    await expect( detail.getByLabel( `Priority` ) ).toHaveValue( `2` )
+    const scheduled_button = detail.getByRole( `button`, { name: /^Scheduled/ } )
+    await expect( scheduled_button ).toHaveAttribute( `data-time`, `09:00` )
+    await expect( detail.getByRole( `button`, { name: /^Priority/ } ) ).toHaveAttribute( `data-value`, `2` )
     await expect( detail.getByLabel( `Repeats` ) ).toHaveValue( /mon/ )
-    const scheduled = await detail.getByLabel( `Scheduled` ).inputValue()
+    const scheduled = await scheduled_button.getAttribute( `data-value` )
     expect( new Date( `${ scheduled }T12:00` ).getDay() ).toBe( 1 )
 
     // Unknown names are never created silently: they stay in the title, and don't cost the time next to them
     await title.fill( `Gym at 5 #Nowhere` )
     await title.press( `Enter` )
     await expect( title ).toHaveValue( `Gym #Nowhere` )
-    await expect( detail.getByLabel( `Time`, { exact: true } ) ).toHaveValue( `17:00` )
+    await expect( scheduled_button ).toHaveAttribute( `data-time`, `17:00` )
 } )
 
 test( `quoted text stays protected through later title edits`, async ( { page } ) => {
@@ -142,5 +143,5 @@ test( `quoted text stays protected through later title edits`, async ( { page } 
     await expect( detail.locator( `mark` ) ).toHaveCount( 0 )
     await title.press( `Enter` )
     await expect( title ).toHaveValue( `Read by friday book again` )
-    await expect( detail.getByLabel( `Deadline`, { exact: true } ) ).toHaveValue( `` )
+    await expect( detail.getByRole( `button`, { name: /^Deadline/ } ) ).toHaveAttribute( `data-value`, `` )
 } )

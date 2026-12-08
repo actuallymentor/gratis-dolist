@@ -61,9 +61,7 @@ test( `the task detail lists projects as a tree and title shorthand moves a task
     await expect( detail.getByLabel( `Title` ) ).toHaveValue( `Rake leaves` )
 
     // Same-named subprojects stay apart: the path picked Home's Garden
-    const select = detail.getByLabel( `Project` )
-    const chosen = await select.evaluate( element => element.selectedOptions[ 0 ].textContent.trim() )
-    expect( chosen ).toBe( `Garden` )
+    await expect( detail.getByRole( `button`, { name: /^Project/ } ) ).toHaveAccessibleName( `Project: Garden` )
     await page.keyboard.press( `Escape` )
     await page.goto( `/projects` )
     await page.getByRole( `link`, { name: /^Home/ } ).click()

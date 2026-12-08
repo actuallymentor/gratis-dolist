@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
-import { Trash2, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { parse_quick_add } from '@dolist/core'
 import { add_task, delete_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
@@ -8,41 +8,66 @@ import toast from 'react-hot-toast'
 import TaskCard from './TaskCard'
 import Modal from '../atoms/Modal'
 import ShorthandField from '../atoms/ShorthandField'
+import Check from '../atoms/Check'
+import { ActionsMenu, DateField, FieldBox, LabelsField, PriorityField, ProjectField, ToolButton } from './DetailFields'
 import { use_today } from '../../hooks/use_today'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_app_store } from '../../stores/app'
 import { flush } from '../../modules/dolist'
 import { project_tree } from '../../modules/selectors'
 
+/* Sheet + sidebar: writing on the left (title, notes, subtasks), properties on a tinted panel at the right.
+   Phones: one column in the bottom sheet, properties fold under the notes, subtasks last */
 const Panel = styled( Modal )`
-    display: flex; flex-direction: column; gap: 1rem; padding: .75rem 1.25rem 1.5rem;
+    display: grid; padding: 0; align-content: start;
+    grid-template-columns: minmax( 0, 1fr ) 15.5rem;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "head tools" "notes side" "subs side";
 
-    header { display: flex; align-items: center; gap: .25rem; margin-right: -.5rem }
-    header .title { flex: 1; font: 500 1.25rem var(--font-head) }
-    header button, .danger {
-        all: unset; cursor: pointer; display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 999px; color: var(--muted);
-        &:hover { background: var(--sunk); color: var(--fg) }
-        &:focus-visible { box-shadow: 0 0 0 5px var(--accent-tint) }
+    > header { grid-area: head; display: flex; align-items: flex-start; gap: .75rem; padding: 1.4rem 1rem 0 1.5rem }
+    > header > button[role="checkbox"] { margin-top: .55rem }
+    > header .title { font: 500 1.25rem/1.4 var(--font-head) }
+    > header .title:has( input:focus-visible ) { box-shadow: 0 2px 0 -1px var(--accent) }
+
+    .tools { grid-area: tools; display: flex; justify-content: flex-end; padding: .5rem .5rem 0; background: var(--sunk) }
+
+    /* Notes read as text until focused */
+    textarea.notes {
+        grid-area: notes; display: block; width: auto; margin: .35rem 1.5rem 0 calc( 1.5rem + 18px + .75rem - .5rem );
+        font: inherit; color: var(--fg); border: 0; border-radius: var(--radius-sm); background: none;
+        padding: .4rem .5rem; min-height: 4.5rem; field-sizing: content; resize: none;
+        transition: background 160ms var(--ease);
+        &::placeholder { color: var(--faint) }
+        &:hover { background: var(--page) }
+        &:focus-visible { background: var(--page) }
     }
 
-    textarea.notes { font: inherit; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); background: var(--page); padding: .6rem .75rem; min-height: 6rem; resize: vertical }
-
-    dl { display: grid; grid-template-columns: 7rem minmax( 0, 1fr ); gap: .35rem .75rem; align-items: center; margin: 0 }
-    dt { color: var(--muted); font-size: .88rem }
-    dd { margin: 0 }
-    dd input, dd select {
-        width: 100%; min-height: 40px; padding: 0 .6rem; border-radius: var(--radius-sm);
-        border: 1px solid var(--line-soft); background: var(--page);
+    aside { grid-area: side; display: grid; gap: .85rem; align-content: start; padding: .1rem 1.25rem 1.5rem; background: var(--sunk) }
+    aside .repeat input {
+        all: unset; box-sizing: border-box; width: calc( 100% + 1rem ); min-height: 36px; padding: 0 .5rem; margin: 0 -.5rem; border-radius: var(--radius-sm); font-size: .94rem;
+        &::placeholder { color: var(--faint) }
+        &:hover { background: color-mix( in srgb, var(--fg) 5%, transparent ) }
+        &:focus-visible { background: var(--surface); box-shadow: 0 0 0 5px var(--accent-tint), 0 0 0 1px var(--accent) }
     }
-    dd.pair { display: grid; grid-template-columns: minmax( 0, 1fr ) minmax( 0, 7rem ); gap: .4rem; min-width: 0 }
-    dd.pair input { min-width: 0 }
-    dd.pair input:disabled { opacity: .5 }
     .unparsed { color: var(--bad); font-size: .82rem }
 
-    h3 { font: 600 .9rem var(--font-body); color: var(--muted); margin-top: .5rem }
-    .subs { display: grid; gap: .4rem }
-    .subs form input { width: 100%; min-height: 40px; padding: 0 .6rem; border-radius: var(--radius-sm); border: 1px dashed var(--line); background: none }
-    .danger { color: var(--bad); padding: 0 1rem; justify-self: start; gap: .4rem; display: inline-flex; align-items: center }
+    .subs { grid-area: subs; display: grid; gap: .35rem; align-content: start; padding: 1.25rem 1.5rem 1.5rem }
+    .subs h3 { font: 600 .78rem var(--font-body); color: var(--muted); display: flex; justify-content: space-between; margin-bottom: .15rem }
+    .subs form { display: flex; align-items: center; gap: .6rem; color: var(--faint); padding-left: .1rem }
+    .subs form input { all: unset; flex: 1; min-height: 40px; color: var(--fg) }
+    .subs form input::placeholder { color: var(--faint) }
+
+    @media ( max-width: 720px ) {
+        grid-template-columns: minmax( 0, 1fr ) auto;
+        grid-template-rows: auto;
+        grid-template-areas: "head tools" "notes notes" "side side" "subs subs";
+        > header { padding: 1.1rem 0 0 1.25rem }
+        .tools { background: none; padding: .5rem .5rem 0 0 }
+        textarea.notes { margin: .25rem 1.25rem 0 calc( 1.25rem + 18px + .75rem - .5rem ); min-height: 3rem }
+        aside { margin: .75rem 1rem 0; padding: .75rem 1rem 1rem; border-radius: var(--radius); grid-template-columns: repeat( auto-fill, minmax( 9rem, 1fr ) ); gap: .5rem 1rem }
+        aside > .wide { grid-column: 1 / -1 }
+        .subs { padding: 1rem 1.25rem 1.25rem }
+    }
 `
 
 // Stored protected ranges (quoted text at capture, e.g. `Read "by fri" book`) follow their text into the edited title
@@ -90,8 +115,6 @@ const shorthand_patch = ( task, { task: parsed, spans } ) => {
     }
 }
 
-const PRIORITIES = [ [ ``, `None` ], [ `1`, `!1 Urgent` ], [ `2`, `!2 High` ], [ `3`, `!3 Medium` ], [ `4`, `!4 Low` ] ]
-
 // Human text for a recurrence rule, so it can be edited as text and re-parsed
 const recur_text = recur => {
     if( !recur ) return ``
@@ -134,12 +157,11 @@ export default function TaskDetail( { task, on_close } ) {
     const today = use_today()
     const all_tasks = use_tasks()
     const panel_ref = useRef( null )
-    const stored_labels = ( task.labels || [] ).join( `, ` )
     const stored_recur = recur_text( task.recur )
     const [ title, set_title, title_dirty, settle_title ] = use_field( task.title )
     const [ notes, set_notes, notes_dirty, settle_notes ] = use_field( task.notes || `` )
     const [ recur_input, set_recur_input, recur_dirty, settle_recur ] = use_field( stored_recur )
-    const [ label_input, set_label_input, labels_dirty, settle_labels ] = use_field( stored_labels )
+    const [ label_input, set_label_input ] = useState( `` )
     const [ sub_text, set_sub_text ] = useState( `` )
 
     const subtasks = all_tasks.filter( ( { parent_id } ) => parent_id === task.id )
@@ -197,11 +219,11 @@ export default function TaskDetail( { task, on_close } ) {
         settle_recur( recur_text( recur ) )
     }
 
-    const save_labels = () => {
-        if( !labels_dirty ) return
+    // Label chips save on each change; text still being typed is added on close
+    const save_labels = names => set_labels( store, task.id, names )
+    const commit_label_input = () => {
         const names = label_input.split( `,` ).map( name => name.trim().replace( /^@/, `` ) ).filter( Boolean )
-        set_labels( store, task.id, names )
-        settle_labels( names.join( `, ` ) )
+        if( names.length ) save_labels( [ ...new Set( [ ...task.labels || [], ...names ] ) ] )
     }
 
     // Latest committers, for close/unmount without stale closures
@@ -209,17 +231,18 @@ export default function TaskDetail( { task, on_close } ) {
     commit_ref.current = () => {
         save_title()
         save_notes()
-        save_labels()
+        commit_label_input()
         save_recur()
     }
 
-    const dirty = title_dirty || notes_dirty || labels_dirty || recur_dirty
+    const dirty = title_dirty || notes_dirty || !!label_input.trim() || recur_dirty
     useEffect( () => mark_unsaved( id, dirty ), [ id, dirty, mark_unsaved ] )
 
     // Focus the panel on open (Modal restores the opener); Escape commits, then closes; unmount commits too
     useEffect( () => {
         panel_ref.current?.focus()
-        const on_key = event => event.key === `Escape` && on_close()
+        // An open popover takes Escape for itself (closes natively)
+        const on_key = event => event.key === `Escape` && !panel_ref.current?.querySelector( `:popover-open` ) && on_close()
         window.addEventListener( `keydown`, on_key )
         return () => {
             window.removeEventListener( `keydown`, on_key )
@@ -248,67 +271,71 @@ export default function TaskDetail( { task, on_close } ) {
         >Undo</button></span> )
     }
 
-    return <Panel ref={ panel_ref } label={ `Task: ${ task.title }` } on_close={ on_close } width="38rem">
+    const duplicate = () => {
+        const { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id } = task
+        const copy_id = add_task( store, { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id } )
+        toast( t => <span>Duplicated “{ name }” <button onClick={ () => {
+            on_open( { id: copy_id } )
+            toast.dismiss( t.id )
+        } }
+        >Open</button></span> )
+    }
+
+    const copy_link = async () => {
+        const url = `${ location.origin }${ location.pathname }?task=${ encodeURIComponent( task.id ) }`
+        const copied = await navigator.clipboard?.writeText( url ).then( () => true, () => false )
+        toast( copied ? `Link copied` : `Couldn’t copy the link` )
+    }
+
+    return <Panel ref={ panel_ref } label={ `Task: ${ task.title }` } on_close={ on_close } width="48rem">
         <header>
+            <Check $priority={ task.priority } aria-label={ `Complete ${ task.title }` } onClick={ () => on_complete( task ) } />
             <ShorthandField className="title" value={ title } spans={ title_highlights } aria-label="Title"
                 onChange={ ( { target: { value } } ) => set_title( value ) }
                 onBlur={ save_title }
                 onKeyDown={ event => event.key === `Enter` && event.currentTarget.blur() }
             />
-            <button onClick={ on_close } aria-label="Close"><X size={ 20 } strokeWidth={ 1.5 } /></button>
         </header>
 
-        <textarea className="notes" value={ notes } placeholder="Notes" aria-label="Notes"
+        <div className="tools">
+            <ActionsMenu on_duplicate={ duplicate } on_copy_link={ copy_link } on_delete={ remove } />
+            <ToolButton onClick={ on_close } aria-label="Close"><X size={ 20 } strokeWidth={ 1.5 } /></ToolButton>
+        </div>
+
+        <textarea className="notes" value={ notes } placeholder="Add notes…" aria-label="Notes"
             onChange={ ( { target: { value } } ) => set_notes( value ) }
             onBlur={ save_notes }
         />
 
-        <dl>
-            <dt><label htmlFor="d-scheduled">Scheduled</label></dt>
-            <dd><input id="d-scheduled" type="date" value={ task.scheduled || `` } onChange={ ( { target: { value } } ) => save( { scheduled: value || null } ) } /></dd>
-
-            <dt><label htmlFor="d-time">Time</label></dt>
-            <dd><input id="d-time" type="time" value={ task.time || `` } onChange={ ( { target: { value } } ) => save( { time: value || null } ) } /></dd>
-
-            <dt><label htmlFor="d-deadline">Deadline</label></dt>
-            <dd className="pair">
-                <input id="d-deadline" type="date" value={ task.deadline || `` } onChange={ ( { target: { value } } ) => save( { deadline: value || null, ...!value && { deadline_time: null } } ) } />
-                <input type="time" aria-label="Deadline time" disabled={ !task.deadline } value={ task.deadline_time || `` } onChange={ ( { target: { value } } ) => save( { deadline_time: value || null } ) } />
-            </dd>
-
-            <dt><label htmlFor="d-priority">Priority</label></dt>
-            <dd><select id="d-priority" value={ task.priority || `` } onChange={ ( { target: { value } } ) => save( { priority: value ? Number( value ) : null } ) }>
-                { PRIORITIES.map( ( [ value, label ] ) => <option key={ value } value={ value }>{ label }</option> ) }
-            </select></dd>
-
-            <dt><label htmlFor="d-project">Project</label></dt>
-            <dd><select id="d-project" value={ task.project_id || `` } onChange={ ( { target: { value } } ) => save( { project_id: value || null } ) }>
-                <option value="">No project</option>
-                { tree.map( ( { id, name, depth } ) => <option key={ id } value={ id }>{ `\u2003`.repeat( depth ) }{ name }</option> ) }
-            </select></dd>
-
-            <dt><label htmlFor="d-labels">Labels</label></dt>
-            <dd><input id="d-labels" value={ label_input } placeholder="errands, calls"
-                onChange={ ( { target: { value } } ) => set_label_input( value ) } onBlur={ save_labels }
-            /></dd>
-
-            <dt><label htmlFor="d-recur">Repeats</label></dt>
-            <dd>
-                <input id="d-recur" value={ recur_input } placeholder="every week"
+        <aside aria-label="Details">
+            <DateField label="Scheduled" empty="Add date" date={ task.scheduled } time={ task.time } today={ today }
+                on_save={ ( { date, time } ) => save( { scheduled: date, time } ) }
+            />
+            <DateField label="Deadline" empty="Add deadline" deadline date={ task.deadline } time={ task.deadline_time } today={ today }
+                on_save={ ( { date, time } ) => save( { deadline: date, deadline_time: time } ) }
+            />
+            <PriorityField priority={ task.priority } on_save={ priority => save( { priority } ) } />
+            <ProjectField project_id={ task.project_id } tree={ tree } on_save={ project_id => save( { project_id } ) } />
+            <div className="wide">
+                <LabelsField labels={ task.labels || [] } known={ labels.map( ( { name } ) => name ) } text={ label_input } set_text={ set_label_input } on_save={ save_labels } />
+            </div>
+            <FieldBox className="repeat wide">
+                <label className="k" htmlFor={ `${ id }-recur` }>Repeats</label>
+                <input id={ `${ id }-recur` } value={ recur_input } placeholder="Doesn’t repeat" autoComplete="off"
                     onChange={ ( { target: { value } } ) => set_recur_input( value ) } onBlur={ save_recur }
+                    onKeyDown={ event => event.key === `Enter` && event.currentTarget.blur() }
                 />
                 { task.recur?.unparsed && <span className="unparsed">Not understood, kept as written</span> }
-            </dd>
-        </dl>
+            </FieldBox>
+        </aside>
 
-        <h3>Subtasks</h3>
-        <div className="subs">
+        <section className="subs" aria-label="Subtasks">
+            <h3>Subtasks</h3>
             { subtasks.map( sub => <TaskCard key={ sub.id } task={ sub } today={ today } on_complete={ on_complete } on_open={ on_open } /> ) }
             <form onSubmit={ add_sub }>
+                <Plus size={ 16 } strokeWidth={ 1.5 } aria-hidden />
                 <input value={ sub_text } placeholder="Add subtask" aria-label="Add subtask" onChange={ ( { target: { value } } ) => set_sub_text( value ) } />
             </form>
-        </div>
-
-        <button className="danger" onClick={ remove }><Trash2 size={ 16 } strokeWidth={ 1.5 } aria-hidden /> Delete task</button>
+        </section>
     </Panel>
 }

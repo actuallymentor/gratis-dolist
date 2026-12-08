@@ -46,8 +46,8 @@ test( `by tom 16 = deadline tomorrow at 16:00`, async ( { page } ) => {
 
     await card( page, `Submit form` ).click()
     const detail = page.getByRole( `dialog`, { name: /Task: Submit form/ } )
-    await expect( detail.getByLabel( `Deadline time` ) ).toHaveValue( `16:00` )
-    await expect( detail.getByLabel( `Time`, { exact: true } ) ).toHaveValue( `` )
+    await expect( detail.getByRole( `button`, { name: /^Deadline/ } ) ).toHaveAttribute( `data-time`, `16:00` )
+    await expect( detail.getByRole( `button`, { name: /^Scheduled/ } ) ).toHaveAttribute( `data-time`, `` )
 } )
 
 test( `search reads shorthand`, async ( { page } ) => {
@@ -74,14 +74,14 @@ test( `search reads shorthand`, async ( { page } ) => {
     await results( `bank`, [ `Call bank` ] )
 } )
 
-test( `the deadline date + time fit a phone-width detail`, async ( { page } ) => {
+test( `the detail fits a phone width`, async ( { page } ) => {
     await page.setViewportSize( { width: 375, height: 740 } )
     await page.goto( `/triage` )
     await add( page, `Narrow by tom 16` )
     await page.goto( `/search?q=narrow` )
     await card( page, `Narrow` ).click()
     const detail = page.getByRole( `dialog`, { name: /Task: Narrow/ } )
-    const time = await detail.getByLabel( `Deadline time` ).boundingBox()
-    expect( time.x + time.width ).toBeLessThanOrEqual( 375 )
+    const deadline = await detail.getByRole( `button`, { name: /^Deadline/ } ).boundingBox()
+    expect( deadline.x + deadline.width ).toBeLessThanOrEqual( 375 )
     expect( await detail.evaluate( element => element.scrollWidth <= element.clientWidth ) ).toBe( true )
 } )

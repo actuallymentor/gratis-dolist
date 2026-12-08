@@ -51,3 +51,6 @@
 - Grammar date sources contain capture groups: use named groups when adding groups to a rule regex.
 - Per-device UI prefs live in localStorage keys `dolist:keymap`, `dolist:sidebar`, `dolist:sidebar-collapsed`, `dolist:install-dismissed`; e2e contexts start clean, so tests see defaults.
 - `update_project` returns null on success, else a reason string (`missing|name|cycle|taken`) — not a boolean.
+- Task detail menus are native `popover="auto"` (top layer, light dismiss). Escape: TaskDetail's window listener skips while `:popover-open` exists inside the panel, else Escape would close the whole dialog. e2e reads detail values from trigger `data-value` / `data-time` attrs (buttons, not inputs).
+- iPhone e2e (WebKit) needs system libs in a fresh container: `sudo npx playwright install-deps webkit`.
+- `pkill -f`/`kill $(pgrep -f X)` with X in the same command kills the calling shell (bit again 2026-12-08).

@@ -30,3 +30,4 @@
 - 2026-11-29: Manifest shortcuts: Add task → `/horizons?add` (QuickAddModal opens on `?add`, strips it with replace). Triage replaces dead /today. Android shows max 3 shortcuts, PNG ≥96px; installed WebAPKs pick up manifest changes on Chrome's (≤daily) update check.
 - 2026-11-29: phoneafriend 5/5 on 302556a → `?add` exempt from Welcome, modal closes on pathname change, open modal marks unsaved (holds SW auto-reload). Skipped: `/?add` redirect race (shortcut targets /horizons).
 - 2026-12-08: Task dialog redesign: options artifact published (3 directions + 8 detail picks, rec = property rows). Awaiting user picks before implementing.
+- 2026-12-08: User picked (artifact db `taskmodal1`): Sheet + sidebar, priority pill menu, type-to-set dates + quick picks, label chips + autocomplete, faint "Add …", ⋯ header menu, checkbox before title, plain title/notes, bottom sheet. Implemented with native `popover` (atoms/Popover) so menus escape the dialog's scroll clip.

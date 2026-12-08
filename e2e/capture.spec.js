@@ -80,7 +80,7 @@ test( `a share is its own literal task, kept until added, never mixed into the d
     await page.goto( `/triage` )
     await page.getByRole( `button`, { name: `Read later #home tomorrow !1` } ).click()
     await expect( page.getByRole( `dialog` ).getByLabel( `Notes` ) ).toHaveValue( `https://example.com/a` )
-    await expect( page.getByRole( `dialog` ).getByLabel( `Scheduled` ) ).toHaveValue( `` )
+    await expect( page.getByRole( `dialog` ).getByRole( `button`, { name: /^Scheduled/ } ) ).toHaveAttribute( `data-value`, `` )
 } )
 
 test( `accessory row inserts tokens without losing focus`, async ( { page } ) => {
@@ -138,7 +138,8 @@ test( `a deleted share comes back when shared again`, async ( { page } ) => {
 
     await page.goto( `/triage` )
     await page.getByRole( `button`, { name: `Bring me back` } ).click()
-    await page.getByRole( `button`, { name: `Delete task` } ).click()
+    await page.getByRole( `button`, { name: `More actions` } ).click()
+    await page.getByRole( `menuitem`, { name: `Delete task` } ).click()
     await expect( page.getByRole( `button`, { name: `Bring me back` } ) ).toHaveCount( 0 )
     await page.waitForTimeout( 300 )
 

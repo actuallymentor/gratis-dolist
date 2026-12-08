@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-08
+
+### Changed
+- task detail redesigned: sheet + sidebar (writing left, properties on a tinted panel); phones fold properties under the notes
+- dates set by typing (`tom at 5`, `fri at 4`) with a live reading, quick picks (Today/Tomorrow/Next week) and a calendar
+- priority and project open menus (project menu filters when long); labels are chips with × and autocomplete
+- unset fields read "Add date", "Add deadline", …; title and notes look like text until focused
+
+### Added
+- task detail: complete from the round checkbox before the title
+- task detail ⋯ menu: Duplicate, Copy link (`?task=` URL), Delete task (moved from the bottom)
+
 ## 2026-11-29
 
 ### Changed

@@ -76,14 +76,20 @@ test( `task detail edits fields and survives reload`, async ( { page } ) => {
 
     const panel = page.getByRole( `dialog`, { name: /Task: Draft report/ } )
     await panel.getByLabel( `Notes` ).fill( `Use the Q3 numbers` )
-    await panel.getByLabel( `Priority` ).selectOption( `2` )
-    await panel.getByLabel( `Deadline`, { exact: true } ).fill( `2030-01-15` )
+    await panel.getByRole( `button`, { name: /^Priority/ } ).click()
+    await page.getByRole( `menuitemradio`, { name: /!2 High/ } ).click()
+    await panel.getByRole( `button`, { name: /^Deadline/ } ).click()
+    await page.getByLabel( `Deadline in words` ).fill( `15 jan 2030` )
+    await expect( page.getByText( `→ Tue 15 Jan` ) ).toBeVisible()
+    await page.getByLabel( `Deadline in words` ).press( `Enter` )
+    await expect( panel.getByRole( `button`, { name: /^Deadline/ } ) ).toHaveAttribute( `data-value`, `2030-01-15` )
     await panel.getByLabel( `Title` ).click()
 
     await page.reload()
     await expect( panel ).toBeVisible()
     await expect( panel.getByLabel( `Notes` ) ).toHaveValue( `Use the Q3 numbers` )
-    await expect( panel.getByLabel( `Priority` ) ).toHaveValue( `2` )
+    await expect( panel.getByRole( `button`, { name: /^Priority/ } ) ).toHaveAttribute( `data-value`, `2` )
+    await expect( panel.getByRole( `button`, { name: /^Deadline/ } ) ).toHaveAttribute( `data-value`, `2030-01-15` )
 
     await page.keyboard.press( `Escape` )
     await expect( panel ).toHaveCount( 0 )
