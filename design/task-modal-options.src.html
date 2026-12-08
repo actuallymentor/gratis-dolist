@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Modal Options</title>
+<meta name="claude:search" content="A design review page with mock-ups of a to-do app's task detail dialog. Three whole-dialog directions and eight detail choices, each with options to pick and a comment box. Choices and comments are saved for the designer to read. Resembles a design crit board or options sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design crit sheet, calm and exact, Dolist's own look
+   IDEA the review board pinned beside the product: real mock-ups, a pick per row, margin notes
+   PICTURE the three redesigned dialogs themselves, drawn full size in the app's tokens
+   COLOUR Dolist tokens: page #fafbfc, white surfaces, accent #7ec0d0, deep #376675; Solarized night
+   TYPE Montserrat headings + Nunito body (the app's pair)
+   LAYOUT each option = mock left, verdict + note right; details as a two-column grid; phone stacks */
+:root{color-scheme:light;--page:#fafbfc;--surface:#fff;--sunk:#f2f5f7;--line:#e5e9ed;--soft:#eef1f4;--fg:#1a1a2e;--muted:#6b7280;--faint:#9aa3ad;--accent:#7ec0d0;--deep:#376675;--tint:#7ec0d024;--p1:#d0603e;--p2:#b8860b;--p3:#376675;--p4:#9aa3ad;--bad:#c2453a;--scrim:#1a1a2e14}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--page:#002b36;--surface:#073642;--sunk:#04313c;--line:#134652;--soft:#0d3f4b;--fg:#e6ecf0;--muted:#aab6c1;--faint:#6f8792;--deep:#7ec0d0;--tint:#7ec0d01f;--p1:#e98a6a;--p2:#f0c040;--p3:#7ec0d0;--p4:#6f8792;--bad:#ef7d70;--scrim:#0003}}
+:root[data-theme=dark]{color-scheme:dark;--page:#002b36;--surface:#073642;--sunk:#04313c;--line:#134652;--soft:#0d3f4b;--fg:#e6ecf0;--muted:#aab6c1;--faint:#6f8792;--deep:#7ec0d0;--tint:#7ec0d01f;--p1:#e98a6a;--p2:#f0c040;--p3:#7ec0d0;--p4:#6f8792;--bad:#ef7d70;--scrim:#0003}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--fg);font:400 16px/1.5 Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Montserrat,system-ui,sans-serif;font-weight:500;margin:0;text-wrap:balance}
+p{margin:0}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(24px,4vw,48px) max(4vw,16px) 64px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end;margin-bottom:28px}
+.top h1{font-size:clamp(30px,4vw,42px);line-height:1.05;letter-spacing:-.02em}
+.top p{color:var(--muted);margin-top:10px;max-width:60ch}
+.now{display:flex;gap:12px;align-items:center;color:var(--muted);font-size:14px}
+.now img{width:200px;border-radius:8px;border:1px solid var(--line);display:block}
+.status{font-size:14px;color:var(--muted);margin-top:8px}
+.status b{font-weight:600;color:var(--deep)}
+h2{font-size:24px;margin:40px 0 4px}
+.lede{color:var(--muted);margin-bottom:18px}
+.dir{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:28px;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:16px;transition:border-color .16s,box-shadow .16s}
+.dir.on,.opt.on{border-color:var(--accent);box-shadow:0 0 0 4px var(--tint)}
+.stage{background:var(--scrim);border-radius:12px;padding:20px;display:grid;place-items:center}
+.side h3{font-size:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.side p{color:var(--muted);margin:8px 0 14px}
+.side ul{margin:0 0 16px;padding-left:18px;color:var(--muted);font-size:15px}
+.rec{font:600 12px Nunito,sans-serif;color:var(--deep);background:var(--tint);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.pick{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 16px;border-radius:999px;border:1px solid var(--line);font-size:15px;font-weight:600;color:var(--fg);transition:background .16s,transform .16s}
+.pick:hover{background:var(--sunk)}
+.pick:active{transform:scale(.985)}
+.pick:focus-visible,textarea:focus-visible,.opt:focus-visible{outline:none;box-shadow:0 0 0 5px var(--tint),0 0 0 1px var(--accent)}
+.on .pick,.pick.on{background:var(--deep);border-color:var(--deep);color:var(--page)}
+textarea{display:block;width:100%;margin-top:12px;font:inherit;font-size:16px;color:inherit;background:var(--page);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:76px;resize:vertical}
+textarea::placeholder{color:var(--faint)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.q{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}
+.q h3{font-size:17px;font-weight:600}
+.q>p{color:var(--muted);font-size:15px;margin:4px 0 14px}
+.opts{display:grid;gap:10px}
+.opt{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;transition:border-color .16s,box-shadow .16s,background .16s}
+.opt:hover{background:var(--sunk)}
+.opt .lab{display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:600;align-items:center}
+.opt .lab small{font-weight:400;color:var(--muted);font-size:14px}
+.final{margin-top:40px}
+.final .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+/* ---- mock dialog ---- */
+.m{width:100%;max-width:520px;background:var(--surface);border-radius:12px;box-shadow:0 12px 32px #0002;padding:18px 20px 16px;font-size:15px;color:var(--fg);text-align:left}
+.m.wide{max-width:600px;padding:0;display:grid;grid-template-columns:minmax(0,1fr) 200px;overflow:hidden}
+.mh{display:flex;align-items:center;gap:10px}
+.mh h4{flex:1;font-size:20px;line-height:1.25}
+.ib{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;color:var(--muted)}
+.ck{width:20px;height:20px;border-radius:999px;border:1.5px solid var(--p2);flex:none}
+.notes{color:var(--faint);margin:6px 0 14px 30px}
+.props{display:grid;margin:0 -8px}
+.pr{display:grid;grid-template-columns:20px 92px minmax(0,1fr);gap:10px;align-items:center;min-height:38px;padding:0 8px;border-radius:7px;color:var(--muted)}
+.pr:hover,.pr.hv{background:var(--sunk)}
+.pr .v{color:var(--fg);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pr .v.e{color:var(--faint)}
+.pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;font-size:13px;font-weight:600;background:var(--sunk);color:var(--fg);white-space:nowrap}
+.pill.p2{color:var(--p2);background:color-mix(in srgb,var(--p2) 14%,transparent)}
+.pill.p1{color:var(--p1);background:color-mix(in srgb,var(--p1) 14%,transparent)}
+.pill.ghost{background:none;border:1px dashed var(--line);color:var(--faint);font-weight:500}
+.sub{margin-top:14px;padding-top:12px;border-top:1px solid var(--soft)}
+.sub .hd{font-size:13px;font-weight:600;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:4px}
+.si{display:flex;gap:10px;align-items:center;min-height:34px}
+.si .ck{width:16px;height:16px;border-color:var(--faint)}
+.si.done{color:var(--faint);text-decoration:line-through}
+.si.done .ck{background:var(--accent);border-color:var(--accent)}
+.si.add{color:var(--faint)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px 30px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font-size:14px;white-space:nowrap}
+.chip.p2{color:var(--p2);border-color:color-mix(in srgb,var(--p2) 40%,var(--line))}
+.chip.e{border-style:dashed;color:var(--faint)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;color:var(--faint)}
+.mm{padding:18px 20px}
+.ms{background:var(--sunk);padding:18px 16px;display:grid;gap:12px;align-content:start;font-size:14px}
+.ms .k{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
+.ms .x{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ms .x.e{color:var(--faint)}
+/* mini snippets */
+.mini{background:var(--surface);border:1px solid var(--soft);border-radius:8px;padding:10px 12px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg span{padding:4px 11px;font-weight:600;font-size:13px;border-left:1px solid var(--line)}
+.seg span:first-child{border:0;color:var(--faint)}
+.seg .s{background:color-mix(in srgb,var(--p2) 16%,transparent);color:var(--p2)}
+.fld{flex:1;min-width:150px;border:1px solid var(--line);border-radius:7px;padding:5px 10px;background:var(--page)}
+.echo{font-size:13px;color:var(--deep);width:100%}
+.qk{font-size:13px;border-radius:999px;background:var(--sunk);padding:3px 10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:12px;text-align:center;width:100%;max-width:220px;color:var(--muted)}
+.cal span{padding:3px 0;border-radius:5px}
+.cal .t{background:var(--deep);color:var(--page)}
+.menu{display:grid;border:1px solid var(--line);border-radius:8px;padding:4px;min-width:150px;box-shadow:0 6px 16px #0001;font-size:13px}
+.menu span{padding:4px 8px;border-radius:5px;display:flex;gap:8px;align-items:center}
+.menu .d{color:var(--bad)}
+.menu span:first-child{background:var(--sunk)}
+.mut{color:var(--faint)}
+.del{color:var(--bad);display:inline-flex;gap:6px;align-items:center}
+@media (max-width:860px){.dir{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.top{grid-template-columns:minmax(0,1fr)}.dir{padding:14px}.stage{padding:10px}.m.wide{grid-template-columns:minmax(0,1fr)}.pr{grid-template-columns:20px 76px minmax(0,1fr)}.notes,.chips{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/></symbol>
+<symbol id="flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/></symbol>
+<symbol id="hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5"/></symbol>
+<symbol id="rep" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Task dialog, less form</h1>
+      <p>Pick a direction, then the details. Every pick and note saves as you go; I read them straight from here.</p>
+      <p class="status" id="status">Connecting…</p>
+    </div>
+    <div class="now"><img src="__NOW__" alt="The current task dialog: labelled form rows with outlined inputs and dropdowns"><span>Now</span></div>
+  </header>
+
+  <h2>Direction</h2>
+  <p class="lede">The whole dialog. Same task in each: “Renew passport”, tomorrow 5 PM, !2, #Admin.</p>
+  <div id="dirs"></div>
+
+  <h2>Details</h2>
+  <p class="lede">These work with any direction.</p>
+  <div class="grid" id="qs"></div>
+
+  <section class="final">
+    <h2>Anything else</h2>
+    <textarea id="n-overall" data-k="overall" placeholder="Overall reactions, things I missed, references you like…"></textarea>
+    <div class="row"><button class="pick" id="copy"><svg class="i"><use href="#copy"/></svg>Copy summary</button></div>
+  </section>
+</div>
+
+<script>
+{
+const I = n => `<svg class="i"><use href="#${ n }"/></svg>`
+const head = `<div class="mh"><span class="ck"></span><h4>Renew passport</h4><span class="ib">${ I( `more` ) }</span><span class="ib">${ I( `x` ) }</span></div>`
+const subs = `<div class="sub"><div class="hd"><span>Subtasks</span><span>1/2</span></div>
+  <div class="si done"><span class="ck"></span>Find old passport</div>
+  <div class="si"><span class="ck"></span>Book photo booth</div>
+  <div class="si add">${ I( `plus` ) }Add subtask</div></div>`
+
+const DIRS = [
+  { k: `rows`, name: `Property rows`, rec: true,
+    blurb: `Title and notes read as plain text until you touch them. Fields become quiet rows: icon, label, value. Click a value to edit it in place.`,
+    pts: [ `Every field visible, scannable top to bottom`, `Empty fields whisper “Add deadline” instead of showing blank inputs`, `Same rows work in the phone sheet` ],
+    why: `Recommended: keeps today’s “everything visible” predictability, loses the form chrome.`,
+    mock: `<div class="m">${ head }<p class="notes">Add notes…</p>
+      <div class="props">
+        <div class="pr">${ I( `cal` ) }<span>Scheduled</span><span class="v">Tomorrow · 5:00 PM</span></div>
+        <div class="pr hv">${ I( `alarm` ) }<span>Deadline</span><span class="v e">Add deadline</span></div>
+        <div class="pr">${ I( `flag` ) }<span>Priority</span><span class="v"><span class="pill p2">!2 High</span></span></div>
+        <div class="pr">${ I( `hash` ) }<span>Project</span><span class="v">Admin</span></div>
+        <div class="pr">${ I( `tag` ) }<span>Labels</span><span class="v"><span class="pill">errands</span><span class="pill ghost">+</span></span></div>
+        <div class="pr">${ I( `rep` ) }<span>Repeats</span><span class="v e">Doesn’t repeat</span></div>
+      </div>${ subs }</div>` },
+  { k: `chips`, name: `Chip bar`,
+    blurb: `Only what’s set shows, as a row of chips under the title. Tap a chip to change it; dashed chips add what’s missing.`,
+    pts: [ `Most compact; feels like the quick-add bar`, `Mirrors the shorthand you type`, `Unset fields are one tap further away` ],
+    why: `Strong on phones, weaker for scanning what a task lacks.`,
+    mock: `<div class="m">${ head }<p class="notes">Add notes…</p>
+      <div class="chips">
+        <span class="chip">${ I( `cal` ) }Tomorrow 5 PM</span>
+        <span class="chip p2">${ I( `flag` ) }!2</span>
+        <span class="chip">${ I( `hash` ) }Admin</span>
+        <span class="chip">${ I( `tag` ) }errands</span>
+        <span class="chip e">${ I( `alarm` ) }Deadline</span>
+        <span class="chip e">${ I( `rep` ) }Repeat</span>
+      </div>${ subs }
+      <div class="foot"><span>Created Dec 8</span><span>Edited just now</span></div></div>` },
+  { k: `split`, name: `Sheet + sidebar`,
+    blurb: `Wider dialog. Writing on the left (title, notes, subtasks), properties stacked on a tinted panel at the right, labels above values.`,
+    pts: [ `Notes get real room`, `Properties grouped apart from content`, `Needs ~600px; on phones the panel folds under the notes` ],
+    why: `Best for long notes; heavier for quick tweaks.`,
+    mock: `<div class="m wide"><div class="mm">${ head.replace( `<span class="ib">${ I( `x` ) }</span>`, `` ) }<p class="notes">Bring the old passport and two photos. Office opens 9:00.</p>${ subs }</div>
+      <div class="ms">
+        <div><div class="k">Scheduled</div><div class="x">${ I( `cal` ) }Tomorrow · 5 PM</div></div>
+        <div><div class="k">Deadline</div><div class="x e">${ I( `alarm` ) }None</div></div>
+        <div><div class="k">Priority</div><div class="x"><span class="pill p2">!2 High</span></div></div>
+        <div><div class="k">Project</div><div class="x">${ I( `hash` ) }Admin</div></div>
+        <div><div class="k">Labels</div><div class="x"><span class="pill">errands</span></div></div>
+        <div><div class="k">Repeats</div><div class="x e">${ I( `rep` ) }Never</div></div>
+      </div></div>` },
+]
+
+const QS = [
+  { k: `priority`, t: `Priority control`, d: `Today: a dropdown.`, o: [
+    { k: `seg`, n: `Segmented flags`, rec: true, s: `one tap, colour + number`, m: `<span class="seg"><span>—</span><span style="color:var(--p1)">!1</span><span class="s">!2</span><span style="color:var(--p3)">!3</span><span style="color:var(--p4)">!4</span></span>` },
+    { k: `menu`, n: `Pill opens a menu`, s: `compact`, m: `<span class="pill p2">!2 High ${ I( `down` ) }</span><span class="menu"><span style="color:var(--p1)">!1 Urgent</span><span style="color:var(--p2)">!2 High</span><span>!3 Medium</span></span>` } ] },
+  { k: `dates`, t: `Setting dates`, d: `Today: native date + time pickers.`, o: [
+    { k: `type`, n: `Type it, with quick picks`, rec: true, s: `reuses your shorthand`, m: `<span class="fld">tom at 5</span><span class="echo">→ Wed Dec 9, 5:00 PM</span><span class="qk">Today</span><span class="qk">Tomorrow</span><span class="qk">Next week</span><span class="qk">${ I( `cal` ) }</span>` },
+    { k: `calendar`, n: `Calendar popover`, s: `point and click`, m: `<div class="cal">${ [ `M`, `T`, `W`, `T`, `F`, `S`, `S` ].map( d => `<span>${ d }</span>` ).join( `` ) }${ Array.from( { length: 14 }, ( _, i ) => `<span class="${ i === 8 ? `t` : `` }">${ i + 1 }</span>` ).join( `` ) }</div>` },
+    { k: `native`, n: `Native pickers, restyled`, s: `least change`, m: `<span class="fld">Dec 9, 2026</span><span class="fld" style="flex:0 0 90px">5:00 PM</span>` } ] },
+  { k: `labels`, t: `Labels`, d: `Today: comma-separated text.`, o: [
+    { k: `chips`, n: `Chips + autocomplete`, rec: true, s: `remove with ×`, m: `<span class="pill">errands ×</span><span class="pill">calls ×</span><span class="fld" style="flex:0 1 120px">ad<span class="mut">min</span></span>` },
+    { k: `text`, n: `Keep comma text`, s: `fast to type`, m: `<span class="fld">errands, calls</span>` } ] },
+  { k: `empty`, t: `Unset fields`, d: `What a field with no value looks like.`, o: [
+    { k: `whisper`, n: `Faint “Add …” row`, rec: true, s: `always same order`, m: `<span class="mut">${ I( `alarm` ) } Add deadline</span>` },
+    { k: `hidden`, n: `Hidden behind “+ Add field”`, s: `shortest dialog`, m: `<span class="chip e">${ I( `plus` ) }Add field</span>` } ] },
+  { k: `delete`, t: `Delete and other actions`, d: `Today: red “Delete task” at the bottom.`, o: [
+    { k: `menu`, n: `⋯ menu in the header`, rec: true, s: `+ duplicate, copy link`, m: `<span class="menu"><span>${ I( `copy` ) }Duplicate</span><span>Copy link</span><span class="d">${ I( `trash` ) }Delete</span></span>` },
+    { k: `footer`, n: `Quiet footer link`, s: `as now, smaller`, m: `<span class="mut" style="flex:1">Created Dec 8</span><span class="del">${ I( `trash` ) }Delete</span>` } ] },
+  { k: `complete`, t: `Complete from the dialog`, d: `Today: not possible.`, o: [
+    { k: `check`, n: `Round checkbox before title`, rec: true, s: `matches cards`, m: `<span class="ck"></span><b>Renew passport</b>` },
+    { k: `none`, n: `No, cards only`, s: `fewer accidents`, m: `<b>Renew passport</b>` } ] },
+  { k: `title`, t: `Title and notes`, d: `Today: outlined notes box.`, o: [
+    { k: `plain`, n: `Plain text until focused`, rec: true, s: `outline on focus only`, m: `<span style="width:100%"><b>Renew passport</b><br><span class="mut">Add notes…</span></span>` },
+    { k: `boxed`, n: `Outlined fields`, s: `obviously editable`, m: `<span class="fld" style="width:100%"><b>Renew passport</b></span><span class="fld" style="width:100%;min-height:44px"><span class="mut">Notes</span></span>` } ] },
+  { k: `phone`, t: `On phones`, d: `Today: bottom sheet.`, o: [
+    { k: `sheet`, n: `Bottom sheet, same layout`, rec: true, s: `thumb reach, swipe down`, m: `<span class="mut">Sheet rises to 92%, grab handle on top</span>` },
+    { k: `page`, n: `Full screen with Back`, s: `more room`, m: `<span class="mut">‹ Back · full-height page</span>` } ] },
+]
+
+const esc = s => String( s ).replace( /[&<>"']/g, c => `&#${ c.charCodeAt( 0 ) };` )
+const note_box = ( k, ph ) => `<textarea data-k="${ k }" id="n-${ k }" placeholder="${ esc( ph ) }"></textarea>`
+
+document.getElementById( `dirs` ).innerHTML = DIRS.map( d => `
+  <article class="dir" data-q="direction" data-o="${ d.k }">
+    <div class="stage">${ d.mock }</div>
+    <div class="side">
+      <h3>${ d.name }${ d.rec ? `<span class="rec">Recommended</span>` : `` }</h3>
+      <p>${ d.blurb }</p>
+      <ul>${ d.pts.map( p => `<li>${ p }</li>` ).join( `` ) }</ul>
+      <p style="font-size:14px">${ d.why }</p>
+      <button class="pick" data-q="direction" data-o="${ d.k }">Pick ${ d.name.toLowerCase() }</button>
+      ${ note_box( `dir-${ d.k }`, `What works, what doesn’t…` ) }
+    </div>
+  </article>` ).join( `` )
+
+document.getElementById( `qs` ).innerHTML = QS.map( q => `
+  <section class="q"><h3>${ q.t }</h3><p>${ q.d }</p>
+    <div class="opts">${ q.o.map( o => `
+      <button class="opt" data-q="${ q.k }" data-o="${ o.k }" aria-pressed="false">
+        <span class="lab"><span>${ o.n }</span>${ o.rec ? `<span class="rec">Recommended</span>` : `<small>${ o.s }</small>` }</span>
+        <span class="mini">${ o.m }</span>
+      </button>` ).join( `` ) }</div>
+    ${ note_box( q.k, `Note (optional)` ) }
+  </section>` ).join( `` )
+
+// ---- state: { [question]: { choice, note } }, saved one doc per question in collection taskmodal1
+const state = {}
+const LS = `taskmodal1`
+let db = null
+const status = document.getElementById( `status` )
+const say = html => status.innerHTML = html
+
+try { Object.assign( state, JSON.parse( localStorage.getItem( LS ) || `{}` ) ) } catch {}
+const keep = () => { try { localStorage.setItem( LS, JSON.stringify( state ) ) } catch {} }
+
+const paint = () => {
+  document.querySelectorAll( `[data-q][data-o]` ).forEach( el => {
+    const on = state[ el.dataset.q ]?.choice === el.dataset.o
+    el.classList.toggle( `on`, on )
+    if( el.matches( `button` ) ) el.setAttribute( `aria-pressed`, on )
+  } )
+  document.querySelectorAll( `.dir .pick` ).forEach( b => b.textContent = state.direction?.choice === b.dataset.o ? `Picked` : `Pick ${ DIRS.find( d => d.k === b.dataset.o ).name.toLowerCase() }` )
+  document.querySelectorAll( `textarea[data-k]` ).forEach( t => {
+    if( document.activeElement !== t ) t.value = state[ t.dataset.k ]?.note || ``
+  } )
+}
+
+const save = async k => {
+  keep()
+  if( !db ) return
+  say( `Saving…` )
+  try {
+    await db.doc( `${ LS }/${ k }` ).set( { choice: state[ k ]?.choice || null, note: state[ k ]?.note || ``, at: new Date().toISOString() } )
+    say( `<b>Saved.</b> I can read your picks and notes.` )
+  } catch( e ) {
+    say( `Couldn’t save (${ esc( e.message || e ) }). Kept in this browser.` )
+  }
+}
+
+document.addEventListener( `click`, e => {
+  const b = e.target.closest( `button[data-q]` )
+  if( !b ) return
+  const { q, o } = b.dataset
+  state[ q ] = { ...state[ q ], choice: state[ q ]?.choice === o ? null : o }
+  paint()
+  save( q )
+} )
+
+const timers = {}
+document.addEventListener( `input`, e => {
+  const k = e.target.dataset?.k
+  if( !k ) return
+  state[ k ] = { ...state[ k ], note: e.target.value }
+  clearTimeout( timers[ k ] )
+  timers[ k ] = setTimeout( () => save( k ), 700 )
+} )
+
+document.getElementById( `copy` ).addEventListener( `click`, async e => {
+  const lines = [ `Direction: ${ state.direction?.choice || `—` }`, ...DIRS.filter( d => state[ `dir-${ d.k }` ]?.note ).map( d => `  ${ d.name }: ${ state[ `dir-${ d.k }` ].note }` ),
+    ...QS.map( q => `${ q.t }: ${ q.o.find( o => o.k === state[ q.k ]?.choice )?.n || `—` }${ state[ q.k ]?.note ? ` (${ state[ q.k ].note })` : `` }` ),
+    state.overall?.note ? `Overall: ${ state.overall.note }` : `` ].filter( Boolean )
+  try { await navigator.clipboard.writeText( lines.join( `\n` ) ); e.currentTarget.lastChild.textContent = `Copied` } catch { say( `Copy was blocked by the browser.` ) }
+} )
+
+paint()
+
+// Connect to the shared db; local picks still work without it
+const timeout = setTimeout( () => !db && say( `Not connected yet. Picks are kept in this browser and sync once connected.` ), 10000 )
+window.claude?.use?.( `db` ).then( found => {
+  clearTimeout( timeout )
+  if( !found ) return say( `Not connected: sign in to claude.ai so I can read your picks. Kept in this browser meanwhile.` )
+  db = found
+  say( `<b>Connected.</b> Picks save as you go.` )
+  let first = true
+  db.collection( LS ).onSnapshot( snap => {
+    if( snap.metadata?.fromCache && !snap.docs.length ) return
+    const stored = new Set( snap.docs.map( d => d.id ) )
+
+    // Picks made before connecting reach the db once, if it has nothing for them yet
+    if( first && !snap.metadata?.fromCache ) {
+      first = false
+      Object.keys( state ).filter( k => !stored.has( k ) ).forEach( save )
+    }
+    snap.docs.forEach( d => {
+      const { choice, note } = d.data()
+      state[ d.id ] = { choice, note }
+    } )
+    keep()
+    paint()
+  }, err => say( `Couldn’t load saved picks (${ esc( err.message || err ) }).` ) )
+} ).catch( () => say( `Not connected. Picks are kept in this browser.` ) )
+}
+</script>
+</body>
+</html>
