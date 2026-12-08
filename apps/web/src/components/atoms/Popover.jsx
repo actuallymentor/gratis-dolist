@@ -11,12 +11,12 @@ const Panel = styled.div`
     &:popover-open { animation: pop 160ms var(--ease) }
     @keyframes pop { from { opacity: 0; transform: translateY( -4px ) } }
 
-    /* Menu rows: full-row hover tint */
+    /* Rows: full-row hover tint */
     .item {
         all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: .55rem; width: 100%;
         min-height: 38px; padding: 0 .6rem; border-radius: var(--radius-sm); font-size: .94rem;
         &:hover, &:focus-visible { background: var(--sunk); box-shadow: none }
-        &[aria-checked="true"] { font-weight: 600 }
+        &[aria-current="true"] { font-weight: 600 }
         &.danger { color: var(--bad) }
     }
     .item svg { flex: none; color: var(--muted) }
@@ -24,12 +24,16 @@ const Panel = styled.div`
     hr { border: 0; border-top: 1px solid var(--line-soft); margin: .3rem 0 }
 `
 
-const FOCUSABLE = `input:not([disabled]), button:not([disabled])`
+// What arrow keys walk and what opening focuses; skips programmatic-only controls (tabindex -1)
+const BUTTONS = `button:not([disabled]):not([tabindex="-1"])`
+const FOCUSABLE = `input:not([disabled]):not([tabindex="-1"]), ${ BUTTONS }`
 
 /**
  * Anchored popover (native `popover="auto"`: outside click and Escape close it, focus returns to the opener).
- * Open it from a button with `popoverTarget={ id }`. Placed under its anchor, flipped above when there's no room.
- * Arrow keys move between its controls; the first one is focused on open.
+ * Open it from a button with `popoverTarget={ id }`. Placed under its anchor, flipped above when there's no room,
+ * and kept with it while the page scrolls or the (phone) keyboard resizes the viewport.
+ * Opening focuses a text input if there is one (not on touch: no surprise keyboard), else the current choice
+ * (`aria-current`), else the first control. Tabbing out or scrolling the anchor out of view closes it.
  * @param {Object} props
  * @param {string} props.id
  * @param {Object} props.anchor_ref - the opening button
@@ -41,47 +45,67 @@ export default function Popover( { ref, id, anchor_ref, align = `start`, on_togg
     const own_ref = useRef( null )
     const panel_ref = ref ?? own_ref
 
+    // Latest callback without re-running the effect (which would drop listeners while open)
+    const toggle_ref = useRef( on_toggle )
+    toggle_ref.current = on_toggle
+
     useEffect( () => {
         const panel = panel_ref.current
         if( !panel ) return
 
+        const hide = () => panel.matches( `:popover-open` ) && panel.hidePopover()
+
+        // Visual viewport: the part not covered by a phone keyboard
         const place = () => {
             const anchor = anchor_ref.current?.getBoundingClientRect()
             if( !anchor ) return
+            const view = window.visualViewport
+            const [ view_top, view_height, view_width ] = view ? [ view.offsetTop, view.height, view.width ] : [ 0, innerHeight, innerWidth ]
+
+            // Anchor scrolled out of sight: don't float over unrelated content
+            if( anchor.bottom < view_top || anchor.top > view_top + view_height ) return hide()
             const { offsetWidth: width, offsetHeight: height } = panel
             const below = anchor.bottom + 6
-            const top = below + height > innerHeight - 8 && anchor.top - height - 6 > 8 ? anchor.top - height - 6 : below
+            const above = anchor.top - height - 6
+            const fits_below = below + height <= view_top + view_height - 8
+            const top = fits_below || above < view_top + 8 ? below : above
             const left = align === `end` ? anchor.right - width : anchor.left
-            panel.style.top = `${ Math.max( 8, top ) }px`
-            panel.style.left = `${ Math.min( Math.max( 8, left ), innerWidth - width - 8 ) }px`
+            panel.style.top = `${ Math.max( view_top + 8, Math.min( top, view_top + view_height - height - 8 ) ) }px`
+            panel.style.left = `${ Math.min( Math.max( 8, left ), view_width - width - 8 ) }px`
         }
 
-        // Anything scrolling under it would detach it from its anchor: close instead
-        const close = event => !panel.contains( event.target ) && panel.hidePopover()
+        const follow = [ [ window, `scroll`, true ], [ window, `resize` ], [ window.visualViewport, `resize` ], [ window.visualViewport, `scroll` ] ].filter( ( [ target ] ) => target )
+        const listen = on => follow.forEach( ( [ target, type, capture ] ) => target[ on ? `addEventListener` : `removeEventListener` ]( type, place, !!capture ) )
 
+        // Place before the first paint, so it never flashes at 0,0
+        const on_before = ( { newState } ) => newState === `open` && requestAnimationFrame( place )
         const on_toggle_event = ( { newState } ) => {
             const open = newState === `open`
+            listen( open )
             if( open ) {
                 place()
-                panel.querySelector( FOCUSABLE )?.focus()
-                addEventListener( `scroll`, close, true )
-                addEventListener( `resize`, place )
-            } else {
-                removeEventListener( `scroll`, close, true )
-                removeEventListener( `resize`, place )
+                const touch = matchMedia( `(pointer: coarse)` ).matches
+                const target = !touch && panel.querySelector( `input:not([tabindex="-1"])` ) || panel.querySelector( `[aria-current="true"]` ) || panel.querySelector( BUTTONS )
+                target?.focus( { preventScroll: true } )
             }
-            on_toggle?.( open )
+            toggle_ref.current?.( open )
         }
 
+        // Tabbing out leaves nothing floating (clicks outside are native light dismiss)
+        const on_focus_out = ( { relatedTarget } ) => relatedTarget && !panel.contains( relatedTarget ) && relatedTarget !== anchor_ref.current && hide()
+
+        panel.addEventListener( `beforetoggle`, on_before )
         panel.addEventListener( `toggle`, on_toggle_event )
+        panel.addEventListener( `focusout`, on_focus_out )
         return () => {
+            panel.removeEventListener( `beforetoggle`, on_before )
             panel.removeEventListener( `toggle`, on_toggle_event )
-            removeEventListener( `scroll`, close, true )
-            removeEventListener( `resize`, place )
+            panel.removeEventListener( `focusout`, on_focus_out )
+            listen( false )
         }
-    }, [ panel_ref, anchor_ref, align, on_toggle ] )
+    }, [ panel_ref, anchor_ref, align ] )
 
-    // Up/down walk the controls, like a menu
+    // Up/down walk the controls
     const on_key = event => {
         if( event.key !== `ArrowDown` && event.key !== `ArrowUp` ) return
         const items = [ ...event.currentTarget.querySelectorAll( FOCUSABLE ) ]

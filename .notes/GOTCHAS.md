@@ -54,3 +54,4 @@
 - Task detail menus are native `popover="auto"` (top layer, light dismiss). Escape: TaskDetail's window listener skips while `:popover-open` exists inside the panel, else Escape would close the whole dialog. e2e reads detail values from trigger `data-value` / `data-time` attrs (buttons, not inputs).
 - iPhone e2e (WebKit) needs system libs in a fresh container: `sudo npx playwright install-deps webkit`.
 - `pkill -f`/`kill $(pgrep -f X)` with X in the same command kills the calling shell (bit again 2026-12-08).
+- Popover light dismiss happens before mousedown: Modal notes `:popover-open` on document pointerdown (capture) so a backdrop click that dismisses a popover doesn't also close the dialog. Popover callbacks go through refs (an inline `on_toggle` in effect deps dropped scroll listeners while open).

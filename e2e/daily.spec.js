@@ -77,7 +77,7 @@ test( `task detail edits fields and survives reload`, async ( { page } ) => {
     const panel = page.getByRole( `dialog`, { name: /Task: Draft report/ } )
     await panel.getByLabel( `Notes` ).fill( `Use the Q3 numbers` )
     await panel.getByRole( `button`, { name: /^Priority/ } ).click()
-    await page.getByRole( `menuitemradio`, { name: /!2 High/ } ).click()
+    await page.getByRole( `button`, { name: /!2 High/ } ).click()
     await panel.getByRole( `button`, { name: /^Deadline/ } ).click()
     await page.getByLabel( `Deadline in words` ).fill( `15 jan 2030` )
     await expect( page.getByText( `→ Tue 15 Jan` ) ).toBeVisible()
@@ -186,6 +186,49 @@ test( `confirming a new project and label assigns them`, async ( { page } ) => {
     const card = page.locator( `[data-task-id]` ).filter( { hasText: `Prune roses` } )
     await expect( card ).toContainText( `Garden` )
     await expect( card ).toContainText( `outside` )
+} )
+
+test( `detail popovers: Escape and outside clicks close only the popover; time, labels, complete`, async ( { page } ) => {
+
+    await page.goto( `/horizons` )
+    await add( page, `Layer check tom at 5` )
+    await page.getByRole( `button`, { name: `Layer check`, exact: true } ).click()
+    const panel = page.getByRole( `dialog`, { name: /Task: Layer check/ } )
+    const priority = panel.getByRole( `button`, { name: /^Priority/ } )
+
+    // Escape and a backdrop click each close the open popover first, then the dialog
+    await priority.click()
+    await expect( page.getByRole( `button`, { name: /!1 Urgent/ } ) ).toBeVisible()
+    await page.keyboard.press( `Escape` )
+    await expect( page.getByRole( `button`, { name: /!1 Urgent/ } ) ).toBeHidden()
+    await expect( panel ).toBeVisible()
+    await priority.click()
+    await page.mouse.click( 4, 4 )
+    await expect( page.getByRole( `button`, { name: /!1 Urgent/ } ) ).toBeHidden()
+    await expect( panel ).toBeVisible()
+
+    // Remove time keeps the date
+    const scheduled = panel.getByRole( `button`, { name: /^Scheduled/ } )
+    const date = await scheduled.getAttribute( `data-value` )
+    await scheduled.click()
+    await page.getByRole( `button`, { name: `Remove time` } ).click()
+    await expect( scheduled ).toHaveAttribute( `data-time`, `` )
+    await expect( scheduled ).toHaveAttribute( `data-value`, date )
+
+    // Labels: comma adds (read from the text), Escape clears the typed text, not the dialog
+    const label = panel.getByLabel( `Add label` )
+    await label.pressSequentially( `errands,calls,` )
+    await expect( panel.getByRole( `button`, { name: `Remove label errands` } ) ).toBeVisible()
+    await expect( panel.getByRole( `button`, { name: `Remove label calls` } ) ).toBeVisible()
+    await label.pressSequentially( `oops` )
+    await label.press( `Escape` )
+    await expect( label ).toHaveValue( `` )
+    await expect( panel ).toBeVisible()
+
+    // Completing a one-off closes the dialog and its URL
+    await panel.getByRole( `checkbox`, { name: `Complete Layer check` } ).click()
+    await expect( panel ).toHaveCount( 0 )
+    await expect( page ).not.toHaveURL( /task=/ )
 } )
 
 test( `subtasks can be completed and opened from the parent`, async ( { page } ) => {

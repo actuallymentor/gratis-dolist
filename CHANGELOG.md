@@ -11,6 +11,12 @@
 ### Added
 - task detail: complete from the round checkbox before the title
 - task detail ⋯ menu: Duplicate, Copy link (`?task=` URL), Delete task (moved from the bottom)
+- date box: Remove time (keeps the date), Pick date chip
+
+### Fixed
+- detail popovers: Escape / outside click close only the popover; they follow the page on scroll and the phone keyboard, close when tabbed out
+- completing a one-off from the detail closes it (no reappearing dialog on Undo)
+- labels: comma works on Android keyboards; Escape clears typed text; Backspace no longer deletes chips
 
 ## 2026-11-29
 

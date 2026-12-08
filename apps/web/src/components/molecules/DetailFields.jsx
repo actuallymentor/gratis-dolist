@@ -26,7 +26,9 @@ export const FieldBox = styled.div`
     }
 `
 
-const Field = ( { label, children } ) => <FieldBox><span className="k" aria-hidden>{ label }</span>{ children }</FieldBox>
+// The visible label names its button too (aria-labelledby label + value), so voice control can say either
+const Field = ( { label, id, children } ) => <FieldBox><span className="k" id={ id && `${ id }-k` }>{ label }</span>{ children }</FieldBox>
+const named_by = id => ( { id: `${ id }-v`, 'aria-labelledby': `${ id }-k ${ id }-v` } )
 
 
 /* ///////////////////////////////
@@ -46,8 +48,9 @@ const WhenBox = styled( Popover )`
         &:hover { background: var(--line-soft) }
         &:focus-visible { box-shadow: 0 0 0 5px var(--accent-tint), 0 0 0 1px var(--accent) }
     }
-    .pick-cal input { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100% }
-    .clear { margin-top: .45rem }
+    .picks { position: relative }
+    .pick-cal-input { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none }
+    .clears { margin-top: .45rem }
 `
 
 /**
@@ -71,46 +74,48 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
         on_save( { date: next_date, time: next_date ? next_time ?? null : null } )
         box.current?.hidePopover()
     }
+    const apply_reading = () => reading && apply( reading.date, reading.time )
 
     const on_key = event => {
         if( event.key !== `Enter` ) return
         event.preventDefault()
-        if( reading ) apply( reading.date, reading.time )
+        apply_reading()
     }
 
-    // Native picker opens from the chip; not every browser has showPicker
+    // Native picker opens from the chip; without showPicker, a click on the input is the next best thing
     const open_calendar = () => {
         try {
             calendar.current.showPicker()
         } catch {
-            calendar.current.focus()
+            calendar.current.click()
         }
     }
 
     const shown = when_text( date, time, today )
     const picks = [ [ `Today`, today ], [ `Tomorrow`, add_days( today, 1 ) ], [ `Next week`, add_days( start_of_week( today ), 7 ) ] ]
 
-    return <Field label={ label }>
-        <button ref={ anchor } className="value" popoverTarget={ id } data-empty={ !date || undefined } data-value={ date || `` } data-time={ time || `` } aria-label={ `${ label }: ${ shown || `none` }` }>
+    return <Field label={ label } id={ id }>
+        <button ref={ anchor } className="value" popoverTarget={ `${ id }-pop` } data-empty={ !date || undefined } data-value={ date || `` } data-time={ time || `` } { ...named_by( id ) }>
             <Icon size={ 16 } strokeWidth={ 1.5 } aria-hidden />{ shown || empty }
         </button>
 
-        <WhenBox id={ id } ref={ box } anchor_ref={ anchor } on_toggle={ open => open && set_text( `` ) }>
-            <input className="when" value={ text } aria-label={ `${ label } in words` } autoComplete="off" enterKeyHint="done"
+        <WhenBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } role="dialog" aria-label={ label } on_toggle={ open => open && set_text( `` ) }>
+            <input className="when" value={ text } aria-label={ `${ label } in words` } aria-describedby={ `${ id }-echo` } autoComplete="off" enterKeyHint="done"
                 placeholder={ deadline ? `fri at 5, 3/1, next month` : `tom at 5, fri, in 3 days` }
                 onChange={ ( { target: { value } } ) => set_text( value ) } onKeyDown={ on_key }
             />
-            <p className="echo" data-miss={ text && !reading || undefined } aria-live="polite">
+            <p className="echo" id={ `${ id }-echo` } role="status" data-miss={ text && !reading || undefined }>
                 { reading ? `→ ${ long_date( reading.date ) }${ reading.time ?? time ? ` · ${ reading.time ?? time }` : `` }` : text ? `Not understood yet` : `` }
             </p>
             <div className="picks">
                 { picks.map( ( [ name, iso ] ) => <button key={ name } onClick={ () => apply( iso ) }>{ name }</button> ) }
-                <span className="pick-cal" role="button" tabIndex={ 0 } aria-label="Pick from calendar" onClick={ open_calendar } onKeyDown={ event => ( event.key === `Enter` || event.key === ` ` ) && open_calendar() }>
-                    <CalendarDays size={ 15 } strokeWidth={ 1.5 } aria-hidden />
-                    <input ref={ calendar } type="date" tabIndex={ -1 } aria-hidden value={ date || `` } onChange={ ( { target: { value } } ) => value && apply( value ) } />
-                </span>
+                <button className="pick-cal" onClick={ open_calendar }><CalendarDays size={ 15 } strokeWidth={ 1.5 } aria-hidden />Pick date</button>
+                <input ref={ calendar } className="pick-cal-input" type="date" tabIndex={ -1 } aria-hidden value={ date || `` } onChange={ ( { target: { value } } ) => value && apply( value ) } />
             </div>
-            { date && <button className="item clear" onClick={ () => apply( null ) }><X size={ 16 } strokeWidth={ 1.5 } aria-hidden />Clear { label.toLowerCase() }</button> }
+            { date && <div className="clears">
+                { time && <button className="item" onClick={ () => apply( date, null ) }><X size={ 16 } strokeWidth={ 1.5 } aria-hidden />Remove time</button> }
+                <button className="item" onClick={ () => apply( null ) }><X size={ 16 } strokeWidth={ 1.5 } aria-hidden />Clear { label.toLowerCase() }</button>
+            </div> }
         </WhenBox>
     </Field>
 }
@@ -138,18 +143,18 @@ export function PriorityField( { priority, on_save } ) {
         box.current?.hidePopover()
     }
 
-    return <Field label="Priority">
-        <button ref={ anchor } className="value" popoverTarget={ id } data-empty={ !name || undefined } data-value={ priority || `` } aria-label={ `Priority: ${ name || `none` }` }>
+    return <Field label="Priority" id={ id }>
+        <button ref={ anchor } className="value" popoverTarget={ `${ id }-pop` } data-empty={ !name || undefined } data-value={ priority || `` } { ...named_by( id ) }>
             { name
                 ? <Tinted $p={ priority }><Flag size={ 16 } strokeWidth={ 1.5 } aria-hidden />!{ priority } { name }</Tinted>
                 : <><Flag size={ 16 } strokeWidth={ 1.5 } aria-hidden />Add priority</> }
         </button>
-        <Popover id={ id } ref={ box } anchor_ref={ anchor } role="menu" aria-label="Priority">
-            { PRIORITIES.map( ( [ value, label ] ) => <button key={ value } className="item" role="menuitemradio" aria-checked={ value === priority } onClick={ () => pick( value ) }>
+        <Popover id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } aria-label="Priority">
+            { PRIORITIES.map( ( [ value, label ] ) => <button key={ value } className="item" aria-current={ value === priority || undefined } onClick={ () => pick( value ) }>
                 <Tinted $p={ value }><Flag size={ 16 } strokeWidth={ 1.5 } aria-hidden />!{ value } { label }</Tinted>
             </button> ) }
             <hr />
-            <button className="item" role="menuitemradio" aria-checked={ !priority } onClick={ () => pick( null ) }>No priority</button>
+            <button className="item" aria-current={ !priority || undefined } onClick={ () => pick( null ) }>No priority</button>
         </Popover>
     </Field>
 }
@@ -179,23 +184,23 @@ export function ProjectField( { project_id, tree, on_save } ) {
         box.current?.hidePopover()
     }
 
-    return <Field label="Project">
-        <button ref={ anchor } className="value" popoverTarget={ id } data-empty={ !current || undefined } data-value={ project_id || `` } aria-label={ `Project: ${ current?.name || `none` }` }>
+    return <Field label="Project" id={ id }>
+        <button ref={ anchor } className="value" popoverTarget={ `${ id }-pop` } data-empty={ !current || undefined } data-value={ project_id || `` } { ...named_by( id ) }>
             <Hash size={ 16 } strokeWidth={ 1.5 } aria-hidden />{ current?.name || `Add project` }
         </button>
-        <ProjectBox id={ id } ref={ box } anchor_ref={ anchor } role="menu" aria-label="Project" on_toggle={ open => open && set_filter( `` ) }>
+        <ProjectBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } aria-label="Project" on_toggle={ open => open && set_filter( `` ) }>
             { tree.length > 6 && <label className="find"><Search size={ 16 } strokeWidth={ 1.5 } aria-hidden />
                 <input value={ filter } placeholder="Find project" aria-label="Find project" onChange={ ( { target: { value } } ) => set_filter( value ) }
                     onKeyDown={ event => event.key === `Enter` && shown[ 0 ] && pick( shown[ 0 ].id ) }
                 />
             </label> }
-            { shown.map( project => <button key={ project.id } className="item" role="menuitemradio" aria-checked={ project.id === project_id }
+            { shown.map( project => <button key={ project.id } className="item" aria-current={ project.id === project_id || undefined }
                 style={ { paddingLeft: `${ .6 + ( words ? 0 : project.depth ) * .9 }rem` } } onClick={ () => pick( project.id ) }
             >
                 <Hash size={ 15 } strokeWidth={ 1.5 } aria-hidden />{ project.name }
                 { project.id === project_id && <Check className="check" size={ 15 } strokeWidth={ 2 } aria-hidden /> }
             </button> ) }
-            { !words && <><hr /><button className="item" role="menuitemradio" aria-checked={ !project_id } onClick={ () => pick( null ) }>No project</button></> }
+            { !words && <><hr /><button className="item" aria-current={ !project_id || undefined } onClick={ () => pick( null ) }>No project</button></> }
         </ProjectBox>
     </Field>
 }
@@ -208,7 +213,8 @@ const Chips = styled.div`
     display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; min-height: 36px; padding: .2rem 0;
 
     .chip { display: inline-flex; align-items: center; gap: .1rem; height: 26px; padding: 0 .15rem 0 .55rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .85rem }
-    .chip button { all: unset; cursor: pointer; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; color: var(--muted) }
+    .chip button { all: unset; cursor: pointer; position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; color: var(--muted) }
+    .chip button::before { content: ""; position: absolute; inset: -11px -6px }
     .chip button:hover { background: var(--sunk); color: var(--fg) }
     .chip button:focus-visible { box-shadow: 0 0 0 3px var(--accent-tint) }
     input { all: unset; flex: 1; min-width: 6rem; min-height: 28px; font-size: .94rem }
@@ -218,23 +224,34 @@ const Chips = styled.div`
 const split_names = text => text.split( `,` ).map( name => name.trim().replace( /^@/, `` ) ).filter( Boolean )
 
 /**
- * Label chips: × removes, typing adds (Enter or comma; existing names autocomplete). Backspace on an empty
- * input removes the last chip. The text still being typed is the caller's, so closing the dialog can commit it.
+ * Label chips: × removes, typing adds (Enter or comma; existing names autocomplete). Escape clears the typed
+ * text before it closes anything. The text still being typed is the caller's, so closing the dialog can commit it.
  */
 export function LabelsField( { labels, known, text, set_text, on_save } ) {
 
     const list_id = useId()
-    const add = () => {
-        const names = split_names( text )
+    const add = ( words = text, rest = `` ) => {
+        const names = split_names( words )
         if( names.length ) on_save( [ ...new Set( [ ...labels, ...names ] ) ] )
-        set_text( `` )
+        set_text( rest )
     }
+
+    // Comma is read from the text, not the key: Android keyboards report it as "Unidentified"
+    const on_change = ( { target: { value } } ) => {
+        if( !value.includes( `,` ) ) return set_text( value )
+        const cut = value.lastIndexOf( `,` )
+        add( value.slice( 0, cut ), value.slice( cut + 1 ).trimStart() )
+    }
+
     const on_key = event => {
-        if( event.key === `Enter` || event.key === `,` ) {
+        if( event.key === `Enter` ) {
             event.preventDefault()
             add()
         }
-        if( event.key === `Backspace` && !text && labels.length ) on_save( labels.slice( 0, -1 ) )
+        if( event.key === `Escape` && text ) {
+            event.stopPropagation()
+            set_text( `` )
+        }
     }
 
     return <Field label="Labels">
@@ -243,7 +260,7 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
                 <button aria-label={ `Remove label ${ name }` } onClick={ () => on_save( labels.filter( other => other !== name ) ) }><X size={ 14 } strokeWidth={ 1.5 } aria-hidden /></button>
             </span> ) }
             <input value={ text } list={ list_id } aria-label="Add label" placeholder={ labels.length ? `Add` : `Add labels` } autoComplete="off" enterKeyHint="done"
-                onChange={ ( { target: { value } } ) => set_text( value ) } onKeyDown={ on_key } onBlur={ add }
+                onChange={ on_change } onKeyDown={ on_key } onBlur={ () => add() }
             />
             <datalist id={ list_id }>{ known.filter( name => !labels.includes( name ) ).map( name => <option key={ name } value={ name } /> ) }</datalist>
         </Chips>

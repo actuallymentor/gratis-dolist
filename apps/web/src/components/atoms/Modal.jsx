@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import styled from 'styled-components'
 
 const Backdrop = styled.div`
@@ -52,7 +52,16 @@ export default function Modal( { ref, on_close, label, width, className, childre
     const [ opener ] = useState( () => document.activeElement )
     useEffect( () => () => opener?.isConnected && opener.focus?.(), [ opener ] )
 
-    return <Backdrop onMouseDown={ event => event.target === event.currentTarget && on_close?.() } style={ width && { '--modal-width': width } }>
+    // A click outside an open popover only dismisses the popover (native light dismiss), never the dialog too.
+    // Checked at pointerdown (capture, first in line): by mousedown the popover has already closed
+    const popover_was_open = useRef( false )
+    useEffect( () => {
+        const note = () => popover_was_open.current = !!document.querySelector( `:popover-open` )
+        document.addEventListener( `pointerdown`, note, true )
+        return () => document.removeEventListener( `pointerdown`, note, true )
+    }, [] )
+
+    return <Backdrop onMouseDown={ event => event.target === event.currentTarget && !popover_was_open.current && on_close?.() } style={ width && { '--modal-width': width } }>
         <div ref={ ref } role="dialog" aria-modal="true" aria-label={ label } tabIndex={ -1 } className={ className } onKeyDown={ trap_tab } { ...props }>
             { children }
         </div>

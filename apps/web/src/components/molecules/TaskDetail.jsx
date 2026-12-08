@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { Plus, X } from 'lucide-react'
-import { parse_quick_add } from '@dolist/core'
+import { is_recurring, parse_quick_add } from '@dolist/core'
 import { add_task, delete_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
 import toast from 'react-hot-toast'
@@ -271,9 +271,15 @@ export default function TaskDetail( { task, on_close } ) {
         >Undo</button></span> )
     }
 
+    // A done one-off leaves the dialog (and the URL); a repeating task stays open on its next date
+    const complete = () => {
+        on_complete( task )
+        if( !is_recurring( task ) ) on_close()
+    }
+
     const duplicate = () => {
-        const { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id } = task
-        const copy_id = add_task( store, { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id } )
+        const { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id, literal_mask } = task
+        const copy_id = add_task( store, { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id, literal_mask } )
         toast( t => <span>Duplicated “{ name }” <button onClick={ () => {
             on_open( { id: copy_id } )
             toast.dismiss( t.id )
@@ -289,7 +295,7 @@ export default function TaskDetail( { task, on_close } ) {
 
     return <Panel ref={ panel_ref } label={ `Task: ${ task.title }` } on_close={ on_close } width="48rem">
         <header>
-            <Check $priority={ task.priority } aria-label={ `Complete ${ task.title }` } onClick={ () => on_complete( task ) } />
+            <Check $priority={ task.priority } aria-label={ `Complete ${ task.title }` } onClick={ complete } />
             <ShorthandField className="title" value={ title } spans={ title_highlights } aria-label="Title"
                 onChange={ ( { target: { value } } ) => set_title( value ) }
                 onBlur={ save_title }
