@@ -8,7 +8,8 @@ import TaskList from '../molecules/TaskList'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_filter } from '../../hooks/use_filter'
-import { open_tasks, triage_tasks } from '../../modules/selectors'
+import { open_families, triage_tasks } from '../../modules/selectors'
+import { use_family_index } from '../../hooks/use_family_index'
 
 // Default: nothing dated yet (projects welcome). Was the "No date" + "No deadline" toggles; add !has:project for "No project"
 export const TRIAGE_QUERY = `!has:due !has:deadline`
@@ -25,6 +26,7 @@ const legacy_query = params => LEGACY.some( ( [ key ] ) => params.has( key ) )
 export default function TriagePage() {
 
     const tasks = use_tasks()
+    const index = use_family_index()
     const { today, on_complete, on_open } = use_task_actions()
     const filter = use_filter( TRIAGE_QUERY )
 
@@ -37,12 +39,12 @@ export default function TriagePage() {
         if( !next.has( `q` ) && query !== TRIAGE_QUERY ) next.set( `q`, query ) // an explicit ?q= wins
         set_params( next, { replace: true } )
     }, [ params, set_params ] )
-    const shown = useMemo( () => triage_tasks( tasks, filter.fn ), [ tasks, filter.fn ] )
-    const total = useMemo( () => open_tasks( tasks ).length, [ tasks ] )
+    const shown = useMemo( () => triage_tasks( index, tasks, filter.fn ), [ index, tasks, filter.fn ] )
+    const total = useMemo( () => open_families( index, tasks ).length, [ index, tasks ] )
 
     return <Page title="Triage" actions={ <FilterButton filter={ filter } /> }>
         <FilterBar filter={ filter } shown={ shown.length } total={ total } />
-        <TaskList tasks={ shown } today={ today } on_complete={ on_complete } on_open={ on_open } empty={
+        <TaskList entries={ shown } index={ index } today={ today } on_complete={ on_complete } on_open={ on_open } empty={
             <EmptyState icon={ ListFilter } title="Nothing to triage">Undated tasks land here. Edit the filter above to widen the view.</EmptyState>
         }
         />

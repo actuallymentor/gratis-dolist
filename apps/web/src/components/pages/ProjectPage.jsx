@@ -12,7 +12,8 @@ import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_project_scope } from '../../hooks/use_project_scope'
-import { project_tasks, project_tree, subtree_ids } from '../../modules/selectors'
+import { entry_filter, project_tasks, project_tree, subtree_ids } from '../../modules/selectors'
+import { use_family_index } from '../../hooks/use_family_index'
 import { flush } from '../../modules/dolist'
 
 const Links = styled.nav`
@@ -134,8 +135,9 @@ export default function ProjectPage() {
     const { project, ids, children } = use_project_scope( id )
     const [ editing, set_editing ] = useState( false )
     const filter = use_filter()
-    const all = useMemo( () => ids ? project_tasks( tasks, ids ) : [], [ tasks, ids ] )
-    const shown = useMemo( () => all.filter( filter.fn ), [ all, filter.fn ] )
+    const index = use_family_index()
+    const all = useMemo( () => ids ? project_tasks( index, tasks, ids ) : [], [ index, tasks, ids ] )
+    const shown = useMemo( () => all.filter( entry_filter( filter.fn ) ), [ all, filter.fn ] )
 
     if( !project ) return <Page title="Project">
         <EmptyState icon={ FolderTree } title="Project not found">It may have been deleted. <Link to="/projects">All projects</Link></EmptyState>
@@ -152,7 +154,7 @@ export default function ProjectPage() {
                 { children.map( child => <Link key={ child.id } to={ `/projects/${ child.id }` }>#{ child.name }</Link> ) }
             </Links> }
         <FilterBar filter={ filter } shown={ shown.length } total={ all.length } />
-        <TaskList tasks={ shown } today={ today } on_complete={ on_complete } on_open={ on_open } empty={ all.length
+        <TaskList entries={ shown } index={ index } today={ today } on_complete={ on_complete } on_open={ on_open } empty={ all.length
             ? <EmptyState icon={ FolderTree } title="Nothing matches">No task in { project.name } fits “{ filter.q }”.</EmptyState>
             : <EmptyState icon={ FolderTree } title={ `Nothing in ${ project.name }` }>Add a task while you're here, or use #{ project.name } anywhere.</EmptyState> }
         />

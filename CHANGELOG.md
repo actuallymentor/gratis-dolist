@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-08
+
+### Changed
+- Triage, Horizons, project lists group subtasks into their parent's card: `1/3` fold toggle unfolds them inline, nested all the way down
+- a dated subtask dates its family: parent shows where the subtask is due, with a `↳ Fri · Book venue` chip naming it; filters see family dates (`!has:due` drops it from Triage)
+- Horizons: Move/drag on such a card moves the subtask that dated it; refused (with reason) if another member would still hold it
+- Search + label pages list subtasks on their own, with a breadcrumb to the parent (tap opens it); label counts include subtasks
+
 ## 2026-12-07
 
 ### Added
@@ -32,7 +40,6 @@
 - modals: a caller's key handler no longer replaces the Tab focus trap
 - Horizons filter: junk/unknown URL values (bad dates, deleted labels/projects) are ignored instead of emptying the board; reversed date ranges are swapped
 - Horizons filter: focus moves into the panel on open; dates can be typed digit by digit; editing one bound keeps the other; picking a parent folds in already-picked subprojects; "This month" covers the whole month
-
 ## 2026-11-29
 
 ### Changed
