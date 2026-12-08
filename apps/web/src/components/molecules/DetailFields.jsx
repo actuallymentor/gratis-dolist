@@ -39,8 +39,13 @@ const WhenBox = styled( Popover )`
     width: 19.5rem; padding: .6rem;
 
     .when { width: 100%; min-height: 40px; padding: 0 .7rem; font-size: 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--page) }
-    .echo { font-size: .85rem; color: var(--accent-strong); margin: .4rem .2rem .55rem; min-height: 1.3em }
-    .echo[data-miss] { color: var(--faint) }
+    .echo { font-size: .85rem; color: var(--faint); margin: .35rem 0 .45rem; min-height: 32px; display: flex; align-items: center; padding: 0 .2rem }
+    .echo button {
+        all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: .35rem; min-height: 32px; padding: 0 .7rem; margin-left: -.2rem;
+        border-radius: 999px; background: var(--accent-tint); color: var(--accent-strong); font-weight: 600;
+        &:hover { background: color-mix( in srgb, var(--accent) 28%, transparent ) }
+        &:focus-visible { box-shadow: 0 0 0 5px var(--accent-tint), 0 0 0 1px var(--accent) }
+    }
     .picks { display: flex; flex-wrap: wrap; gap: .35rem }
     .picks button, .pick-cal {
         all: unset; cursor: pointer; position: relative; display: inline-flex; align-items: center; gap: .3rem;
@@ -49,6 +54,7 @@ const WhenBox = styled( Popover )`
         &:focus-visible { box-shadow: 0 0 0 5px var(--accent-tint), 0 0 0 1px var(--accent) }
     }
     .picks { position: relative }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset( 50% ); white-space: nowrap }
     .pick-cal-input { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none }
     .clears { margin-top: .45rem }
 `
@@ -75,9 +81,10 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
         box.current?.hidePopover()
     }
     const apply_reading = () => reading && apply( reading.date, reading.time )
+    const reading_text = reading && `${ long_date( reading.date ) }${ reading.time ?? time ? ` · ${ reading.time ?? time }` : `` }`
 
     const on_key = event => {
-        if( event.key !== `Enter` ) return
+        if( event.key !== `Enter` || event.nativeEvent.isComposing ) return
         event.preventDefault()
         apply_reading()
     }
@@ -100,13 +107,15 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
         </button>
 
         <WhenBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } role="dialog" aria-label={ label } on_toggle={ open => open && set_text( `` ) }>
-            <input className="when" value={ text } aria-label={ `${ label } in words` } aria-describedby={ `${ id }-echo` } autoComplete="off" enterKeyHint="done"
-                placeholder={ deadline ? `fri at 5, 3/1, next month` : `tom at 5, fri, in 3 days` }
+            <input className="when" value={ text } aria-label={ `${ label } in words` } autoComplete="off" enterKeyHint="done"
+                placeholder={ deadline ? `fri at 5, 15 jan, next month` : `tom at 5, fri, in 3 days` }
                 onChange={ ( { target: { value } } ) => set_text( value ) } onKeyDown={ on_key }
             />
-            <p className="echo" id={ `${ id }-echo` } role="status" data-miss={ text && !reading || undefined }>
-                { reading ? `→ ${ long_date( reading.date ) }${ reading.time ?? time ? ` · ${ reading.time ?? time }` : `` }` : text ? `Not understood yet` : `` }
-            </p>
+            { /* A valid reading is a button: Enter or a click sets it; dismissing never does */ }
+            <div className="echo">
+                { reading ? <button onClick={ apply_reading }><Check size={ 15 } strokeWidth={ 2 } aria-hidden />Set { reading_text }</button> : text && <span aria-hidden>Not understood yet</span> }
+                <span className="sr" role="status">{ reading ? `Reads as ${ reading_text }` : text ? `Not understood yet` : `` }</span>
+            </div>
             <div className="picks">
                 { picks.map( ( [ name, iso ] ) => <button key={ name } onClick={ () => apply( iso ) }>{ name }</button> ) }
                 <button className="pick-cal" onClick={ open_calendar }><CalendarDays size={ 15 } strokeWidth={ 1.5 } aria-hidden />Pick date</button>
@@ -164,6 +173,7 @@ const ProjectBox = styled( Popover )`
     .find input { all: unset; flex: 1; min-height: 38px; font-size: 1rem }
     .find svg { color: var(--faint) }
     .item .check { margin-left: auto; color: var(--accent-strong) }
+    .item .path { color: var(--faint); font-size: .82rem; font-weight: 400 }
 `
 
 /**
@@ -191,13 +201,14 @@ export function ProjectField( { project_id, tree, on_save } ) {
         <ProjectBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } aria-label="Project" on_toggle={ open => open && set_filter( `` ) }>
             { tree.length > 6 && <label className="find"><Search size={ 16 } strokeWidth={ 1.5 } aria-hidden />
                 <input value={ filter } placeholder="Find project" aria-label="Find project" onChange={ ( { target: { value } } ) => set_filter( value ) }
-                    onKeyDown={ event => event.key === `Enter` && shown[ 0 ] && pick( shown[ 0 ].id ) }
+                    onKeyDown={ event => event.key === `Enter` && !event.nativeEvent.isComposing && shown[ 0 ] && pick( shown[ 0 ].id ) }
                 />
             </label> }
             { shown.map( project => <button key={ project.id } className="item" aria-current={ project.id === project_id || undefined }
                 style={ { paddingLeft: `${ .6 + ( words ? 0 : project.depth ) * .9 }rem` } } onClick={ () => pick( project.id ) }
             >
                 <Hash size={ 15 } strokeWidth={ 1.5 } aria-hidden />{ project.name }
+                { words && project.depth > 0 && <span className="path">in { project.path.split( `/` ).slice( 0, -1 ).join( `/` ) }</span> }
                 { project.id === project_id && <Check className="check" size={ 15 } strokeWidth={ 2 } aria-hidden /> }
             </button> ) }
             { !words && <><hr /><button className="item" aria-current={ !project_id || undefined } onClick={ () => pick( null ) }>No project</button></> }
@@ -230,6 +241,11 @@ const split_names = text => text.split( `,` ).map( name => name.trim().replace( 
 export function LabelsField( { labels, known, text, set_text, on_save } ) {
 
     const list_id = useId()
+    const input = useRef( null )
+    const remove = name => {
+        on_save( labels.filter( other => other !== name ) )
+        input.current?.focus()
+    }
     const add = ( words = text, rest = `` ) => {
         const names = split_names( words )
         if( names.length ) on_save( [ ...new Set( [ ...labels, ...names ] ) ] )
@@ -244,7 +260,7 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
     }
 
     const on_key = event => {
-        if( event.key === `Enter` ) {
+        if( event.key === `Enter` && !event.nativeEvent.isComposing ) {
             event.preventDefault()
             add()
         }
@@ -257,9 +273,9 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
     return <Field label="Labels">
         <Chips>
             { labels.map( name => <span key={ name } className="chip">{ name }
-                <button aria-label={ `Remove label ${ name }` } onClick={ () => on_save( labels.filter( other => other !== name ) ) }><X size={ 14 } strokeWidth={ 1.5 } aria-hidden /></button>
+                <button aria-label={ `Remove label ${ name }` } onClick={ () => remove( name ) }><X size={ 14 } strokeWidth={ 1.5 } aria-hidden /></button>
             </span> ) }
-            <input value={ text } list={ list_id } aria-label="Add label" placeholder={ labels.length ? `Add` : `Add labels` } autoComplete="off" enterKeyHint="done"
+            <input ref={ input } value={ text } list={ list_id } aria-label="Add label" placeholder={ labels.length ? `Add` : `Add labels` } autoComplete="off" enterKeyHint="done"
                 onChange={ on_change } onKeyDown={ on_key } onBlur={ () => add() }
             />
             <datalist id={ list_id }>{ known.filter( name => !labels.includes( name ) ).map( name => <option key={ name } value={ name } /> ) }</datalist>

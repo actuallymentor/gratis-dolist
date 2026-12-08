@@ -2,6 +2,7 @@ import { parse_quick_add, resolve_date_label, resolve_time_phrase } from '@dolis
 
 // Date words for the task detail's Scheduled / Deadline fields
 
+const DATE_SPANS = new Set( [ `date`, `time`, `deadline` ] )
 const now_hhmm = () => new Date().toTimeString().slice( 0, 5 )
 
 export const long_date = iso => new Intl.DateTimeFormat( `en-GB`, { weekday: `short`, day: `numeric`, month: `short`, timeZone: `UTC` } ).format( new Date( `${ iso }T00:00Z` ) )
@@ -17,10 +18,14 @@ export const read_when = ( text, { deadline, today, date, now = now_hhmm() } ) =
     if( !words ) return null
     const { task, spans } = parse_quick_add( `x ${ deadline ? `by ` : `` }${ words }`, { today, now } )
     const found = deadline ? { date: task.deadline, time: task.deadline_time } : { date: task.scheduled, time: task.time }
-    const understood = task.title.trim() === `x` && !spans.some( ( { unknown } ) => unknown )
-    // A time alone keeps the field's own date (the grammar would roll a past time to tomorrow)
+
+    // Only one date's words count: "every mon", "!1", "#x" or a second date would be dropped silently
+    const dates = spans.filter( ( { type } ) => type === `date` || type === `deadline` ).length
+    const understood = task.title.trim() === `x` && dates <= 1 && spans.every( ( { type, unknown } ) => !unknown && DATE_SPANS.has( type ) )
+
+    // A time alone keeps the field's own date, or today (the grammar would roll a past time to tomorrow)
     const time_only = !spans.some( ( { type } ) => type === `date` || type === `deadline` )
-    if( understood && found.date ) return { date: time_only && date || found.date, ...found.time && { time: found.time } }
+    if( understood && found.date ) return { date: time_only ? date || today : found.date, ...found.time && { time: found.time } }
 
     const time = resolve_time_phrase( words )
     return time ? { date: date || today, time } : null

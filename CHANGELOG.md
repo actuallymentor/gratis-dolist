@@ -17,6 +17,8 @@
 - detail popovers: Escape / outside click close only the popover; they follow the page on scroll and the phone keyboard, close when tabbed out
 - completing a one-off from the detail closes it (no reappearing dialog on Undo)
 - labels: comma works on Android keyboards; Escape clears typed text; Backspace no longer deletes chips
+- date box: valid reading is a "Set …" button; non-date shorthand (`every mon`, `!1`) and two dates are refused; bare time on an empty field = today
+- project filter shows each match's parent; Duplicate copies every field (not the Todoist id) and opens the copy
 
 ## 2026-11-29
 

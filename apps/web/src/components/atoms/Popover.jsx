@@ -56,14 +56,19 @@ export default function Popover( { ref, id, anchor_ref, align = `start`, on_togg
         const hide = () => panel.matches( `:popover-open` ) && panel.hidePopover()
 
         // Visual viewport: the part not covered by a phone keyboard
-        const place = () => {
-            const anchor = anchor_ref.current?.getBoundingClientRect()
-            if( !anchor ) return
+        const place = event => {
+            if( !anchor_ref.current?.isConnected ) return hide()
+            const anchor = anchor_ref.current.getBoundingClientRect()
             const view = window.visualViewport
             const [ view_top, view_height, view_width ] = view ? [ view.offsetTop, view.height, view.width ] : [ 0, innerHeight, innerWidth ]
 
-            // Anchor scrolled out of sight: don't float over unrelated content
-            if( anchor.bottom < view_top || anchor.top > view_top + view_height ) return hide()
+            // Anchor scrolled out of sight: don't float over unrelated content. A keyboard rising over the anchor
+            // (visual viewport resize) isn't that: the user is typing in here
+            const keyboard = event?.type === `resize` && event.target === view
+            if( !keyboard && ( anchor.bottom < view_top || anchor.top > view_top + view_height ) ) return hide()
+
+            // Never taller than what the keyboard leaves visible
+            panel.style.maxHeight = `${ Math.min( 352, view_height - 16 ) }px`
             const { offsetWidth: width, offsetHeight: height } = panel
             const below = anchor.bottom + 6
             const above = anchor.top - height - 6
@@ -78,7 +83,7 @@ export default function Popover( { ref, id, anchor_ref, align = `start`, on_togg
         const listen = on => follow.forEach( ( [ target, type, capture ] ) => target[ on ? `addEventListener` : `removeEventListener` ]( type, place, !!capture ) )
 
         // Place before the first paint, so it never flashes at 0,0
-        const on_before = ( { newState } ) => newState === `open` && requestAnimationFrame( place )
+        const on_before = ( { newState } ) => newState === `open` && requestAnimationFrame( () => place() )
         const on_toggle_event = ( { newState } ) => {
             const open = newState === `open`
             listen( open )
@@ -105,9 +110,10 @@ export default function Popover( { ref, id, anchor_ref, align = `start`, on_togg
         }
     }, [ panel_ref, anchor_ref, align ] )
 
-    // Up/down walk the controls
+    // Up/down walk the controls; in a text input only Down leaves it (Up keeps the input's own behaviour)
     const on_key = event => {
         if( event.key !== `ArrowDown` && event.key !== `ArrowUp` ) return
+        if( event.target.matches( `input` ) && event.key === `ArrowUp` ) return
         const items = [ ...event.currentTarget.querySelectorAll( FOCUSABLE ) ]
         const at = items.indexOf( document.activeElement )
         const next = items[ ( at + ( event.key === `ArrowDown` ? 1 : -1 ) + items.length ) % items.length ]

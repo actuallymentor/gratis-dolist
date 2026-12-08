@@ -80,7 +80,7 @@ test( `task detail edits fields and survives reload`, async ( { page } ) => {
     await page.getByRole( `button`, { name: /!2 High/ } ).click()
     await panel.getByRole( `button`, { name: /^Deadline/ } ).click()
     await page.getByLabel( `Deadline in words` ).fill( `15 jan 2030` )
-    await expect( page.getByText( `→ Tue 15 Jan` ) ).toBeVisible()
+    await expect( page.getByRole( `button`, { name: `Set Tue 15 Jan` } ) ).toBeVisible()
     await page.getByLabel( `Deadline in words` ).press( `Enter` )
     await expect( panel.getByRole( `button`, { name: /^Deadline/ } ) ).toHaveAttribute( `data-value`, `2030-01-15` )
     await panel.getByLabel( `Title` ).click()
@@ -224,6 +224,23 @@ test( `detail popovers: Escape and outside clicks close only the popover; time, 
     await label.press( `Escape` )
     await expect( label ).toHaveValue( `` )
     await expect( panel ).toBeVisible()
+
+    // A typed reading is set by its button; shorthand that isn't a date is refused, not half-applied
+    const deadline = panel.getByRole( `button`, { name: /^Deadline/ } )
+    await deadline.click()
+    const words = page.getByLabel( `Deadline in words` )
+    await words.fill( `fri every week` )
+    await expect( page.getByRole( `button`, { name: /^Set / } ) ).toHaveCount( 0 )
+    await words.fill( `fri at 4` )
+    await page.getByRole( `button`, { name: /^Set / } ).click()
+    await expect( deadline ).toHaveAttribute( `data-time`, `16:00` )
+
+    // Duplicate opens the copy (same title, new id in the URL)
+    const original = new URL( page.url() ).searchParams.get( `task` )
+    await panel.getByRole( `button`, { name: `More actions` } ).click()
+    await page.getByRole( `menuitem`, { name: `Duplicate` } ).click()
+    await expect.poll( () => new URL( page.url() ).searchParams.get( `task` ) ).not.toBe( original )
+    await expect( panel.getByRole( `button`, { name: /^Deadline/ } ) ).toHaveAttribute( `data-time`, `16:00` )
 
     // Completing a one-off closes the dialog and its URL
     await panel.getByRole( `checkbox`, { name: `Complete Layer check` } ).click()

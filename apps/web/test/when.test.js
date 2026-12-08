@@ -20,10 +20,15 @@ describe( `read_when`, () => {
         expect( read_when( `5pm`, { today, now, date: `2026-12-20` } ) ).toEqual( { date: `2026-12-20`, time: `17:00` } )
         expect( read_when( `at 4`, { deadline: true, today, now, date: `2026-12-20` } ) ).toEqual( { date: `2026-12-20`, time: `16:00` } )
         expect( read_when( `9:30`, { today, now } ) ).toEqual( { date: today, time: `09:30` } )
+        expect( read_when( `5pm`, { today, now } ) ).toEqual( { date: today, time: `17:00` } )
     } )
 
     it( `refuses half-understood text`, () => {
         expect( read_when( `fri maybe`, { today, now } ) ).toBeNull()
+        expect( read_when( `every mon`, { today, now } ) ).toBeNull()
+        expect( read_when( `tom !1`, { today, now } ) ).toBeNull()
+        expect( read_when( `fri #home`, { deadline: true, today, now } ) ).toBeNull()
+        expect( read_when( `fri mon`, { today, now } ) ).toBeNull()
         expect( read_when( `   `, { today, now } ) ).toBeNull()
     } )
 } )

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { Plus, X } from 'lucide-react'
 import { is_recurring, parse_quick_add } from '@dolist/core'
-import { add_task, delete_task, restore_task, set_labels, update_task } from '@dolist/store'
+import { add_task, delete_task, get_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
 import toast from 'react-hot-toast'
 import TaskCard from './TaskCard'
@@ -69,6 +69,9 @@ const Panel = styled( Modal )`
         .subs { padding: 1rem 1.25rem 1.25rem }
     }
 `
+
+// Identity, stamps, import id and derived view fields: a duplicate starts fresh on these
+const NOT_COPIED = new Set( [ `id`, `created_at`, `completed_at`, `deleted_at`, `todoist_id`, `project`, `completions` ] )
 
 // Stored protected ranges (quoted text at capture, e.g. `Read "by fri" book`) follow their text into the edited title
 const carry_masks = ( { title, literal_mask }, text ) => {
@@ -277,14 +280,14 @@ export default function TaskDetail( { task, on_close } ) {
         if( !is_recurring( task ) ) on_close()
     }
 
+    // Duplicate = every stored field of the latest saved state, minus identity, stamps and import id; then open the copy
     const duplicate = () => {
-        const { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id, literal_mask } = task
-        const copy_id = add_task( store, { title: name, notes: body, scheduled, time, deadline, deadline_time, priority, project_id, labels: names, recur, parent_id, literal_mask } )
-        toast( t => <span>Duplicated “{ name }” <button onClick={ () => {
-            on_open( { id: copy_id } )
-            toast.dismiss( t.id )
-        } }
-        >Open</button></span> )
+        commit_ref.current()
+        const latest = get_task( store, task.id ) ?? task
+        const fields = Object.fromEntries( Object.entries( latest ).filter( ( [ key ] ) => !NOT_COPIED.has( key ) ) )
+        const copy_id = add_task( store, fields )
+        on_open( { id: copy_id } )
+        toast( `Duplicated “${ fields.title }”` )
     }
 
     const copy_link = async () => {
