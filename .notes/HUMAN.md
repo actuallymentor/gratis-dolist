@@ -32,3 +32,13 @@
 - 2026-11-26 UX batch decisions: landing page is Horizons (Today removed). Triage toggles read as "include tasks that have X"; the request listed "has project" twice, so it's Date / Deadline / Project. /capture keeps its inline box (PWA start URL + share target). Search: `next week` = whole week, `by X` = deadline on or before X, single dates match scheduled OR deadline. `by fri at 5` now sets the deadline time (before: scheduled time).
 - 2026-11-27: Deleting a project deletes its subprojects too (Undo restores all); their tasks become unfiled (show in Triage) rather than deleted. Folds are per device (localStorage), not synced. Sidebar folds for Horizons and Projects are independent.
 - 2026-11-27 sidebar/keys: layout + shortcuts are per device (localStorage), not synced. Everything is hideable except Settings (4/5 reviewers: hiding it strands you); Settings → Sidebar → Customize reopens the modal. Labels is desktop-only in the tab bar (phones: Settings → Labels). Esc/Enter/Tab/Space can't be rebound. Chords (Ctrl/Alt/⌘) fire even while typing in a field; single keys don't.
+
+## 2026-12-07 Filter bar: picked B + D + G1 (implemented, PR)
+- Options canvas: https://claude.ai/artifact/BpWB7pf6hRvZLJzWR8cxqR (A always-on bar · B quiet button · C chips · D autocomplete · GUI G1/G2 · help modal · phone · elsewhere). User picks, then implement.
+- Open syntax calls: `!` + digit stays priority (`!1`), `!!1`/`!p1` = not p1; `has:due` with `has:date` alias; scope (project/label page) = fixed pill, not text; query in URL `?q=`; Triage toggles → default query `!has:due !has:deadline`.
+- Calls made while building: no project-scope pill on Project/Label pages (title already says it); GUI has no project chips (long lists → use autocomplete); old Triage `?no_date=` links fall back to the default query.
+## 2026-12-08 — Subtask hierarchy: awaiting picks
+## 2026-12-08 — Subtask hierarchy: picks implemented (2026-12-08)
+- Options page: https://claude.ai/artifact/NiSF6PGxL1kjcJUC6APdQg (slug afd8f685-1f9b-4fb8-bef7-15f8f7e53ecd). Picks live in db doc `prefs/choices` ({answers, views, notes}); read with db_get before implementing.
+- Questions: family (card shape), cause (child-triggered marker), lane (Horizons placement), triage (No date inherit?), drag, alone (child-without-parent marker), depth, views (which views group).
+- 2026-12-08 families follow-up: completing a parent now completes its open subtasks (Undo reopens them). Known gaps left on purpose: a subtask filed in another project still dates its parent on a project-scoped board; a recurring parent's subtasks keep their old dates after each occurrence (can pin the card overdue).

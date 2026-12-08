@@ -12,6 +12,7 @@ import { read_layout, write_layout } from '../modules/sidebar'
  * - quick_add_open: the global capture modal (`n`) is showing
  * - keymap: action → combo (modules/keymap); sidebar: { order, hidden } (modules/sidebar); both per device
  * - sidebar_settings_open: the sidebar customize modal is showing
+ * - filter_open: the current page's filter bar is expanded (F key or its button; pages reset it on mount)
  * - account: server session ( null = not checked yet ); sync_status: off | connecting | synced | offline | signed_out | other_account
  */
 export const use_app_store = create( set => ( {
@@ -25,6 +26,7 @@ export const use_app_store = create( set => ( {
     keymap: read_keymap(),
     sidebar: read_layout(),
     sidebar_settings_open: false,
+    filter_open: false,
 
     set_update_ready: update_ready => set( { update_ready } ),
     set_install_prompt: install_prompt => set( { install_prompt } ),
@@ -33,6 +35,7 @@ export const use_app_store = create( set => ( {
     set_session_checked: session_checked => set( { session_checked } ),
     set_quick_add_open: quick_add_open => set( { quick_add_open } ),
     set_sidebar_settings_open: sidebar_settings_open => set( { sidebar_settings_open } ),
+    set_filter_open: filter_open => set( { filter_open } ),
     set_keymap: keymap => {
         write_keymap( keymap )
         set( { keymap } )

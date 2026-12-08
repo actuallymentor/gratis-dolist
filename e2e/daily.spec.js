@@ -102,7 +102,7 @@ test( `search finds titles and notes`, async ( { page } ) => {
     await add( page, `Renew passport` )
     await page.goto( `/search?q=passport` )
     await expect( page.getByRole( `button`, { name: `Renew passport` } ) ).toBeVisible()
-    await page.getByRole( `textbox`, { name: `Search` } ).fill( `zebra` )
+    await page.getByRole( `combobox`, { name: `Search` } ).fill( `zebra` )
     await expect( page.getByText( `No matches` ) ).toBeVisible()
 
 } )
@@ -177,7 +177,7 @@ test( `Escape keeps detail edits`, async ( { page } ) => {
 } )
 
 test( `confirming a new project and label assigns them`, async ( { page } ) => {
-    await page.goto( `/triage?no_project=1` )
+    await page.goto( `/triage?q=${ encodeURIComponent( `!has:due !has:deadline !has:project` ) }` )
     await add( page, `Prune roses #Garden @outside`, { create: true } )
 
     // In a project, so this triage view (No project on) hides it; it carries the label

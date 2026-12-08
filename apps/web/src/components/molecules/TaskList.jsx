@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import styled from 'styled-components'
-import TaskCard from './TaskCard'
+import FamilyCard, { FamilyIndex } from './FamilyCard'
 
 // Cards rendered before "Show more" (keeps long lists light, plan §5)
 const PAGE = 100
@@ -12,18 +12,18 @@ const List = styled.div`
     .more:hover, .more:focus-visible { background: var(--sunk); color: var(--fg) }
 `
 
-// Plain vertical list of tasks (Triage, projects, Search)
-export default function TaskList( { tasks, today, on_complete, on_open, on_move, empty } ) {
+// Plain vertical list of family entries (Triage, projects, labels, Search); see core families.js
+export default function TaskList( { entries, index, today, on_complete, on_open, on_move, empty } ) {
 
     const [ limit, set_limit ] = useState( PAGE )
-    if( !tasks.length ) return empty || null
+    if( !entries.length ) return empty || null
 
-    return <List role="list">
-        { tasks.slice( 0, limit ).map( task => <div role="listitem" key={ task.id }>
-            <TaskCard task={ task } today={ today } on_complete={ on_complete } on_open={ on_open } on_move={ on_move } />
+    return <FamilyIndex.Provider value={ index }><List role="list">
+        { entries.slice( 0, limit ).map( entry => <div role="listitem" key={ entry.task.id }>
+            <FamilyCard entry={ entry } today={ today } on_complete={ on_complete } on_open={ on_open } on_move={ on_move } />
         </div> ) }
-        { tasks.length > limit && <button className="more" onClick={ () => set_limit( limit + PAGE * 5 ) }>
-            Show { Math.min( PAGE * 5, tasks.length - limit ) } more of { tasks.length - limit }
+        { entries.length > limit && <button className="more" onClick={ () => set_limit( limit + PAGE * 5 ) }>
+            Show { Math.min( PAGE * 5, entries.length - limit ) } more of { entries.length - limit }
         </button> }
-    </List>
+    </List></FamilyIndex.Provider>
 }

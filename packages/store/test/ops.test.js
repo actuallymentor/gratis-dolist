@@ -143,6 +143,23 @@ describe( `completion`, () => {
         expect( get_tasks( store ) ).toHaveLength( 1 )
     } )
 
+    it( `completing a parent finishes its open subtasks; undo reopens exactly those`, () => {
+        const { store, tick } = make()
+        const parent = add_task( store, { title: `P` } )
+        const open = add_task( store, { title: `Open`, parent_id: parent } )
+        const deep = add_task( store, { title: `Deep`, parent_id: open } )
+        const done = add_task( store, { title: `Done`, parent_id: parent } )
+        tick( 5 )
+        complete_task( store, done )
+        tick( 5 )
+        complete_task( store, parent )
+        expect( get_tasks( store ) ).toHaveLength( 0 )
+
+        uncomplete_task( store, parent )
+        expect( get_tasks( store ).map( ( { id } ) => id ).sort() ).toEqual( [ parent, open, deep ].sort() )
+        expect( get_task( store, done ).completed_at ).toBe( 1_005 )
+    } )
+
     it( `writes idempotent per-occurrence completions for recurring tasks`, () => {
         const { store, tick } = make()
         const id = add_task( store, { title: `Water plants`, recur: { every: `week` }, scheduled: `2026-11-24` } )

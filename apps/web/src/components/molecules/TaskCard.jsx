@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import styled from 'styled-components'
-import { ArrowRightLeft, CalendarDays, Clock, Flag, Hash, Repeat, Tag } from 'lucide-react'
+import { ArrowRightLeft, CalendarDays, ChevronRight, Clock, CornerDownRight, CornerLeftUp, Flag, Hash, Repeat, Tag } from 'lucide-react'
 import { resolve_date_label } from '@dolist/core'
 import Check from '../atoms/Check'
 
@@ -31,27 +31,62 @@ const Card = styled.article`
     .meta span { display: inline-flex; align-items: center; gap: .22rem }
     .late { color: var(--bad) }
     .deadline svg { color: var(--bad) }
+
+    /* Family: breadcrumb to a parent shown elsewhere, the subtask that dated this card, the fold toggle */
+    .crumb {
+        all: unset; grid-column: 2; grid-row: 1; cursor: pointer; display: inline-flex; align-items: center; gap: .25rem; justify-self: start;
+        padding: .3rem .4rem; margin: -.45rem -.4rem -.3rem; border-radius: var(--radius-sm); /* ~32px target, same look */
+        font-size: .75rem; color: var(--faint); overflow-wrap: anywhere;
+        &:hover, &:focus-visible { color: var(--fg); text-decoration: underline }
+    }
+    /* With a crumb: check + title drop to row 2, the Move button spans both */
+    &[data-crumb] {
+        > :nth-child( 2 ) { grid-row: 2; grid-column: 1 }
+        .title { grid-row: 2; grid-column: 2 }
+        > :nth-child( 4 ) { grid-row: 1 / 3; grid-column: 3 }
+        .meta { grid-row: 3 }
+    }
+    .meta .cause { color: var(--accent-strong) }
+    .meta .cause.late { color: var(--bad) }
+    .meta .fold {
+        all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: .15rem; padding: .45rem .5rem; margin: -.45rem -.5rem; /* ~32px target */
+        border-radius: 999px; font-variant-numeric: tabular-nums;
+        &:hover, &:focus-visible { background: var(--sunk); color: var(--fg) }
+        svg:last-child { transition: transform 160ms var(--ease) }
+        &[aria-expanded="true"] svg:last-child { transform: rotate( 90deg ) }
+    }
 `
 
 /**
  * One task: check, title (opens detail), quiet meta line.
+ * Family props (all optional): parent = breadcrumb above the title; cause = subtask that dated this card;
+ * done_count / total_count = subtasks, a fold toggle while some are open (open, on_toggle); hide_project on children sharing the parent's.
  * Stateless apart from props; memoized because lanes render many.
  */
-function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open, on_move, on_drag_start } ) {
+function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open, on_move, on_drag_start, parent, cause, done_count = 0, total_count = 0, open, on_toggle, hide_project } ) {
 
     const { title, priority, scheduled, deadline, deadline_time, time, labels = [], project, recur } = task
     const late = scheduled && scheduled < today
+    const cause_date = cause && [ cause.scheduled, cause.deadline ].filter( Boolean ).sort()[ 0 ]
 
-    return <Card data-leaving={ leaving || undefined } draggable={ draggable || undefined } onDragStart={ on_drag_start } data-task-id={ task.id }>
+    return <Card data-leaving={ leaving || undefined } draggable={ draggable || undefined } onDragStart={ on_drag_start } data-task-id={ task.id } data-crumb={ parent ? `` : undefined }>
+        { parent && <button className="crumb" title="Open parent task" onClick={ () => on_open?.( parent ) }><CornerLeftUp size={ 12 } aria-hidden />{ parent.title }</button> }
         <Check $priority={ priority } $done={ done } aria-label={ `Complete ${ title }` } onClick={ () => on_complete?.( task ) } />
         <button className="title" onClick={ () => on_open?.( task ) }>{ title }</button>
         { on_move ? <button className="move" aria-label={ `Move ${ title }` } title="Move (M)" onClick={ () => on_move( task ) }><ArrowRightLeft size={ 16 } strokeWidth={ 1.5 } /></button> : <span /> }
         <div className="meta">
+            { total_count > done_count && <button className="fold" aria-expanded={ !!open } aria-label={ `${ open ? `Hide` : `Show` } subtasks of ${ title }, ${ done_count } of ${ total_count } done` } onClick={ on_toggle }>
+                { done_count }/{ total_count }<ChevronRight size={ 12 } aria-hidden />
+            </button> }
+            { total_count > 0 && total_count === done_count && <span title="All subtasks done">{ done_count }/{ total_count }</span> }
+            { cause && <span className={ `cause${ cause_date < today ? ` late` : `` }` } title={ `Dated by subtask “${ cause.title }”` }>
+                <CornerDownRight size={ 12 } aria-hidden />{ resolve_date_label( cause_date, today ) } · { cause.title }
+            </span> }
             { scheduled && <span className={ late ? `late` : undefined }><CalendarDays size={ 12 } aria-hidden />{ resolve_date_label( scheduled, today ) }</span> }
             { time && <span><Clock size={ 12 } aria-hidden />{ time }</span> }
             { deadline && <span className="deadline" title="Deadline"><Flag size={ 12 } aria-hidden />{ resolve_date_label( deadline, today ) }{ deadline_time && ` ${ deadline_time }` }</span> }
             { recur && <span title="Repeats"><Repeat size={ 12 } aria-label="Repeats" /></span> }
-            { project && <span><Hash size={ 12 } aria-hidden />{ project }</span> }
+            { project && !hide_project && <span><Hash size={ 12 } aria-hidden />{ project }</span> }
             { labels.map( label => <span key={ label }><Tag size={ 12 } aria-hidden />{ label }</span> ) }
         </div>
     </Card>

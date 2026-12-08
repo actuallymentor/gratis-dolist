@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
@@ -8,8 +8,11 @@ import { use_labels, use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import EmptyState from '../atoms/EmptyState'
 import TaskList from '../molecules/TaskList'
+import FilterBar, { FilterButton } from '../molecules/FilterBar'
+import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { label_tasks } from '../../modules/selectors'
+import { use_family_index } from '../../hooks/use_family_index'
 import { flush } from '../../modules/dolist'
 
 const Actions = styled.div`
@@ -83,18 +86,23 @@ export default function LabelPage() {
     const { today, on_complete, on_open } = use_task_actions()
     const [ editing, set_editing ] = useState( false )
     const label = labels.find( row => row.id === id )
+    const filter = use_filter()
+    const index = use_family_index()
+    const all = useMemo( () => label ? label_tasks( index, tasks, label.name ) : [], [ index, tasks, label ] )
+    const shown = useMemo( () => all.filter( ( { task } ) => filter.fn( task ) ), [ all, filter.fn ] )
 
     if( !label ) return <Page title="Label">
         <EmptyState icon={ AtSign } title="Label not found">It may have been deleted. <Link to="/labels">All labels</Link></EmptyState>
     </Page>
 
-    return <Page title={ `@${ label.name }` }>
+    return <Page title={ `@${ label.name }` } actions={ <FilterButton filter={ filter } /> }>
         { editing
             ? <LabelEditor key={ label.id } label={ label } on_done={ () => set_editing( false ) } />
             : <Actions><button type="button" onClick={ () => set_editing( true ) }><Pencil size={ 15 } strokeWidth={ 1.5 } aria-hidden />Edit</button></Actions> }
-        <TaskList tasks={ label_tasks( tasks, label.name ) } today={ today } on_complete={ on_complete } on_open={ on_open } empty={
-            <EmptyState icon={ AtSign } title={ `Nothing labelled @${ label.name }` }>Add @{ label.name } to a task to see it here.</EmptyState>
-        }
+        <FilterBar filter={ filter } shown={ shown.length } total={ all.length } />
+        <TaskList entries={ shown } index={ index } today={ today } on_complete={ on_complete } on_open={ on_open } empty={ all.length
+            ? <EmptyState icon={ AtSign } title="Nothing matches">No task labelled @{ label.name } fits “{ filter.q }”.</EmptyState>
+            : <EmptyState icon={ AtSign } title={ `Nothing labelled @${ label.name }` }>Add @{ label.name } to a task to see it here.</EmptyState> }
         />
     </Page>
 }

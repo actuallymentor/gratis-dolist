@@ -7,6 +7,13 @@
 - dates set by typing (`tom at 5`, `fri at 4`) with a live reading, quick picks (Today/Tomorrow/Next week) and a calendar
 - priority and project open menus (project menu filters when long); labels are chips with × and autocomplete
 - unset fields read "Add date", "Add deadline", …; title and notes look like text until focused
+- Triage, Horizons, project lists group subtasks into their parent's card: `1/3` fold toggle unfolds them inline, nested all the way down
+- a dated subtask dates its family: parent shows where the subtask is due, with a `↳ Fri · Book venue` chip naming it; filters see family dates (`!has:due` drops it from Triage)
+- Horizons: Move/drag on such a card moves the subtask that dated it; refused (with reason) if another member would still hold it
+- Search + label pages list subtasks on their own, with a breadcrumb to the parent (tap opens it); label counts include subtasks
+- completing a parent completes its open subtasks too; Undo reopens exactly those
+- filters check each task first: a matching subtask shows (with breadcrumb) even when its parent doesn't match
+- Move/drag moves every subtask tied on the card's soonest date; a pinning deadline names its subtask; M on an unfolded subtask moves its card
 
 ### Added
 - task detail: complete from the round checkbox before the title
@@ -21,7 +28,41 @@
 - project filter shows each match's parent; Duplicate copies every field (not the Todoist id) and opens the copy
 - each date field reads only its own words (`5pm by fri` refused in Scheduled), one date + one time; a time saved without a date shows
 - recurring complete ignores a double click; typed date text holds app updates until set
+- project counts match the project page (cards, not top-level tasks); all-done `3/3` is plain text, not an empty fold
+- unfolded card hides its cause chip and the children's repeated project tag; larger tap targets on breadcrumb + fold
 
+## 2026-12-07
+
+### Added
+- combine filter terms: `and` / `&&`, `or` / `||`, `( groups )`, `!( … )`; a space inside a run still means and
+- explicit by design: a missing operator between groups and and/or mixed without ( ) are underlined red with a reason, then read leniently (missing = and, mixed = and first)
+- ⓘ sheet and cheatsheet gain a Combine section; controls panel steps aside for queries with operators, groups or errors; autocomplete works inside ( ) and next to || / &&
+- shorthand filter bar on Horizons, Triage, project and label pages: Filter button (count badge, `F` key) opens a highlighted query field; collapsed, a summary line says what's hidden
+- filter syntax = quick-add shorthand plus `has:project|due|deadline|label|time|notes`, `recurring`, and `!` to negate any term (`!#work`, `!has:deadline`, `!p1` / `!!1`)
+- autocomplete for projects, labels, `has:`, priorities, dates (negated wording after `!`); ⓘ opens a syntax sheet; optional controls panel (Any/Has/Lacks, priorities) writes the text for you
+- phones: `! # @ has:` key row under the filter field
+
+### Changed
+- Triage toggles replaced by the default query `!has:due !has:deadline` (Reset returns to it); old `?no_date=` / `?no_project=` links are translated into the matching query
+- Search uses the same bar (autocomplete, ⓘ, `!`, `has:`); query in `?q=` everywhere
+
+### Fixed
+- opening the filter on an existing query starts a fresh term (typing no longer glues onto the last one); URL drops trailing spaces
+- autocomplete: a fast keystroke after picking a suggestion no longer lands before the caret
+
+### Removed
+- 12-02 chip/panel Horizons filter: superseded by the shorthand bar (`#proj @label p1 by fri today`); old `?projects=`/`?from=` links no longer filter
+
+## 2026-12-02
+
+### Added
+- Horizons filter: one Filter button → projects (incl. subprojects), labels, priorities (p4 = unprioritised), date range on date or deadline (presets: Today, Next 7 days, This month, Overdue). Values OR within a facet, AND across. Lives in the URL; applied facets show as removable chips
+- filter panel: subprojects of a picked project show as included; Done reads "Show N tasks"; empty result explains itself with Clear filter; Projects section hidden on a project's Horizons
+
+### Fixed
+- modals: a caller's key handler no longer replaces the Tab focus trap
+- Horizons filter: junk/unknown URL values (bad dates, deleted labels/projects) are ignored instead of emptying the board; reversed date ranges are swapped
+- Horizons filter: focus moves into the panel on open; dates can be typed digit by digit; editing one bound keeps the other; picking a parent folds in already-picked subprojects; "This month" covers the whole month
 ## 2026-11-29
 
 ### Changed

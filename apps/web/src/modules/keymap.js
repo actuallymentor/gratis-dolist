@@ -6,6 +6,7 @@
 export const ACTIONS = [
     { id: `add`, label: `Add task`, fallback: `n` },
     { id: `search`, label: `Search`, fallback: `/` },
+    { id: `filter`, label: `Filter this view`, fallback: `f` },
     { id: `next`, label: `Next task`, fallback: `j` },
     { id: `previous`, label: `Previous task`, fallback: `k` },
     { id: `complete`, label: `Complete selected task`, fallback: `e` },
@@ -46,9 +47,13 @@ const LABELS = { ctrl: `Ctrl`, alt: `Alt`, shift: `Shift`, meta: `⌘`, arrowup:
 // `ctrl+shift+k` → `Ctrl+Shift+K`
 export const format_combo = combo => combo ? combo.split( /\+(?!$)/ ).map( part => LABELS[ part ] ?? ( part.length === 1 ? part.toUpperCase() : part[ 0 ].toUpperCase() + part.slice( 1 ) ) ).join( `+` ) : `—`
 
+// Saved bindings win; a default added later (filter = f) starts unbound if a saved binding already uses its key
 export const read_keymap = () => {
     try {
-        return { ...DEFAULT_KEYMAP, ...JSON.parse( localStorage.getItem( KEY ) || `{}` ) }
+        const saved = JSON.parse( localStorage.getItem( KEY ) || `{}` )
+        const taken = new Set( Object.values( saved ) )
+        const fresh = Object.fromEntries( ACTIONS.filter( ( { id } ) => !( id in saved ) ).map( ( { id, fallback } ) => [ id, taken.has( fallback ) ? null : fallback ] ) )
+        return { ...fresh, ...saved }
     } catch {
         return { ...DEFAULT_KEYMAP }
     }

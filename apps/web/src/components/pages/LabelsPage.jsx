@@ -40,10 +40,10 @@ export default function LabelsPage() {
     const tasks = use_tasks()
     const [ draft, set_draft ] = useState( `` )
 
-    // Same tasks the label page lists (open, top-level). A Map: label names are user text (`__proto__` included)
+    // Same tasks the label page lists (open, subtasks included). A Map: label names are user text (`__proto__` included)
     const counts = useMemo( () => {
         const tally = new Map()
-        tasks.filter( task => !task.completed_at && !task.deleted_at && !task.parent_id )
+        tasks.filter( task => !task.completed_at && !task.deleted_at )
             .forEach( ( { labels: names = [] } ) => names.forEach( name => tally.set( name, ( tally.get( name ) || 0 ) + 1 ) ) )
         return tally
     }, [ tasks ] )

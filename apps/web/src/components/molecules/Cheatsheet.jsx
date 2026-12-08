@@ -14,12 +14,14 @@ const ROWS = [
     [ `"by the sea"`, `Quoted text stays in the title` ],
 ]
 
-// Search reads the same shorthand as a query
+// Search and every view's filter read the same shorthand as a query
 const SEARCH = [
     [ `#work by fri`, `In Work (or a subproject), deadline by Friday` ],
     [ `tomorrow p2`, `Scheduled or due tomorrow, priority 2` ],
     [ `@call p1 p2`, `Labelled call, priority 1 or 2` ],
-    [ `next week`, `Anything dated next week` ],
+    [ `has:deadline`, `Has a deadline (also has:due, has:project, has:label, has:time)` ],
+    [ `!#work !recurring`, `! flips any term: outside Work, one-off only. !p1 or !!1 = not priority 1` ],
+    [ `(has:due p2) or (#work p3)`, `Combine with and / && and or / ||; mixing them needs ( ). !( … ) flips a group` ],
 ]
 
 // Keys come from the (rebindable) keymap; Enter and Esc are fixed
@@ -66,7 +68,7 @@ export default function Cheatsheet() {
         <div role="dialog" aria-label="Cheatsheet" onClick={ event => event.stopPropagation() }>
             <h2>Quick add</h2>
             <dl>{ ROWS.map( ( [ term, text ] ) => [ <dt key={ term }>{ term }</dt>, <dd key={ `${ term }-d` }>{ text }</dd> ] ) }</dl>
-            <h3>Search</h3>
+            <h3>Search &amp; filter</h3>
             <dl>{ SEARCH.map( ( [ term, text ] ) => [ <dt key={ term }>{ term }</dt>, <dd key={ `${ term }-d` }>{ text }</dd> ] ) }</dl>
             <h3>Keys</h3>
             <dl>{ keys_of( keymap ).map( ( [ term, text ] ) => [ <dt key={ text }>{ term }</dt>, <dd key={ `${ text }-d` }>{ text }</dd> ] ) }</dl>

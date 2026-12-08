@@ -14,10 +14,15 @@ const Field = styled.div`
     .hl { position: absolute; inset: 0; pointer-events: none; color: var(--fg); overflow: hidden }
     .hl mark { background: none; color: var(--accent-strong) }
     .hl mark[data-unknown] { color: var(--muted); text-decoration: underline dotted }
+    .hl mark[data-type="not"] { color: var(--bad) }
+    /* Colour, background and underline only: weight or spacing would drift the overlay off the input */
+    .hl mark[data-type="op"] { color: var(--fg); background: var(--sunk); border-radius: 3px }
+    .hl mark[data-type="paren"] { color: var(--muted) }
+    .hl mark[data-type="error"] { color: var(--bad); text-decoration: underline wavy var(--bad); text-underline-offset: 3px }
 `
 
 // Split text into plain + highlighted segments for the overlay
-const segments_of = ( text, spans ) => {
+export const segments_of = ( text, spans ) => {
     const sorted = [ ...spans ].filter( ( { type } ) => type !== `literal` ).sort( ( a, b ) => a.start - b.start )
     const parts = []
     let cursor = 0

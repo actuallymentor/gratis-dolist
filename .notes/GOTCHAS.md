@@ -51,6 +51,18 @@
 - Grammar date sources contain capture groups: use named groups when adding groups to a rule regex.
 - Per-device UI prefs live in localStorage keys `dolist:keymap`, `dolist:sidebar`, `dolist:sidebar-collapsed`, `dolist:install-dismissed`; e2e contexts start clean, so tests see defaults.
 - `update_project` returns null on success, else a reason string (`missing|name|cycle|taken`) — not a boolean.
+- **Inputs fed straight from `useQueryParam` drop keystrokes** (router navigations are transitions; fast typing reads stale value). Keep local state, mirror to URL, adopt outside URL changes (`use_filter`).
+- WebKit e2e locally needs `sudo npx playwright install-deps webkit` (missing libgstreamer otherwise; all iphone tests fail in 1 ms).
+- **Debounced URL writes must never flush on unmount** (the router already moved: the write lands in the next view's URL). Commit on blur/clicks instead; reset drafts on pathname change (`use_filter`).
+- New keymap defaults must not steal keys from saved bindings (`read_keymap` leaves them unbound).
+- Modals rendered inside `Page` inherit its `header` rule (margin-bottom 1.5rem, baseline align): reset margin on a modal's own <header>.
+- URL-backed controlled checkboxes update a tick later (navigate is async): Playwright `.check()` fails → `.click()` + `toBeChecked()`.
+- `Modal` spreads props onto the dialog; it now composes `onKeyDown` with the Tab trap. Any other handler prop placed before `...props` there would still be overridable.
+- Chromium `<input type=date>` emits partial values while typing (`0002-12-03` after the first year digit). URL-controlled date inputs must buffer a local draft and commit only plausible dates. WebKit e2e can't segment-type dates: gate such steps to chromium.
+- Moving a caret after a controlled-value change: use a layout effect (pending position ref), never rAF/next-effect. A fast keystroke lands first (CI WebKit under load: `#Home rec!`). Reproduce flakes with `--repeat-each=25 --workers=12`.
+- A push to main can fail to trigger the Deploy workflow (seen 2026-12-07). Check `gh run list` for the head SHA; dispatch manually with `gh workflow run deploy.yml --ref main`.
+- Local e2e flakes (capture timing, sync) track host load (load avg >100 on the shared box): check `uptime` before chasing them.
+- Lists take family **entries** (`{ task, place, cause, done, total, parent }`), not tasks. Filters (`entry_filter`)/lanes/sorts read `entry.place` (family-earliest dates); cards render `entry.task`. Index via `use_family_index` (includes completed, for the 1/3 count); unfolded cards read it from `FamilyIndex` context. Filter with `filter_families` (members first, then `place`). Family wrappers carry `data-family-id` (child articles are NOT inside the parent article).
 - Task detail menus are native `popover="auto"` (top layer, light dismiss). Escape: TaskDetail's window listener skips while `:popover-open` exists inside the panel, else Escape would close the whole dialog. e2e reads detail values from trigger `data-value` / `data-time` attrs (buttons, not inputs).
 - iPhone e2e (WebKit) needs system libs in a fresh container: `sudo npx playwright install-deps webkit`.
 - `pkill -f`/`kill $(pgrep -f X)` with X in the same command kills the calling shell (bit again 2026-12-08).

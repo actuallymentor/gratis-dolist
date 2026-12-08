@@ -46,7 +46,7 @@ const trap_tab = event => {
  * (callers commit edits first). Focus stays inside while open and returns to the opener on close
  * (so a j/k selection survives). The ref is the dialog element.
  */
-export default function Modal( { ref, on_close, label, width, className, children, ...props } ) {
+export default function Modal( { ref, on_close, label, width, className, children, onKeyDown, ...props } ) {
 
     // Captured at first render: autofocus inside the dialog runs before effects would see the opener
     const [ opener ] = useState( () => document.activeElement )
@@ -61,8 +61,14 @@ export default function Modal( { ref, on_close, label, width, className, childre
         return () => document.removeEventListener( `pointerdown`, note, true )
     }, [] )
 
+    // The trap always runs; a caller's onKeyDown (e.g. Escape) adds to it instead of replacing it
+    const on_key = event => {
+        trap_tab( event )
+        onKeyDown?.( event )
+    }
+
     return <Backdrop onMouseDown={ event => event.target === event.currentTarget && !popover_was_open.current && on_close?.() } style={ width && { '--modal-width': width } }>
-        <div ref={ ref } role="dialog" aria-modal="true" aria-label={ label } tabIndex={ -1 } className={ className } onKeyDown={ trap_tab } { ...props }>
+        <div ref={ ref } role="dialog" aria-modal="true" aria-label={ label } tabIndex={ -1 } className={ className } { ...props } onKeyDown={ on_key }>
             { children }
         </div>
     </Backdrop>

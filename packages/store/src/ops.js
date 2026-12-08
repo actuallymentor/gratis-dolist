@@ -135,6 +135,20 @@ export const set_labels = ( store, id, names ) => store.transaction( () => {
 // Live subtasks of a task; scans, fine for single edits
 const children_of = ( store, id ) => store.getRowIds( `tasks` ).filter( child_id => store.getCell( `tasks`, child_id, `parent_id` ) === id && !store.getCell( `tasks`, child_id, `deleted_at` ) )
 
+// All live subtasks below a task, depth-first, loop-safe
+const descendants_of = ( store, id, seen = new Set( [ id ] ) ) => children_of( store, id ).flatMap( child_id => {
+    if( seen.has( child_id ) ) return []
+    seen.add( child_id )
+    return [ child_id, ...descendants_of( store, child_id, seen ) ]
+} )
+
+// Open ones only (a completed subtask's own subtasks stay as they are)
+const open_descendants_of = ( store, id, seen = new Set( [ id ] ) ) => children_of( store, id ).flatMap( child_id => {
+    if( seen.has( child_id ) || store.getCell( `tasks`, child_id, `completed_at` ) ) return []
+    seen.add( child_id )
+    return [ child_id, ...open_descendants_of( store, child_id, seen ) ]
+} )
+
 // Writes a patch: empty values clear the cell, objects become JSON
 const write_cells = ( store, id, patch ) => Object.entries( patch ).forEach( ( [ cell, value ] ) => {
     if( is_empty( value ) ) store.delCell( `tasks`, id, cell )
@@ -246,8 +260,9 @@ export const complete_task = ( store, id, { today, occurrence, skipped = false }
     const row = store.getRow( `tasks`, id )
     const at = now_of( store )
 
+    // One-off: open subtasks finish with it, sharing its stamp so Undo reopens exactly them
     if( !row.recur ) {
-        store.setCell( `tasks`, id, `completed_at`, at )
+        store.transaction( () => [ id, ...open_descendants_of( store, id ) ].forEach( task_id => store.setCell( `tasks`, task_id, `completed_at`, at ) ) )
         return null
     }
 
@@ -294,9 +309,13 @@ export const uncomplete_task = ( store, id, occurrence ) => {
     if( !store.hasRow( `tasks`, id ) ) return
     const { recur, scheduled, deadline, completed_at } = store.getRow( `tasks`, id )
 
-    // Non-recurring or unparsed rule: just clear the stamp
+    // Non-recurring or unparsed rule: clear the stamp, and on subtasks completed with it (same stamp)
     if( !recur || completed_at ) {
-        store.delCell( `tasks`, id, `completed_at` )
+        store.transaction( () => {
+            descendants_of( store, id ).filter( child_id => completed_at && store.getCell( `tasks`, child_id, `completed_at` ) === completed_at )
+                .forEach( child_id => store.delCell( `tasks`, child_id, `completed_at` ) )
+            store.delCell( `tasks`, id, `completed_at` )
+        } )
         return
     }
 

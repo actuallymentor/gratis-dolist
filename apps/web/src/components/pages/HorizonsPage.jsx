@@ -2,13 +2,16 @@ import { useCallback, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
-import { default_horizons_recipe, distribute, move } from '@dolist/core'
+import { default_horizons_recipe, distribute, move_family } from '@dolist/core'
 import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
-import TaskCard from '../molecules/TaskCard'
+import FamilyCard, { FamilyIndex } from '../molecules/FamilyCard'
+import FilterBar, { FilterButton } from '../molecules/FilterBar'
+import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { open_tasks } from '../../modules/selectors'
+import { filter_families, open_families } from '../../modules/selectors'
+import { use_family_index } from '../../hooks/use_family_index'
 import { use_project_scope } from '../../hooks/use_project_scope'
 import { use_app_store } from '../../stores/app'
 import { combo_of } from '../../modules/keymap'
@@ -58,49 +61,66 @@ const Mover = styled.div`
 const Scope = styled.p`
     margin: -.75rem 0 1.25rem; color: var(--muted); font-size: .9rem;
     a { color: inherit }
+    .link { all: unset; cursor: pointer; text-decoration: underline }
 `
 
 /**
- * Horizons: the default recipe (rolling lanes, each task once by its soonest date).
- * /horizons/:project_id scopes the board to a project and its subprojects.
+ * Horizons: the default recipe (rolling lanes, each family once by its soonest open member's date).
+ * Subtasks fold into their parent's card; a card dated by a subtask names it, and moving the card moves that subtask.
+ * /horizons/:project_id scopes the board to a project and its subprojects; the shorthand filter (?q=) narrows it further.
  * Reschedule by dragging (live accept/refuse preview), the card's Move button, or M on a focused card.
  */
 export default function HorizonsPage() {
 
     const store = use_store()
     const tasks = use_tasks()
+    const index = use_family_index()
     const { today, on_complete, on_open } = use_task_actions()
     const recipe = useMemo( () => default_horizons_recipe(), [] )
     const ctx = useMemo( () => ( { today } ), [ today ] )
 
     const { project_id } = useParams()
     const { project, ids } = use_project_scope( project_id )
-    const scoped = useMemo( () => project_id && !ids ? [] : open_tasks( tasks ).filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
+    const in_scope = useMemo( () => project_id && !ids ? [] : tasks.filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
+    const scoped = useMemo( () => open_families( index, in_scope ), [ index, in_scope ] )
 
-    const { lanes, outside } = useMemo( () => distribute( scoped, recipe, ctx ), [ scoped, recipe, ctx ] )
-    const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ], [ lanes, outside ] )
+    // Shorthand filter (?q=) narrows the board (members first, then family dates); lanes and moves are unchanged
+    const filter = use_filter()
+    const filtered = useMemo( () => filter_families( index, in_scope, filter.fn ), [ index, in_scope, filter.fn ] )
+    const entry_of = useMemo( () => new Map( filtered.map( entry => [ entry.task.id, entry ] ) ), [ filtered ] )
 
-    const [ dragging, set_dragging ] = useState( null )
+    // Lanes read each family's date (entry.place), then hold the entries back
+    const { lanes, outside } = useMemo( () => distribute( filtered.map( ( { place } ) => place ), recipe, ctx ), [ filtered, recipe, ctx ] )
+    const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ].map( lane => ( { ...lane, tasks: lane.tasks.map( ( { id } ) => entry_of.get( id ) ) } ) ), [ lanes, outside, entry_of ] )
+
+    const [ dragging_id, set_dragging ] = useState( null )
     const [ over, set_over ] = useState( null )
-    const [ moving, set_moving ] = useState( null )
+    const [ moving_id, set_moving ] = useState( null )
     const [ shown, set_shown ] = useState( {} )
 
-    const try_move = ( task, lane ) => {
-        const result = move( task, lane.id, recipe, ctx )
+    const verdict_for = ( entry, lane ) => move_family( index, entry, lane.id, recipe, ctx )
+
+    // Moves what dated the card: the subtask(s) on its soonest date (named in the toast), else the task itself
+    const try_move = ( entry, lane ) => {
+        const result = verdict_for( entry, lane )
         if( result.refused ) return toast( result.reason )
-        update_task( store, task.id, result.patch )
-        toast( `Moved to ${ lane.name }` )
+        store.transaction( () => result.moves.forEach( ( { id, patch } ) => update_task( store, id, patch ) ) )
+        const [ first, ...rest ] = result.moves.filter( ( { id } ) => id !== entry.task.id )
+        toast( first ? `Moved “${ first.title }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }` : `Moved to ${ lane.name }` )
     }
 
+    // Drag and Move hold an id, read live at use: a sync landing mid-gesture can't aim a write at a stale subtask
+    const dragging = dragging_id && entry_of.get( dragging_id )
+    const moving = moving_id && entry_of.get( moving_id )
+
     // Stable handlers so memoized cards don't re-render on every drag frame
-    const on_move = useCallback( task => set_moving( task ), [] )
+    const on_move = useCallback( task => set_moving( task.id ), [] )
     const on_drag_start = useCallback( event => {
         const card = event.currentTarget
-        const task = tasks.find( ( { id } ) => id === card.dataset.taskId )
         event.dataTransfer.effectAllowed = `move`
         event.dataTransfer.setData( `text/plain`, card.dataset.taskId )
-        set_dragging( task )
-    }, [ tasks ] )
+        set_dragging( card.dataset.taskId )
+    }, [] )
 
     // The Move key (m by default, rebindable) on any focused card opens the Move command
     const move_key = use_app_store( state => state.keymap.move )
@@ -108,20 +128,27 @@ export default function HorizonsPage() {
         const combo = combo_of( event )
         if( !combo || combo !== move_key ) return
         if( /input|textarea|select/i.test( event.target.tagName ) ) return
-        const card = event.target.closest?.( `[data-task-id]` )
-        const task = card && tasks.find( ( { id } ) => id === card.dataset.taskId )
-        if( !task ) return
+        // An unfolded subtask moves its family card: walk up to the nearest card on the board
+        let family = event.target.closest?.( `[data-family-id]` )
+        while( family && !entry_of.has( family.dataset.familyId ) ) family = family.parentElement?.closest( `[data-family-id]` )
+        if( !family ) return
         event.preventDefault()
-        set_moving( task )
+        set_moving( family.dataset.familyId )
     }
 
-    const verdict_of = lane => dragging ? move( dragging, lane.id, recipe, ctx ) : null
+    const verdict_of = lane => dragging ? verdict_for( dragging, lane ) : null
 
     return <div onKeyDown={ on_page_key }>
-        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide>
+        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide actions={ <FilterButton filter={ filter } /> }>
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
             { project_id && !project && <Scope>That project no longer exists. <Link to="/horizons">All projects</Link></Scope> }
-            <Board>
+            <FilterBar filter={ filter } shown={ filtered.length } total={ scoped.length } />
+            { scoped.length > 0 && !filtered.length && <Scope>Nothing on the board matches “{ filter.q }”. <button type="button" className="link" onClick={ () => {
+                filter.set_q( filter.fallback )
+                filter.commit()
+            } }
+            >Clear filter</button></Scope> }
+            <FamilyIndex.Provider value={ index }><Board>
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null
                     const limit = shown[ lane.id ] || PAGE
@@ -145,7 +172,7 @@ export default function HorizonsPage() {
                     >
                         <h2>{ lane.name } <span>{ lane.tasks.length }</span></h2>
                         { verdict?.refused && <p className="refusal" role="status">{ verdict.reason }</p> }
-                        { lane.tasks.slice( 0, limit ).map( task => <TaskCard key={ task.id } task={ task } today={ today } draggable
+                        { lane.tasks.slice( 0, limit ).map( entry => <FamilyCard key={ entry.task.id } entry={ entry } today={ today } draggable
                             on_complete={ on_complete } on_open={ on_open } on_move={ on_move } on_drag_start={ on_drag_start }
                         /> ) }
                         { lane.tasks.length > limit && <button className="more" onClick={ () => set_shown( { ...shown, [ lane.id ]: limit + PAGE * 4 } ) }>
@@ -154,16 +181,16 @@ export default function HorizonsPage() {
                         { !lane.tasks.length && <p className="empty">Nothing here.</p> }
                     </Lane>
                 } ) }
-            </Board>
+            </Board></FamilyIndex.Provider>
 
         </Page>
 
         { moving && <Mover onClick={ () => set_moving( null ) } onKeyDown={ event => event.key === `Escape` && set_moving( null ) }>
-            <div role="menu" aria-label={ `Move ${ moving.title }` } onClick={ event => event.stopPropagation() }>
-                <p>Move “{ moving.title }” to…</p>
-                { board.map( ( lane, index ) => {
-                    const verdict = move( moving, lane.id, recipe, ctx )
-                    return <button key={ lane.id } role="menuitem" autoFocus={ index === 0 } aria-disabled={ !!verdict.refused }
+            <div role="menu" aria-label={ `Move ${ moving.task.title }` } onClick={ event => event.stopPropagation() }>
+                <p>Move “{ moving.cause?.title || moving.task.title }” to…</p>
+                { board.map( ( lane, position ) => {
+                    const verdict = verdict_for( moving, lane )
+                    return <button key={ lane.id } role="menuitem" autoFocus={ position === 0 } aria-disabled={ !!verdict.refused }
                         onClick={ () => {
                             if( verdict.refused ) return toast( verdict.reason )
                             try_move( moving, lane )
