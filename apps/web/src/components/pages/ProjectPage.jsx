@@ -12,7 +12,7 @@ import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_project_scope } from '../../hooks/use_project_scope'
-import { entry_filter, project_tasks, project_tree, subtree_ids } from '../../modules/selectors'
+import { filter_families, open_families, project_scope, project_tree, subtree_ids } from '../../modules/selectors'
 import { use_family_index } from '../../hooks/use_family_index'
 import { flush } from '../../modules/dolist'
 
@@ -136,8 +136,9 @@ export default function ProjectPage() {
     const [ editing, set_editing ] = useState( false )
     const filter = use_filter()
     const index = use_family_index()
-    const all = useMemo( () => ids ? project_tasks( index, tasks, ids ) : [], [ index, tasks, ids ] )
-    const shown = useMemo( () => all.filter( entry_filter( filter.fn ) ), [ all, filter.fn ] )
+    const scoped = useMemo( () => ids ? project_scope( tasks, ids ) : [], [ tasks, ids ] )
+    const all = useMemo( () => open_families( index, scoped ), [ index, scoped ] )
+    const shown = useMemo( () => filter_families( index, scoped, filter.fn ), [ index, scoped, filter.fn ] )
 
     if( !project ) return <Page title="Project">
         <EmptyState icon={ FolderTree } title="Project not found">It may have been deleted. <Link to="/projects">All projects</Link></EmptyState>

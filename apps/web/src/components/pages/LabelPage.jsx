@@ -11,7 +11,7 @@ import TaskList from '../molecules/TaskList'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { entry_filter, label_tasks } from '../../modules/selectors'
+import { label_tasks } from '../../modules/selectors'
 import { use_family_index } from '../../hooks/use_family_index'
 import { flush } from '../../modules/dolist'
 
@@ -89,7 +89,7 @@ export default function LabelPage() {
     const filter = use_filter()
     const index = use_family_index()
     const all = useMemo( () => label ? label_tasks( index, tasks, label.name ) : [], [ index, tasks, label ] )
-    const shown = useMemo( () => all.filter( entry_filter( filter.fn ) ), [ all, filter.fn ] )
+    const shown = useMemo( () => all.filter( ( { task } ) => filter.fn( task ) ), [ all, filter.fn ] )
 
     if( !label ) return <Page title="Label">
         <EmptyState icon={ AtSign } title="Label not found">It may have been deleted. <Link to="/labels">All labels</Link></EmptyState>

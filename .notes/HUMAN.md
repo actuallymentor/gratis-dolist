@@ -41,3 +41,4 @@
 ## 2026-12-08 — Subtask hierarchy: picks implemented (2026-12-08)
 - Options page: https://claude.ai/artifact/NiSF6PGxL1kjcJUC6APdQg (slug afd8f685-1f9b-4fb8-bef7-15f8f7e53ecd). Picks live in db doc `prefs/choices` ({answers, views, notes}); read with db_get before implementing.
 - Questions: family (card shape), cause (child-triggered marker), lane (Horizons placement), triage (No date inherit?), drag, alone (child-without-parent marker), depth, views (which views group).
+- 2026-12-08 families follow-up: completing a parent now completes its open subtasks (Undo reopens them). Known gaps left on purpose: a subtask filed in another project still dates its parent on a project-scoped board; a recurring parent's subtasks keep their old dates after each occurrence (can pin the card overdue).

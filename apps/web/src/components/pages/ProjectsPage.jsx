@@ -6,7 +6,8 @@ import { ensure_project } from '@dolist/store'
 import { use_projects, use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import EmptyState from '../atoms/EmptyState'
-import { open_tasks, project_tree } from '../../modules/selectors'
+import { open_families, project_tree } from '../../modules/selectors'
+import { use_family_index } from '../../hooks/use_family_index'
 
 const Tree = styled.ul`
     list-style: none; padding: 0; margin: 0; display: grid; gap: .25rem;
@@ -39,6 +40,7 @@ export default function ProjectsPage() {
 
     const projects = use_projects()
     const tasks = use_tasks()
+    const index = use_family_index()
     const store = use_store()
     const tree = useMemo( () => project_tree( projects ), [ projects ] )
     const [ draft, set_draft ] = useState( `` )
@@ -50,15 +52,15 @@ export default function ProjectsPage() {
         set_draft( `` )
     }
 
-    // Open tasks per project, rolled up into every ancestor
+    // Cards per project (family heads, as the project page lists them), rolled up into every ancestor
     const counts = useMemo( () => {
         const parent_of = new Map( projects.map( ( { id, parent_id } ) => [ id, parent_id ] ) )
         const tally = {}
-        open_tasks( tasks ).forEach( ( { project_id } ) => {
+        open_families( index, tasks ).forEach( ( { task: { project_id } } ) => {
             for( let id = project_id, guard = 10; id && parent_of.has( id ) && guard; id = parent_of.get( id ), guard-- ) tally[ id ] = ( tally[ id ] || 0 ) + 1
         } )
         return tally
-    }, [ projects, tasks ] )
+    }, [ projects, tasks, index ] )
 
     return <Page title="Projects">
         <Create onSubmit={ create } aria-label="New project">

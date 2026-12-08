@@ -7,6 +7,13 @@
 - a dated subtask dates its family: parent shows where the subtask is due, with a `↳ Fri · Book venue` chip naming it; filters see family dates (`!has:due` drops it from Triage)
 - Horizons: Move/drag on such a card moves the subtask that dated it; refused (with reason) if another member would still hold it
 - Search + label pages list subtasks on their own, with a breadcrumb to the parent (tap opens it); label counts include subtasks
+- completing a parent completes its open subtasks too; Undo reopens exactly those
+- filters check each task first: a matching subtask shows (with breadcrumb) even when its parent doesn't match
+- Move/drag moves every subtask tied on the card's soonest date; a pinning deadline names its subtask; M on an unfolded subtask moves its card
+
+### Fixed
+- project counts match the project page (cards, not top-level tasks); all-done `3/3` is plain text, not an empty fold
+- unfolded card hides its cause chip and the children's repeated project tag; larger tap targets on breadcrumb + fold
 
 ## 2026-12-07
 

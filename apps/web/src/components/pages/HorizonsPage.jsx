@@ -6,11 +6,11 @@ import { default_horizons_recipe, distribute, move_family } from '@dolist/core'
 import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
-import FamilyCard from '../molecules/FamilyCard'
+import FamilyCard, { FamilyIndex } from '../molecules/FamilyCard'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { entry_filter, open_families } from '../../modules/selectors'
+import { filter_families, open_families } from '../../modules/selectors'
 import { use_family_index } from '../../hooks/use_family_index'
 import { use_project_scope } from '../../hooks/use_project_scope'
 import { use_app_store } from '../../stores/app'
@@ -81,40 +81,46 @@ export default function HorizonsPage() {
 
     const { project_id } = useParams()
     const { project, ids } = use_project_scope( project_id )
-    const scoped = useMemo( () => project_id && !ids ? [] : open_families( index, tasks.filter( task => !ids || ids.has( task.project_id ) ) ), [ index, tasks, ids, project_id ] ) // gone project = empty board, never everything
+    const in_scope = useMemo( () => project_id && !ids ? [] : tasks.filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
+    const scoped = useMemo( () => open_families( index, in_scope ), [ index, in_scope ] )
 
-    // Shorthand filter (?q=) narrows the board (it sees each family's dates); lanes and moves are unchanged
+    // Shorthand filter (?q=) narrows the board (members first, then family dates); lanes and moves are unchanged
     const filter = use_filter()
-    const filtered = useMemo( () => scoped.filter( entry_filter( filter.fn ) ), [ scoped, filter.fn ] )
+    const filtered = useMemo( () => filter_families( index, in_scope, filter.fn ), [ index, in_scope, filter.fn ] )
     const entry_of = useMemo( () => new Map( filtered.map( entry => [ entry.task.id, entry ] ) ), [ filtered ] )
 
     // Lanes read each family's date (entry.place), then hold the entries back
     const { lanes, outside } = useMemo( () => distribute( filtered.map( ( { place } ) => place ), recipe, ctx ), [ filtered, recipe, ctx ] )
     const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ].map( lane => ( { ...lane, tasks: lane.tasks.map( ( { id } ) => entry_of.get( id ) ) } ) ), [ lanes, outside, entry_of ] )
 
-    const [ dragging, set_dragging ] = useState( null )
+    const [ dragging_id, set_dragging ] = useState( null )
     const [ over, set_over ] = useState( null )
-    const [ moving, set_moving ] = useState( null )
+    const [ moving_id, set_moving ] = useState( null )
     const [ shown, set_shown ] = useState( {} )
 
     const verdict_for = ( entry, lane ) => move_family( index, entry, lane.id, recipe, ctx )
 
-    // Moves what dated the card: the cause subtask (named in the toast), else the task itself
+    // Moves what dated the card: the subtask(s) on its soonest date (named in the toast), else the task itself
     const try_move = ( entry, lane ) => {
         const result = verdict_for( entry, lane )
         if( result.refused ) return toast( result.reason )
-        update_task( store, result.id, result.patch )
-        toast( result.id === entry.task.id ? `Moved to ${ lane.name }` : `Moved “${ result.title }” to ${ lane.name }` )
+        store.transaction( () => result.moves.forEach( ( { id, patch } ) => update_task( store, id, patch ) ) )
+        const [ first, ...rest ] = result.moves.filter( ( { id } ) => id !== entry.task.id )
+        toast( first ? `Moved “${ first.title }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }` : `Moved to ${ lane.name }` )
     }
 
+    // Drag and Move hold an id, read live at use: a sync landing mid-gesture can't aim a write at a stale subtask
+    const dragging = dragging_id && entry_of.get( dragging_id )
+    const moving = moving_id && entry_of.get( moving_id )
+
     // Stable handlers so memoized cards don't re-render on every drag frame
-    const on_move = useCallback( task => set_moving( entry_of.get( task.id ) ), [ entry_of ] )
+    const on_move = useCallback( task => set_moving( task.id ), [] )
     const on_drag_start = useCallback( event => {
         const card = event.currentTarget
         event.dataTransfer.effectAllowed = `move`
         event.dataTransfer.setData( `text/plain`, card.dataset.taskId )
-        set_dragging( entry_of.get( card.dataset.taskId ) )
-    }, [ entry_of ] )
+        set_dragging( card.dataset.taskId )
+    }, [] )
 
     // The Move key (m by default, rebindable) on any focused card opens the Move command
     const move_key = use_app_store( state => state.keymap.move )
@@ -122,11 +128,12 @@ export default function HorizonsPage() {
         const combo = combo_of( event )
         if( !combo || combo !== move_key ) return
         if( /input|textarea|select/i.test( event.target.tagName ) ) return
-        const card = event.target.closest?.( `[data-task-id]` )
-        const entry = card && entry_of.get( card.dataset.taskId ) // unfolded subtasks move with their card
-        if( !entry ) return
+        // An unfolded subtask moves its family card: walk up to the nearest card on the board
+        let family = event.target.closest?.( `[data-family-id]` )
+        while( family && !entry_of.has( family.dataset.familyId ) ) family = family.parentElement?.closest( `[data-family-id]` )
+        if( !family ) return
         event.preventDefault()
-        set_moving( entry )
+        set_moving( family.dataset.familyId )
     }
 
     const verdict_of = lane => dragging ? verdict_for( dragging, lane ) : null
@@ -141,7 +148,7 @@ export default function HorizonsPage() {
                 filter.commit()
             } }
             >Clear filter</button></Scope> }
-            <Board>
+            <FamilyIndex.Provider value={ index }><Board>
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null
                     const limit = shown[ lane.id ] || PAGE
@@ -165,7 +172,7 @@ export default function HorizonsPage() {
                     >
                         <h2>{ lane.name } <span>{ lane.tasks.length }</span></h2>
                         { verdict?.refused && <p className="refusal" role="status">{ verdict.reason }</p> }
-                        { lane.tasks.slice( 0, limit ).map( entry => <FamilyCard key={ entry.task.id } entry={ entry } index={ index } today={ today } draggable
+                        { lane.tasks.slice( 0, limit ).map( entry => <FamilyCard key={ entry.task.id } entry={ entry } today={ today } draggable
                             on_complete={ on_complete } on_open={ on_open } on_move={ on_move } on_drag_start={ on_drag_start }
                         /> ) }
                         { lane.tasks.length > limit && <button className="more" onClick={ () => set_shown( { ...shown, [ lane.id ]: limit + PAGE * 4 } ) }>
@@ -174,7 +181,7 @@ export default function HorizonsPage() {
                         { !lane.tasks.length && <p className="empty">Nothing here.</p> }
                     </Lane>
                 } ) }
-            </Board>
+            </Board></FamilyIndex.Provider>
 
         </Page>
 

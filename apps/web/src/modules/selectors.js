@@ -16,24 +16,20 @@ export const open_families = ( index, tasks ) => group_families( index, tasks.fi
 const by_place = ( a, b ) => by_soonest( a.place, b.place )
 
 /**
- * A filter fn (compile_search) applied to family entries: it sees the family's dates (entry.place),
- * so a dated subtask dates its parent (`!has:due` drops the family)
- * @param {( task: object ) => boolean} fn
- * @returns {( entry: object ) => boolean}
- */
-export const entry_filter = fn => entry => fn( entry.place )
-
-/**
- * Triage: open families that pass a filter (compile_search fn), soonest first
+ * Families of the open tasks that pass a filter (compile_search fn).
+ * Members are filtered first, so a matching subtask shows (with a breadcrumb) even when its parent doesn't match;
+ * then each family is checked on its family dates, so a dated subtask still dates its parent (`!has:due` drops it)
  * @param {object} index - family_index of all tasks
  * @param {object[]} tasks
  * @param {( task: object ) => boolean} fn
- * @returns {object[]} family entries
+ * @returns {object[]} family entries, soonest first
  */
-export const triage_tasks = ( index, tasks, fn ) => open_families( index, tasks ).filter( entry_filter( fn ) ).sort( by_place )
+export const filter_families = ( index, tasks, fn ) => group_families( index, tasks.filter( task => is_open( task ) && fn( task ) ) )
+    .filter( ( { place } ) => fn( place ) )
+    .sort( by_place )
 
-// Open top-level tasks (counts per project)
-export const open_tasks = tasks => tasks.filter( task => is_open( task ) && !task.parent_id )
+// Triage: the filter over every open family
+export const triage_tasks = filter_families
 
 /* ---------------------------------------------------------------------------
    Projects: nested by parent_id
@@ -62,8 +58,8 @@ export const project_tree = projects => {
  */
 export const subtree_ids = project_subtree
 
-// Open families in a project or any of its subprojects
-export const project_tasks = ( index, tasks, ids ) => open_families( index, tasks.filter( task => ids.has( task.project_id ) ) ).sort( by_place )
+// Open tasks in a project or any of its subprojects (scope before grouping)
+export const project_scope = ( tasks, ids ) => tasks.filter( task => ids.has( task.project_id ) )
 
 /**
  * A depth-first project tree minus the descendants of folded projects

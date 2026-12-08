@@ -51,10 +51,29 @@ test( `subtasks fold into the parent card; a dated one moves the family to Horiz
     await expect( page.getByText( `Moved “Book venue” to Today` ) ).toBeVisible()
     await expect( title( page.getByRole( `region`, { name: `Today` } ), `Plan offsite` ) ).toBeVisible()
 
+    // M on an unfolded subtask moves its family card
+    await page.getByRole( `button`, { name: /Show subtasks of Plan offsite/ } ).click()
+    await title( page.getByRole( `list`, { name: `Subtasks of Plan offsite` } ), `Draft agenda` ).focus()
+    await page.keyboard.press( `m` )
+    await expect( page.getByRole( `menu`, { name: `Move Plan offsite` } ) ).toBeVisible()
+    await page.keyboard.press( `Escape` )
+
+    // A filter matching only the subtask shows it on its own, with a breadcrumb
+    await page.goto( `/horizons?q=venue` )
+    await expect( card_of( page, `Book venue` ).getByRole( `button`, { name: `Plan offsite` } ) ).toBeVisible()
+
     // Search lists the subtask on its own, with a breadcrumb that opens the parent
     await page.goto( `/search?q=venue` )
     const crumb = card_of( page, `Book venue` ).getByRole( `button`, { name: `Plan offsite` } )
     await expect( crumb ).toBeVisible()
     await crumb.click()
     await expect( page.getByRole( `dialog`, { name: /Task: Plan offsite/ } ) ).toBeVisible()
+    await page.keyboard.press( `Escape` )
+
+    // Completing the parent finishes its subtasks: none pop up as loose cards
+    await page.goto( `/horizons` )
+    await page.getByRole( `checkbox`, { name: `Complete Plan offsite` } ).click()
+    await expect( page.getByText( `Completed “Plan offsite”` ) ).toBeVisible()
+    await page.goto( `/search?q=agenda` )
+    await expect( title( page, `Draft agenda` ) ).toHaveCount( 0 )
 } )

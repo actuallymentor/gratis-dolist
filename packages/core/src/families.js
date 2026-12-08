@@ -45,13 +45,16 @@ export const family_index = tasks => {
 export const open_descendants = ( index, id ) => {
 
     const seen = new Set( [ id ] )
-    const walk = ( parent_id, depth ) => ( index.kids.get( parent_id ) || [] ).flatMap( task => {
-        if( seen.has( task.id ) || !is_open( task ) ) return []
+    const out = []
+    const walk = ( parent_id, depth ) => ( index.kids.get( parent_id ) || [] ).forEach( task => {
+        if( seen.has( task.id ) || !is_open( task ) ) return
         seen.add( task.id )
-        return [ { task, depth }, ...walk( task.id, depth + 1 ) ]
+        out.push( { task, depth } )
+        walk( task.id, depth + 1 )
     } )
 
-    return walk( id, 1 )
+    walk( id, 1 )
+    return out
 }
 
 // Live parent row, if any
@@ -108,20 +111,35 @@ export const flat_entry = ( index, task ) => ( { task, place: task, cause: null,
 export const group_families = ( index, members ) => {
 
     const ids = new Set( members.map( ( { id } ) => id ) )
+    const by_id = new Map( members.map( task => [ task.id, task ] ) )
+    const in_set = id => ids.has( id ) ? by_id.get( id ) : null
 
-    // Head = no member above it. A parent loop entirely inside the set would hide everyone: its smallest id heads it
-    const is_head = task => {
-        const chain = [ task.id ]
-        let at = task
-        while( at.parent_id && ids.has( at.parent_id ) ) {
-            if( chain.includes( at.parent_id ) ) return `${ task.id }` === chain.map( String ).sort()[ 0 ]
-            chain.push( at.parent_id )
-            at = index.by_id.get( at.parent_id ) || {}
-        }
-        return chain.length === 1
+    // Heads: no member above. Everything reachable below a head is covered by its card
+    const heads = members.filter( task => !ids.has( task.parent_id ) )
+    const covered = new Set()
+    const cover = id => {
+        if( covered.has( id ) ) return
+        covered.add( id )
+        ;( index.kids.get( id ) || [] ).forEach( kid => ids.has( kid.id ) && cover( kid.id ) )
     }
+    heads.forEach( ( { id } ) => cover( id ) )
 
-    return members.filter( is_head ).map( task => family_of( index, task ) )
+    // Leftovers sit in (or hang off) a parent loop: the loop's smallest id heads it, once
+    members.filter( ( { id } ) => !covered.has( id ) ).forEach( task => {
+        if( covered.has( task.id ) ) return
+        const chain = []
+        let at = task
+        while( at && !chain.includes( at.id ) ) {
+            chain.push( at.id )
+            at = in_set( at.parent_id )
+        }
+        const loop = at ? chain.slice( chain.indexOf( at.id ) ) : chain
+        const head = by_id.get( [ ...loop ].sort( ( x, y ) => `${ x }`.localeCompare( `${ y }` ) )[ 0 ] )
+        heads.push( head )
+        cover( head.id )
+    } )
+
+    return heads.map( task => family_of( index, task ) )
 }
 
 /**
@@ -136,36 +154,53 @@ export const open_children = ( index, id ) => ( index.kids.get( id ) || [] )
     .sort( ( a, b ) => ( soonest_of( a.place ) || `9999` ).localeCompare( soonest_of( b.place ) || `9999` ) || ( a.task.created_at || 0 ) - ( b.task.created_at || 0 ) )
 
 /**
- * Dropping a family on a lane moves what set its date: the cause subtask, else the task itself.
- * Refused when another member would still hold the family in an earlier lane.
+ * Dropping a family on a lane moves what set its date: every member on the family's soonest date
+ * (the cause subtask, twins included, else the task itself). Refused when another member would still hold it earlier.
  * @param {ReturnType<typeof family_index>} index
  * @param {object} entry - from group_families / family_of
  * @param {string|null} lane_id
  * @param {object} recipe
  * @param {object} ctx - as distribute
- * @returns {{ id: string, title: string, patch: object } | { refused: true, reason: string }} empty patch = already there
+ * @returns {{ moves: Array<{ id: string, title: string, patch: object }> } | { refused: true, reason: string }} no moves = already there
  */
 export const move_family = ( index, entry, lane_id, recipe, ctx ) => {
 
-    // Already in that lane: nothing to do
-    const here = move( entry.place, lane_id, recipe, ctx )
-    if( here.refused || !Object.keys( here.patch ).length ) return here.refused ? here : { id: entry.task.id, title: entry.task.title, patch: {} }
+    const members = [ entry.task, ...open_descendants( index, entry.task.id ).map( ( { task } ) => task ) ]
+    const place_of = list => ( {
+        ...entry.task,
+        scheduled: earliest( list.map( ( { scheduled } ) => scheduled ) ),
+        deadline: earliest( list.map( ( { deadline } ) => deadline ) ),
+    } )
 
-    const target = entry.cause || entry.task
-    const result = move( target, lane_id, recipe, ctx )
-    if( result.refused ) return result
+    // Already there, or pinned by a member's deadline (named, since the card may not show it)
+    const here = move( place_of( members ), lane_id, recipe, ctx )
+    if( here.refused ) {
+        const holder = members.find( task => task !== entry.task && task.deadline && task.deadline === place_of( members ).deadline && entry.task.deadline !== task.deadline )
+        return holder ? { ...here, reason: here.reason.replace( /^Its deadline/, `“${ holder.title }”’s deadline` ) } : here
+    }
+    if( !Object.keys( here.patch ).length ) return { moves: [] }
 
-    // Would the family land there once the target moves?
-    const patched = { ...index, by_id: new Map( index.by_id ).set( target.id, { ...target, ...result.patch } ) }
-    patched.kids = new Map( [ ...index.kids ].map( ( [ id, kids ] ) => [ id, kids.map( kid => kid.id === target.id ? { ...kid, ...result.patch } : kid ) ] ) )
-    const task = target === entry.task ? { ...entry.task, ...result.patch } : entry.task
-    const after = family_of( patched, task )
-    const check = move( after.place, lane_id, recipe, ctx )
-    if( check.refused ) return check
-    if( Object.keys( check.patch ).length ) {
-        const holder = after.cause || task
-        return { refused: true, reason: `“${ holder.title }” keeps it earlier` }
+    // Move every member on the soonest date, then check the family lands there
+    const soonest = soonest_of( place_of( members ) )
+    const targets = members.filter( task => soonest_of( task ) === soonest )
+    const moves = []
+    for( const task of targets ) {
+        const result = move( task, lane_id, recipe, ctx )
+        if( result.refused ) return result
+        moves.push( { id: task.id, title: task.title, patch: result.patch } )
     }
 
-    return { id: target.id, title: target.title, patch: result.patch }
+    const after = members.map( task => {
+        const moved = moves.find( ( { id } ) => id === task.id )
+        return moved ? { ...task, ...moved.patch } : task
+    } )
+    const check = move( place_of( after ), lane_id, recipe, ctx )
+    if( check.refused ) return check
+    if( Object.keys( check.patch ).length ) {
+        const [ holder ] = after.filter( task => !moves.some( ( { id } ) => id === task.id ) && soonest_of( task ) )
+            .sort( ( x, y ) => soonest_of( x ).localeCompare( soonest_of( y ) ) )
+        return { refused: true, reason: `“${ holder?.title ?? entry.task.title }” keeps it earlier` }
+    }
+
+    return { moves }
 }
