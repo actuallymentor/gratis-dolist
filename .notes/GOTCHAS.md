@@ -55,3 +55,4 @@
 - iPhone e2e (WebKit) needs system libs in a fresh container: `sudo npx playwright install-deps webkit`.
 - `pkill -f`/`kill $(pgrep -f X)` with X in the same command kills the calling shell (bit again 2026-12-08).
 - Popover light dismiss happens before mousedown: Modal notes `:popover-open` on document pointerdown (capture) so a backdrop click that dismisses a popover doesn't also close the dialog. Popover callbacks go through refs (an inline `on_toggle` in effect deps dropped scroll listeners while open).
+- Popover `toggle` events are async: never reset input state on *open* (a fast user/e2e types first and gets wiped); reset on close.

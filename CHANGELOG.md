@@ -19,6 +19,8 @@
 - labels: comma works on Android keyboards; Escape clears typed text; Backspace no longer deletes chips
 - date box: valid reading is a "Set …" button; non-date shorthand (`every mon`, `!1`) and two dates are refused; bare time on an empty field = today
 - project filter shows each match's parent; Duplicate copies every field (not the Todoist id) and opens the copy
+- each date field reads only its own words (`5pm by fri` refused in Scheduled), one date + one time; a time saved without a date shows
+- recurring complete ignores a double click; typed date text holds app updates until set
 
 ## 2026-11-29
 

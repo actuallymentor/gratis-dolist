@@ -275,7 +275,12 @@ export default function TaskDetail( { task, on_close } ) {
     }
 
     // A done one-off leaves the dialog (and the URL); a repeating task stays open on its next date
+    // A repeat stays open on its next date: ignore a double click so it can't complete two occurrences
+    const completing = useRef( false )
     const complete = () => {
+        if( completing.current ) return
+        completing.current = true
+        setTimeout( () => completing.current = false, 800 )
         on_complete( task )
         if( !is_recurring( task ) ) on_close()
     }
@@ -287,7 +292,9 @@ export default function TaskDetail( { task, on_close } ) {
         const fields = Object.fromEntries( Object.entries( latest ).filter( ( [ key ] ) => !NOT_COPIED.has( key ) ) )
         const copy_id = add_task( store, fields )
         on_open( { id: copy_id } )
-        toast( `Duplicated “${ fields.title }”` )
+
+        // Ack only once on disk, like every other toast here
+        flush().then( () => toast( `Duplicated “${ fields.title }”` ), () => {} )
     }
 
     const copy_link = async () => {

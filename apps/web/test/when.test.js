@@ -29,6 +29,9 @@ describe( `read_when`, () => {
         expect( read_when( `tom !1`, { today, now } ) ).toBeNull()
         expect( read_when( `fri #home`, { deadline: true, today, now } ) ).toBeNull()
         expect( read_when( `fri mon`, { today, now } ) ).toBeNull()
+        expect( read_when( `5pm by fri`, { today, now } ) ).toBeNull()
+        expect( read_when( `fri 5pm 6pm`, { today, now } ) ).toBeNull()
+        expect( read_when( `fri 5pm 6pm`, { deadline: true, today, now } ) ).toBeNull()
         expect( read_when( `   `, { today, now } ) ).toBeNull()
     } )
 } )
@@ -37,5 +40,6 @@ describe( `when_text`, () => {
     it( `shows the relative date and time`, () => {
         expect( when_text( `2026-12-09`, `17:00`, today ) ).toBe( `Tomorrow · 17:00` )
         expect( when_text( null, null, today ) ).toBe( `` )
+        expect( when_text( null, `17:00`, today ) ).toBe( `17:00` )
     } )
 } )

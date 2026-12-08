@@ -1,9 +1,10 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { AlarmClock, CalendarDays, Check, Copy, Ellipsis, Flag, Hash, Link, Search, Trash2, X } from 'lucide-react'
 import { add_days, start_of_week } from '@dolist/core'
 import Popover from '../atoms/Popover'
 import { long_date, read_when, when_text } from '../../modules/when'
+import { use_app_store } from '../../stores/app'
 
 /* ///////////////////////////////
 // Shared pieces
@@ -74,6 +75,15 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
     const calendar = useRef( null )
     const [ text, set_text ] = useState( `` )
     const reading = read_when( text, { deadline, today, date } )
+
+    // Typed but not yet set: hold automatic app updates, like any other unsaved edit.
+    // Text resets on close, not open: the async toggle event can land after the first keystrokes
+    const mark_unsaved = use_app_store( state => state.mark_unsaved )
+    const dirty = !!text.trim()
+    useEffect( () => {
+        mark_unsaved( id, dirty )
+        return () => mark_unsaved( id, false )
+    }, [ id, dirty, mark_unsaved ] )
     const Icon = deadline ? AlarmClock : CalendarDays
 
     const apply = ( next_date, next_time = time ) => {
@@ -102,11 +112,11 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
     const picks = [ [ `Today`, today ], [ `Tomorrow`, add_days( today, 1 ) ], [ `Next week`, add_days( start_of_week( today ), 7 ) ] ]
 
     return <Field label={ label } id={ id }>
-        <button ref={ anchor } className="value" popoverTarget={ `${ id }-pop` } data-empty={ !date || undefined } data-value={ date || `` } data-time={ time || `` } { ...named_by( id ) }>
+        <button ref={ anchor } className="value" popoverTarget={ `${ id }-pop` } data-empty={ !shown || undefined } data-value={ date || `` } data-time={ time || `` } { ...named_by( id ) }>
             <Icon size={ 16 } strokeWidth={ 1.5 } aria-hidden />{ shown || empty }
         </button>
 
-        <WhenBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } role="dialog" aria-label={ label } on_toggle={ open => open && set_text( `` ) }>
+        <WhenBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } role="dialog" aria-label={ label } on_toggle={ open => !open && set_text( `` ) }>
             <input className="when" value={ text } aria-label={ `${ label } in words` } autoComplete="off" enterKeyHint="done"
                 placeholder={ deadline ? `fri at 5, 15 jan, next month` : `tom at 5, fri, in 3 days` }
                 onChange={ ( { target: { value } } ) => set_text( value ) } onKeyDown={ on_key }
@@ -121,7 +131,7 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
                 <button className="pick-cal" onClick={ open_calendar }><CalendarDays size={ 15 } strokeWidth={ 1.5 } aria-hidden />Pick date</button>
                 <input ref={ calendar } className="pick-cal-input" type="date" tabIndex={ -1 } aria-hidden value={ date || `` } onChange={ ( { target: { value } } ) => value && apply( value ) } />
             </div>
-            { date && <div className="clears">
+            { ( date || time ) && <div className="clears">
                 { time && <button className="item" onClick={ () => apply( date, null ) }><X size={ 16 } strokeWidth={ 1.5 } aria-hidden />Remove time</button> }
                 <button className="item" onClick={ () => apply( null ) }><X size={ 16 } strokeWidth={ 1.5 } aria-hidden />Clear { label.toLowerCase() }</button>
             </div> }
@@ -198,7 +208,7 @@ export function ProjectField( { project_id, tree, on_save } ) {
         <button ref={ anchor } className="value" popoverTarget={ `${ id }-pop` } data-empty={ !current || undefined } data-value={ project_id || `` } { ...named_by( id ) }>
             <Hash size={ 16 } strokeWidth={ 1.5 } aria-hidden />{ current?.name || `Add project` }
         </button>
-        <ProjectBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } aria-label="Project" on_toggle={ open => open && set_filter( `` ) }>
+        <ProjectBox id={ `${ id }-pop` } ref={ box } anchor_ref={ anchor } aria-label="Project" on_toggle={ open => !open && set_filter( `` ) }>
             { tree.length > 6 && <label className="find"><Search size={ 16 } strokeWidth={ 1.5 } aria-hidden />
                 <input value={ filter } placeholder="Find project" aria-label="Find project" onChange={ ( { target: { value } } ) => set_filter( value ) }
                     onKeyDown={ event => event.key === `Enter` && !event.nativeEvent.isComposing && shown[ 0 ] && pick( shown[ 0 ].id ) }
