@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { Plus, X } from 'lucide-react'
-import { is_recurring, parse_quick_add } from '@dolist/core'
+import { is_recurring, parse_quick_add, plain_text } from '@dolist/core'
 import { add_task, delete_task, get_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
 import toast from 'react-hot-toast'
@@ -267,7 +267,7 @@ export default function TaskDetail( { task, on_close } ) {
         on_close()
         const saved = await flush().then( () => true, () => false )
         if( !saved ) return
-        toast( t => <span>Deleted “{ task.title }” <button onClick={ () => {
+        toast( t => <span>Deleted “{ plain_text( task.title ) }” <button onClick={ () => {
             restore_task( store, task.id )
             toast.dismiss( t.id )
         } }
@@ -294,7 +294,7 @@ export default function TaskDetail( { task, on_close } ) {
         on_open( { id: copy_id } )
 
         // Ack only once on disk, like every other toast here
-        flush().then( () => toast( `Duplicated “${ fields.title }”` ), () => {} )
+        flush().then( () => toast( `Duplicated “${ plain_text( fields.title ) }”` ), () => {} )
     }
 
     const copy_link = async () => {
@@ -303,9 +303,9 @@ export default function TaskDetail( { task, on_close } ) {
         toast( copied ? `Link copied` : `Couldn’t copy the link` )
     }
 
-    return <Panel ref={ panel_ref } label={ `Task: ${ task.title }` } on_close={ on_close } width="48rem">
+    return <Panel ref={ panel_ref } label={ `Task: ${ plain_text( task.title ) }` } on_close={ on_close } width="48rem">
         <header>
-            <Check $priority={ task.priority } aria-label={ `Complete ${ task.title }` } onClick={ complete } />
+            <Check $priority={ task.priority } aria-label={ `Complete ${ plain_text( task.title ) }` } onClick={ complete } />
             <ShorthandField className="title" value={ title } spans={ title_highlights } aria-label="Title"
                 onChange={ ( { target: { value } } ) => set_title( value ) }
                 onBlur={ save_title }

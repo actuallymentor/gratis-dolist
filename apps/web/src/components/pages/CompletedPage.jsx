@@ -5,6 +5,8 @@ import { completed_history, uncomplete_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import EmptyState from '../atoms/EmptyState'
+import RichText from '../atoms/RichText'
+import { plain_text } from '@dolist/core'
 import toast from 'react-hot-toast'
 import { flush } from '../../modules/dolist'
 
@@ -29,7 +31,7 @@ export default function CompletedPage() {
     const reopen = async ( task, occurrence ) => {
         uncomplete_task( store, task.id, occurrence )
         const saved = await flush().then( () => true, () => false )
-        if( saved ) toast( `Reopened “${ task.title }”` )
+        if( saved ) toast( `Reopened “${ plain_text( task.title ) }”` )
     }
 
     const history = useMemo( () => completed_history( store, { limit: 200 } ), [ store, tasks ] )
@@ -38,7 +40,7 @@ export default function CompletedPage() {
         { !history.length && <EmptyState icon={ CircleCheck } title="Nothing completed yet">Finished tasks are kept here, so you can reopen them.</EmptyState> }
         <Rows>
             { history.map( ( { task, occurrence, at } ) => <li key={ `${ task.id }:${ occurrence || `` }` }>
-                <span className="t">{ task.title }</span>
+                <span className="t"><RichText text={ task.title } /></span>
                 <time dateTime={ new Date( at ).toISOString() }>{ when( at ) }</time>
                 <button onClick={ () => reopen( task, occurrence ) }><RotateCcw size={ 14 } aria-hidden /> Reopen</button>
             </li> ) }

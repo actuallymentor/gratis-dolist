@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
-import { default_horizons_recipe, distribute, move_family } from '@dolist/core'
+import { default_horizons_recipe, distribute, move_family, plain_text } from '@dolist/core'
 import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
@@ -106,7 +106,7 @@ export default function HorizonsPage() {
         if( result.refused ) return toast( result.reason )
         store.transaction( () => result.moves.forEach( ( { id, patch } ) => update_task( store, id, patch ) ) )
         const [ first, ...rest ] = result.moves.filter( ( { id } ) => id !== entry.task.id )
-        toast( first ? `Moved “${ first.title }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }` : `Moved to ${ lane.name }` )
+        toast( first ? `Moved “${ plain_text( first.title ) }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }` : `Moved to ${ lane.name }` )
     }
 
     // Drag and Move hold an id, read live at use: a sync landing mid-gesture can't aim a write at a stale subtask
@@ -186,8 +186,8 @@ export default function HorizonsPage() {
         </Page>
 
         { moving && <Mover onClick={ () => set_moving( null ) } onKeyDown={ event => event.key === `Escape` && set_moving( null ) }>
-            <div role="menu" aria-label={ `Move ${ moving.task.title }` } onClick={ event => event.stopPropagation() }>
-                <p>Move “{ moving.cause?.title || moving.task.title }” to…</p>
+            <div role="menu" aria-label={ `Move ${ plain_text( moving.task.title ) }` } onClick={ event => event.stopPropagation() }>
+                <p>Move “{ plain_text( moving.cause?.title || moving.task.title ) }” to…</p>
                 { board.map( ( lane, position ) => {
                     const verdict = verdict_for( moving, lane )
                     return <button key={ lane.id } role="menuitem" autoFocus={ position === 0 } aria-disabled={ !!verdict.refused }

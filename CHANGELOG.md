@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-10
+
+### Fixed
+- task titles render inline markdown on cards, Completed and Capture: `[text](url)` and bare URLs are clickable (new tab, never opens the task), plus **bold**, *italic*, `code`; the detail editor keeps the raw markdown. Toasts, labels, breadcrumbs show plain text
+
 ## 2026-12-08
 
 ### Changed

@@ -1,6 +1,6 @@
 import { createContext, memo, useCallback, useContext, useMemo, useState } from 'react'
 import styled from 'styled-components'
-import { open_children } from '@dolist/core'
+import { open_children, plain_text } from '@dolist/core'
 import TaskCard from './TaskCard'
 
 // family_index for unfolded cards. Context, not a prop: an index rebuild re-renders only open families, never every card
@@ -17,7 +17,7 @@ const Children = ( { task, today, on_complete, on_open } ) => {
     const index = useContext( FamilyIndex )
     const kids = useMemo( () => index ? open_children( index, task.id ) : [], [ index, task.id ] )
 
-    return <Kids role="list" aria-label={ `Subtasks of ${ task.title }` }>
+    return <Kids role="list" aria-label={ `Subtasks of ${ plain_text( task.title ) }` }>
         { kids.map( child => <div role="listitem" key={ child.task.id }>
             <FamilyCard entry={ child } today={ today } on_complete={ on_complete } on_open={ on_open } inherited_project={ task.project_id } />
         </div> ) }

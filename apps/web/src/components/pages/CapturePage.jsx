@@ -5,6 +5,7 @@ import { Check, Share2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { add_task, restore_task, update_task } from '@dolist/store'
 import { use_store } from '@dolist/store/react'
+import RichText from '../atoms/RichText'
 import Page from '../atoms/Page'
 import QuickAdd from '../molecules/QuickAdd'
 import { shared_task } from '../../modules/share'
@@ -132,7 +133,7 @@ export default function CapturePage() {
         </Shared> }
         <QuickAdd autofocus={ !share } accessory placeholder="What's on your mind?" on_added={ remember } />
         { !!added.length && <Added aria-label="Just added">
-            { added.map( ( title, index ) => <li key={ `${ index }-${ title }` }><Check size={ 16 } strokeWidth={ 1.5 } aria-hidden /> { title }</li> ) }
+            { added.map( ( title, index ) => <li key={ `${ index }-${ title }` }><Check size={ 16 } strokeWidth={ 1.5 } aria-hidden /> <RichText text={ title } /></li> ) }
         </Added> }
         <Footer>Everything lands in <Link to="/triage">Triage</Link>.</Footer>
     </Page>

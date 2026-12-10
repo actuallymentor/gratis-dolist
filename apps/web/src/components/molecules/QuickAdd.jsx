@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { CalendarDays, Clock, Flag, Hash, Plus, Repeat, Tag, TriangleAlert } from 'lucide-react'
-import { parse_quick_add, resolve_date_label } from '@dolist/core'
+import { parse_quick_add, plain_text, resolve_date_label } from '@dolist/core'
 import { add_label, add_task, ensure_project } from '@dolist/store'
 import { use_labels, use_projects, use_store } from '@dolist/store/react'
 import toast from 'react-hot-toast'
@@ -148,7 +148,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
                 if( read_draft() === submitted ) write_draft( `` )
                 on_added?.( task.title )
             } )
-            .catch( () => toast( `Couldn't save “${ task.title }”. Your text is kept as a draft.` ) )
+            .catch( () => toast( `Couldn't save “${ plain_text( task.title ) }”. Your text is kept as a draft.` ) )
     }
 
     const change = ( { target: { value } } ) => {

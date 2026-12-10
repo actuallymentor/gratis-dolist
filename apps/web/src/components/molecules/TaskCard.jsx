@@ -1,8 +1,9 @@
 import { memo } from 'react'
 import styled from 'styled-components'
 import { ArrowRightLeft, CalendarDays, ChevronRight, Clock, CornerDownRight, CornerLeftUp, Flag, Hash, Repeat, Tag } from 'lucide-react'
-import { resolve_date_label } from '@dolist/core'
+import { plain_text, resolve_date_label } from '@dolist/core'
 import Check from '../atoms/Check'
+import RichText from '../atoms/RichText'
 
 const Card = styled.article`
     position: relative;
@@ -16,6 +17,9 @@ const Card = styled.article`
     &[draggable="true"] { cursor: grab }
 
     .title { all: unset; cursor: pointer; font-size: .95rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere }
+    .title a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer }
+    .title a:hover { text-decoration-thickness: 2px }
+    .title code { font: .85em ui-monospace, monospace; padding: 0 .25em; border-radius: 4px; background: var(--sunk) }
 
     /* Keyboard selection (j/k, Tab) lights the whole card */
     &:has( .title:focus-visible ) { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-tint) }
@@ -65,22 +69,31 @@ const Card = styled.article`
  */
 function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open, on_move, on_drag_start, parent, cause, done_count = 0, total_count = 0, open, on_toggle, hide_project } ) {
 
-    const { title, priority, scheduled, deadline, deadline_time, time, labels = [], project, recur } = task
+    const { priority, scheduled, deadline, deadline_time, time, labels = [], project, recur } = task
     const late = scheduled && scheduled < today
     const cause_date = cause && [ cause.scheduled, cause.deadline ].filter( Boolean ).sort()[ 0 ]
+    const title = plain_text( task.title )
+
+    // Title is a div-button: real <a> links can't nest inside <button>. Enter/Space open it like one.
+    const open_task = () => on_open?.( task )
+    const on_title_key = event => {
+        if( event.target !== event.currentTarget || ![ `Enter`, ` ` ].includes( event.key ) ) return
+        event.preventDefault()
+        open_task()
+    }
 
     return <Card data-leaving={ leaving || undefined } draggable={ draggable || undefined } onDragStart={ on_drag_start } data-task-id={ task.id } data-crumb={ parent ? `` : undefined }>
-        { parent && <button className="crumb" title="Open parent task" onClick={ () => on_open?.( parent ) }><CornerLeftUp size={ 12 } aria-hidden />{ parent.title }</button> }
+        { parent && <button className="crumb" title="Open parent task" onClick={ () => on_open?.( parent ) }><CornerLeftUp size={ 12 } aria-hidden />{ plain_text( parent.title ) }</button> }
         <Check $priority={ priority } $done={ done } aria-label={ `Complete ${ title }` } onClick={ () => on_complete?.( task ) } />
-        <button className="title" onClick={ () => on_open?.( task ) }>{ title }</button>
+        <div className="title" role="button" tabIndex={ 0 } onClick={ open_task } onKeyDown={ on_title_key }><RichText text={ task.title } /></div>
         { on_move ? <button className="move" aria-label={ `Move ${ title }` } title="Move (M)" onClick={ () => on_move( task ) }><ArrowRightLeft size={ 16 } strokeWidth={ 1.5 } /></button> : <span /> }
         <div className="meta">
             { total_count > done_count && <button className="fold" aria-expanded={ !!open } aria-label={ `${ open ? `Hide` : `Show` } subtasks of ${ title }, ${ done_count } of ${ total_count } done` } onClick={ on_toggle }>
                 { done_count }/{ total_count }<ChevronRight size={ 12 } aria-hidden />
             </button> }
             { total_count > 0 && total_count === done_count && <span title="All subtasks done">{ done_count }/{ total_count }</span> }
-            { cause && <span className={ `cause${ cause_date < today ? ` late` : `` }` } title={ `Dated by subtask “${ cause.title }”` }>
-                <CornerDownRight size={ 12 } aria-hidden />{ resolve_date_label( cause_date, today ) } · { cause.title }
+            { cause && <span className={ `cause${ cause_date < today ? ` late` : `` }` } title={ `Dated by subtask “${ plain_text( cause.title ) }”` }>
+                <CornerDownRight size={ 12 } aria-hidden />{ resolve_date_label( cause_date, today ) } · { plain_text( cause.title ) }
             </span> }
             { scheduled && <span className={ late ? `late` : undefined }><CalendarDays size={ 12 } aria-hidden />{ resolve_date_label( scheduled, today ) }</span> }
             { time && <span><Clock size={ 12 } aria-hidden />{ time }</span> }

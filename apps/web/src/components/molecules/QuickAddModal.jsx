@@ -1,3 +1,4 @@
+import { plain_text } from '@dolist/core'
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import styled from 'styled-components'
@@ -69,7 +70,7 @@ export default function QuickAddModal() {
             autofocus
             accessory={ coarse }
             on_submit={ close }
-            on_added={ title => toast( `Added “${ title }”`, { id: `added` } ) }
+            on_added={ title => toast( `Added “${ plain_text( title ) }”`, { id: `added` } ) }
         />
     </Modal>
 }
