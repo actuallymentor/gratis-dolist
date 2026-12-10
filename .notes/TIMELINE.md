@@ -47,3 +47,4 @@
 - 2026-12-08: Detail redesign reviewed: 5 personas (6–7/10) + 5 external models (6–7.5) + Astra elite (7 → 8 after fixes). Fixed popover lifecycle/layering, strict per-field date words + "Set …" button, touch focus, Remove time, full Duplicate. Skipped: delete confirm, time picker, subtask Undo detach (pre-existing), Shift+Tab-to-trigger leaves popover open.
 - 2026-12-08: Pushed detail redesign to main (merged origin/main: families + Modal onKeyDown compose kept with popover guard); deploy 48170368110 ok, prod bundle verified.
 - 2026-12-10: Titles render inline markdown (core `inline_markdown`/`plain_text`; atoms/RichText). Card title = div[role=button] since <a> can't nest in <button>. Only http(s)/mailto/www link. Editor stays raw.
+- 2026-12-10: Markdown titles rebased onto 12-08 detail redesign + pushed (97f5d91), deploy 48592644146 ok, prod bundle verified. Councils not run: user asked fix → deploy → babysit exit.
