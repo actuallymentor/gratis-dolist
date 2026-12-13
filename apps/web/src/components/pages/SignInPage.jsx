@@ -71,7 +71,7 @@ export default function SignInPage() {
         try {
             await action()
         } catch ( error ) {
-            toast( error.message )
+            toast.error( error.message )
         } finally {
             set_busy( false )
         }

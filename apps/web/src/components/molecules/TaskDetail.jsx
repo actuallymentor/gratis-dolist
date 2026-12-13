@@ -189,20 +189,20 @@ export default function TaskDetail( { task, on_close } ) {
 
     // Opened from a subtask: bring its row into view (the flash itself is CSS, keyed on the row)
     const subs_ref = useRef( null )
-    // The row keeps its highlight while ?from= is set; that clears after the glow, so reload / Back don't replay it
+    // Opened from a subtask (?from=): once its row is here (it may arrive by sync later), glow, scroll to it, then drop ?from=
+    // so reload / Back don't replay it. Leaving ?from= any other way (Back) ends the glow too
     const [ flash_id, set_flash_id ] = useState( null )
+    const from_row_here = !!from_id && subtasks.some( ( { id: sub_id } ) => sub_id === from_id )
     useEffect( () => {
-        if( !from_id ) return
+        if( !from_id ) return set_flash_id( null )
+        if( !from_row_here ) return
         set_flash_id( from_id )
         const row = subs_ref.current?.querySelector( `[data-sub-id="${ CSS.escape( from_id ) }"]` )
         const calm = matchMedia( `(prefers-reduced-motion: reduce)` ).matches
         row?.scrollIntoView( { block: `nearest`, behavior: calm ? `auto` : `smooth` } )
-        const timer = setTimeout( () => {
-            set_flash_id( null )
-            clear_from()
-        }, 2400 )
+        const timer = setTimeout( clear_from, 2400 )
         return () => clearTimeout( timer )
-    }, [ from_id, task.id, clear_from ] )
+    }, [ from_id, from_row_here, task.id, clear_from ] )
     const save = patch => update_task( store, task.id, patch )
 
     // Shorthand in an edited title is highlighted while typing, then applied and stripped on save

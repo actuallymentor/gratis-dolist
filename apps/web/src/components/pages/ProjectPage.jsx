@@ -45,6 +45,7 @@ const Edit = styled.form`
     .swatches button.none { background: var(--page); color: var(--faint); font-size: .8rem }
     .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg) }
     .swatches button:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent) }
+    .swatches button[aria-pressed="true"]:focus-visible { box-shadow: 0 0 0 2px var(--fg), 0 0 0 5px var(--accent) }
 
     @media ( max-width: 480px ) { grid-template-columns: minmax( 0, 1fr ) }
 `
@@ -123,7 +124,7 @@ const ProjectEditor = ( { project, on_done } ) => {
         <span id="p-color">Color</span>
         <div className="swatches" role="group" aria-labelledby="p-color">
             <button type="button" className="none" aria-pressed={ !color } aria-label="No color" title="No color" onClick={ () => set_color( `` ) }>✕</button>
-            { [ ...PALETTE, ...initial.color && !PALETTE.includes( initial.color ) ? [ initial.color ] : [] ].map( swatch => <button key={ swatch } type="button" aria-pressed={ color === swatch } aria-label={ color_name( swatch ) } title={ color_name( swatch ) }
+            { [ ...PALETTE, ...hex_of( initial.color ) && !PALETTE.includes( initial.color ) ? [ initial.color ] : [] ].map( swatch => <button key={ swatch } type="button" aria-pressed={ color === swatch } aria-label={ color_name( swatch ) } title={ color_name( swatch ) }
                 style={ { '--swatch': hex_of( swatch ) } } onClick={ () => set_color( swatch ) }
             /> ) }
         </div>

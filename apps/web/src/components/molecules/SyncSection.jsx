@@ -60,7 +60,7 @@ export default function SyncSection() {
         try {
             await action( ...args )
         } catch ( error ) {
-            toast( error.message )
+            toast.error( error.message )
         }
     }
 
@@ -113,7 +113,7 @@ export default function SyncSection() {
             toast( `Signed out “${ device.label }”` )
             load_lists()
         } catch ( error ) {
-            toast( error.message )
+            toast.error( error.message )
         }
     }
 
@@ -125,7 +125,7 @@ export default function SyncSection() {
             toast( `Backed up` )
             load_lists()
         } catch ( error ) {
-            toast( error.message )
+            toast.error( error.message )
         }
     }
 

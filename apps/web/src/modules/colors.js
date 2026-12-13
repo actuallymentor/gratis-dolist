@@ -38,5 +38,5 @@ export const color_name = color => `${ color ?? `` }`.replaceAll( `_`, ` ` )
 export const hex_of = color => {
     if( !color ) return undefined
     if( /^#[0-9a-f]{3,8}$/i.test( color ) ) return color
-    return HEX[ color ]
+    return Object.hasOwn( HEX, color ) ? HEX[ color ] : undefined // synced/imported strings: never prototype keys
 }

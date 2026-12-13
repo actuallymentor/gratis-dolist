@@ -92,7 +92,7 @@ export default function SettingsPage() {
             await flush()
             toast( `Imported ${ result?.tasks ?? raw.tasks.length } tasks from Todoist` )
         } catch ( error ) {
-            toast( error.message )
+            toast.error( error.message )
         } finally {
             set_token( `` )
             set_importing( false )

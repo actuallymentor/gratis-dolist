@@ -13,6 +13,9 @@
 ### Changed
 - toasts sit top right (top center on phones), at most 3 at once (newest win); each has × and can be swiped sideways to dismiss
 
+### Fixed
+- failures (couldn't save, sync / sign-in / import errors) are error toasts, so newer toasts never push them out
+
 ## 2026-12-10
 
 ### Fixed

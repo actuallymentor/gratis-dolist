@@ -20,13 +20,15 @@ const Placement = createGlobalStyle`
 `
 
 const Body = styled.div`
-    display: flex; align-items: center; gap: .15rem; min-width: 0; touch-action: pan-y; cursor: grab;
+    display: flex; align-items: center; gap: .15rem; min-width: 0; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
     background: var(--fg); color: var(--page); border-radius: 999px; font-size: .9rem; padding: .15rem .25rem .15rem .9rem;
     box-shadow: 0 6px 20px #1a1a2e26;
     transition: transform 200ms var(--ease), opacity 200ms var(--ease);
     &[data-dragging] { transition: none; cursor: grabbing }
+    &[data-leaving] { pointer-events: none } /* fading out: never catch a click meant for what's underneath */
 
-    /* Actions inside a toast (Undo): quiet accent text, a real tap target */
+    .message { flex: 1; min-width: 0; overflow-wrap: anywhere }
+
     /* Undo etc.: the toast's own text color, bold + underlined (an accent on the inverted pill fails contrast in dark mode) */
     .message button { all: unset; cursor: pointer; margin-left: .5rem; padding: .35rem .4rem; border-radius: var(--radius-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px }
     .message button:focus-visible { box-shadow: 0 0 0 2px currentColor }
@@ -34,6 +36,7 @@ const Body = styled.div`
     .close {
         all: unset; flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; cursor: pointer; opacity: .65;
         &:hover, &:focus-visible { opacity: 1; background: color-mix( in srgb, var(--page) 18%, transparent ) }
+        &:focus-visible { box-shadow: 0 0 0 2px currentColor }
     }
 `
 
@@ -57,6 +60,7 @@ const Swipeable = ( { t } ) => {
 
     const gesture = useRef( null ) // { x, id, dragging, dx }
     const [ dx, set_dx ] = useState( 0 )
+    const [ dragging, set_dragging ] = useState( false )
 
     // A re-fired toast (same id, e.g. completing the next occurrence) comes back centred
     useEffect( () => {
@@ -65,6 +69,7 @@ const Swipeable = ( { t } ) => {
 
     const reset = () => {
         gesture.current = null
+        set_dragging( false )
         set_dx( 0 )
     }
     const on_down = event => {
@@ -79,6 +84,7 @@ const Swipeable = ( { t } ) => {
         if( !g.dragging && Math.abs( g.dx ) < 6 ) return
         if( !g.dragging ) {
             g.dragging = true
+            set_dragging( true )
             event.currentTarget.setPointerCapture?.( g.id )
         }
         set_dx( g.dx )
@@ -87,18 +93,19 @@ const Swipeable = ( { t } ) => {
         const g = gesture.current
         if( !g || event.pointerId !== g.id ) return
         gesture.current = null
+        set_dragging( false )
         if( !g.dragging || Math.abs( g.dx ) < SWIPE_AWAY ) return set_dx( 0 )
         set_dx( Math.sign( g.dx ) * 480 )
         toast.dismiss( t.id )
     }
 
     return <ToastBar toast={ t } style={ FRAME }>
-        { ( { icon, message } ) => <Body data-dragging={ gesture.current?.dragging || undefined }
+        { ( { icon, message } ) => <Body data-dragging={ dragging || undefined } data-leaving={ t.visible ? undefined : `` } inert={ !t.visible || undefined }
             style={ { transform: dx ? `translateX( ${ dx }px )` : undefined, opacity: dx ? Math.max( .2, 1 - Math.abs( dx ) / 240 ) : undefined } }
             onPointerDown={ on_down } onPointerMove={ on_move } onPointerUp={ on_up } onPointerCancel={ reset } onLostPointerCapture={ event => gesture.current && on_up( event ) }
         >
             { icon }
-            <span className="message">{ message }</span>
+            <div className="message">{ message }</div>
             <button type="button" className="close" aria-label="Dismiss" onClick={ () => toast.dismiss( t.id ) }><X size={ 16 } strokeWidth={ 2 } aria-hidden /></button>
         </Body> }
     </ToastBar>

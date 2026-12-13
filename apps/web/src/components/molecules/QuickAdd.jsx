@@ -148,7 +148,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
                 if( read_draft() === submitted ) write_draft( `` )
                 on_added?.( task.title )
             } )
-            .catch( () => toast( `Couldn't save “${ plain_text( task.title ) }”. Your text is kept as a draft.` ) )
+            .catch( () => toast.error( `Couldn't save “${ plain_text( task.title ) }”. Your text is kept as a draft.` ) )
     }
 
     const change = ( { target: { value } } ) => {

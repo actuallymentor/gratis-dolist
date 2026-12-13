@@ -41,12 +41,13 @@ const use_saved_query = ( view, fallback ) => {
         flush_to_disk().catch( () => {} ) // failures surface through the global save-error toast
     }
 
-    // A ?q= link becomes the saved filter; the URL is cleaned only once that's on disk (a failed save keeps the link to retry)
+    // A ?q= link becomes the saved filter, and leaves the URL in the same pass: the pref is the one source from here,
+    // and nothing async can later strip a query off whatever page comes next
     useEffect( () => {
         if( !key || linked === undefined || linked === null ) return
-        set_pref( store, key, linked.trim() === fallback ? fallback : linked )
-        flush_to_disk().then( () => set_linked( undefined, `replaceIn` ), () => {} )
-    }, [ key, linked, fallback, store, set_linked ] )
+        write( linked.trim() === fallback ? fallback : linked )
+        set_linked( undefined, `replaceIn` )
+    }, [ key, linked ] ) // once per link
 
     const value = linked ?? saved ?? fallback
     const set = next => write( next === undefined ? fallback : next )
@@ -94,8 +95,8 @@ export const use_filter = ( fallback = ``, { save } = {} ) => {
     useEffect( () => {
         if( pathname === shown_path.current ) return
         shown_path.current = pathname
+        if( save ) return // one saved filter spans every board of the view: the draft carries over as is
         clearTimeout( timer.current )
-        if( save ) flush.current?.() // one saved filter spans every board of the view: keep the edit
         flush.current = null
         written.current = param
         set_local( param )
@@ -103,9 +104,18 @@ export const use_filter = ( fallback = ``, { save } = {} ) => {
 
     // Unmount = already navigated: a URL write now would land in the next view's URL, so URL views drop it (the field commits on blur).
     // Saved views write a store pref, not the URL: their pending edit is still theirs, so it commits
-    useEffect( () => () => {
-        clearTimeout( timer.current )
-        if( save ) flush.current?.()
+    // A reload or tab close skips React cleanup: pagehide commits a saved view's pending edit too
+    useEffect( () => {
+        if( !save ) return () => clearTimeout( timer.current )
+        const commit_now = () => {
+            clearTimeout( timer.current )
+            flush.current?.()
+        }
+        addEventListener( `pagehide`, commit_now )
+        return () => {
+            removeEventListener( `pagehide`, commit_now )
+            commit_now()
+        }
     }, [ save ] )
     const commit = () => {
         clearTimeout( timer.current )
@@ -115,6 +125,12 @@ export const use_filter = ( fallback = ``, { save } = {} ) => {
     const set_q = value => {
         set_local( value )
         clearTimeout( timer.current )
+
+        // Same query as stored (e.g. the space the bar adds on open): nothing to write, and no draft to defend against sync
+        if( value.trimEnd() === written.current.trimEnd() ) {
+            flush.current = null
+            return
+        }
         flush.current = () => {
             flush.current = null
             const tidy = value.trimEnd() // the field may keep a trailing space for the next term; the URL doesn't
