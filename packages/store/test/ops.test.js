@@ -263,6 +263,16 @@ describe( `project CRUD`, () => {
         expect( get_task( store, id ) ).not.toHaveProperty( `project_color` )
     } )
 
+    it( `a color-only change passes even with same-named siblings; a duplicated task never stores project_color`, () => {
+        const { store } = make()
+        const a = add_project( store, `Work` )
+        add_project( store, `Work` ) // two offline devices each made one
+        expect( update_project( store, a, { color: `red` } ) ).toBeNull()
+        const copy = add_task( store, { title: `Copy`, project_id: a, project_color: `blue` } )
+        expect( store.getCell( `tasks`, copy, `project_color` ) ).toBeUndefined()
+        expect( get_task( store, copy ).project_color ).toBe( `red` )
+    } )
+
     it( `renames and moves, refusing empty names and moves into its own subtree`, () => {
         const { store } = make()
         const clients = ensure_project( store, `Work/Clients` )

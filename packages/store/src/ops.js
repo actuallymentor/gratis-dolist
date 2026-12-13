@@ -8,7 +8,7 @@ import { get_projects, parse_recur, project_subtree } from './view.js'
 import * as core from '@dolist/core'
 
 // Fields that selectors derive; never written back as cells
-const DERIVED = [ `id`, `labels`, `project`, `completions`, `deleted_at` ]
+const DERIVED = [ `id`, `labels`, `project`, `project_color`, `completions`, `deleted_at` ]
 
 const is_empty = value => value === undefined || value === null || value === ``
 
@@ -405,7 +405,8 @@ export const update_project = ( store, id, { name, parent_id, color } = {} ) => 
     // Two siblings with one name would make #Parent/Name ambiguous
     const final_name = clean ?? store.getCell( `projects`, id, `name` )
     const final_parent = parent_id === undefined ? store.getCell( `projects`, id, `parent_id` ) || null : parent_id
-    const clash = get_projects( store ).some( project => project.id !== id && ( project.parent_id || null ) === final_parent && same_name( project.name, final_name ) )
+    const moves = clean !== undefined || parent_id !== undefined // a color-only change never trips the sibling-name guard
+    const clash = moves && get_projects( store ).some( project => project.id !== id && ( project.parent_id || null ) === final_parent && same_name( project.name, final_name ) )
     if( clash ) return `taken`
 
     store.transaction( () => {

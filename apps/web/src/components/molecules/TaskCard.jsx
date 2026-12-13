@@ -43,7 +43,8 @@ const Card = styled.article`
         display: inline-flex; align-items: center; gap: .22rem; color: inherit; text-decoration: none; border-radius: 999px;
         padding: .3rem .4rem; margin: -.3rem -.4rem; /* ~28px target, same footprint */
         &:hover, &:focus-visible { color: var(--fg); text-decoration: underline }
-        &[data-color] { background: color-mix( in srgb, var(--project) 16%, transparent ); color: var(--fg); padding: .05rem .5rem; margin: -.05rem 0 }
+        &[data-color] { background: color-mix( in srgb, var(--project) 16%, transparent ); color: var(--fg); padding: .05rem .5rem; margin: -.05rem 0; position: relative }
+        &[data-color]::after { content: ''; position: absolute; inset: -.3rem -.1rem } /* ~28px target like the plain chip */
         &[data-color]:hover, &[data-color]:focus-visible { background: color-mix( in srgb, var(--project) 26%, transparent ); text-decoration: none }
         &[data-color] svg { color: var(--project) }
     }

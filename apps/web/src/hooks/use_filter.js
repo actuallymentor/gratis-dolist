@@ -2,7 +2,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { StringParam, useQueryParam, withDefault } from 'use-query-params'
 import { compile_search } from '@dolist/core'
-import { set_pref } from '@dolist/store'
+import { get_pref, set_pref } from '@dolist/store'
+import { flush as flush_to_disk } from '../modules/dolist'
 import { use_labels, use_pref, use_projects, use_store } from '@dolist/store/react'
 import { use_today } from './use_today'
 import { use_app_store } from '../stores/app'
@@ -32,14 +33,23 @@ const use_saved_query = ( view, fallback ) => {
     const saved = use_pref( key ?? `` )
     const [ linked, set_linked ] = useQueryParam( `q`, StringParam )
 
+    // Every save is a real write (the default too, never a delete): a delete of a row this device hasn't seen yet
+    // carries no timestamp, so an older filter from another device would win the merge. Unchanged = no write
+    const write = next => {
+        if( !key || next === get_pref( store, key ) ) return
+        set_pref( store, key, next )
+        flush_to_disk().catch( () => {} ) // failures surface through the global save-error toast
+    }
+
+    // A ?q= link becomes the saved filter; the URL is cleaned only once that's on disk (a failed save keeps the link to retry)
     useEffect( () => {
         if( !key || linked === undefined || linked === null ) return
-        set_pref( store, key, linked.trim() === fallback ? null : linked )
-        set_linked( undefined, `replaceIn` )
+        set_pref( store, key, linked.trim() === fallback ? fallback : linked )
+        flush_to_disk().then( () => set_linked( undefined, `replaceIn` ), () => {} )
     }, [ key, linked, fallback, store, set_linked ] )
 
     const value = linked ?? saved ?? fallback
-    const set = next => set_pref( store, key, next === undefined ? null : next )
+    const set = next => write( next === undefined ? fallback : next )
     return [ value, set ]
 }
 
@@ -72,6 +82,7 @@ export const use_filter = ( fallback = ``, { save } = {} ) => {
     const { pathname } = useLocation()
     useEffect( () => {
         if( param === written.current ) return
+        if( save && flush.current ) return // typing here beats a synced change landing mid-edit; this draft commits and wins
         clearTimeout( timer.current )
         flush.current = null
         written.current = param
@@ -84,13 +95,18 @@ export const use_filter = ( fallback = ``, { save } = {} ) => {
         if( pathname === shown_path.current ) return
         shown_path.current = pathname
         clearTimeout( timer.current )
+        if( save ) flush.current?.() // one saved filter spans every board of the view: keep the edit
         flush.current = null
         written.current = param
         set_local( param )
     }, [ pathname, param ] )
 
-    // Unmount = already navigated: writing now would land in the next view's URL. The field commits on blur instead
-    useEffect( () => () => clearTimeout( timer.current ), [] )
+    // Unmount = already navigated: a URL write now would land in the next view's URL, so URL views drop it (the field commits on blur).
+    // Saved views write a store pref, not the URL: their pending edit is still theirs, so it commits
+    useEffect( () => () => {
+        clearTimeout( timer.current )
+        if( save ) flush.current?.()
+    }, [ save ] )
     const commit = () => {
         clearTimeout( timer.current )
         flush.current?.()

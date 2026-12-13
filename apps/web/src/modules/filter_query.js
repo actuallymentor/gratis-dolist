@@ -84,7 +84,7 @@ const label_term = name => needs_quotes( name ) ? `@"${ name }"` : `@${ name }`
  * @param {{ projects?: Array<{ path: string, name: string }>, labels?: string[], limit?: number }} ctx - projects as project_tree rows
  * @returns {Array<{ insert: string, hint: string }>}
  */
-export const suggestions = ( partial, { projects = [], labels = [], limit = 6 } = {} ) => {
+export const suggestions = ( partial, { projects = [], labels = [], limit = 8 } = {} ) => {
 
     const negated = /^!(?!\d)/.test( partial )
     const base = ( negated ? partial.slice( 1 ) : partial ).toLowerCase()

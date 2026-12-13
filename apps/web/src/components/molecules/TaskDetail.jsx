@@ -28,10 +28,12 @@ const Panel = styled( Modal )`
     > header .title { flex: 1 }
 
     /* A subtask names its parent above the title; it opens the parent with this subtask highlighted */
+    > header .parent-row { flex-basis: 100%; margin: -.6rem 0 -.35rem }
     > header .parent {
-        all: unset; flex-basis: 100%; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; width: fit-content; flex-grow: 0;
-        margin: -.6rem 0 -.35rem; padding: .3rem 0; font-size: .82rem; color: var(--muted); overflow-wrap: anywhere;
-        &:hover, &:focus-visible { color: var(--fg); text-decoration: underline }
+        all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem;
+        padding: .3rem .35rem; margin-left: -.35rem; border-radius: var(--radius-sm); font-size: .82rem; color: var(--muted); overflow-wrap: anywhere;
+        &:hover { color: var(--fg); text-decoration: underline }
+        &:focus-visible { color: var(--fg); box-shadow: 0 0 0 3px var(--accent-tint), 0 0 0 1px var(--accent) }
     }
     > header > button[role="checkbox"] { margin-top: .55rem }
     > header .title { font: 500 1.25rem/1.4 var(--font-head) }
@@ -63,6 +65,7 @@ const Panel = styled( Modal )`
     .subs h3 { font: 600 .78rem var(--font-body); color: var(--muted); display: flex; justify-content: space-between; margin-bottom: .15rem }
     /* Came here from a subtask (?from=): that row glows for a moment */
     .subs [data-flash] > article { animation: flash 2.2s var(--ease) }
+    @media ( prefers-reduced-motion: reduce ) { .subs [data-flash] > article { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-tint) } }
     @keyframes flash {
         0%, 60% { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-tint); background: color-mix( in srgb, var(--accent) 12%, var(--surface) ) }
         100% { border-color: var(--line-soft); box-shadow: none; background: var(--surface) }
@@ -85,7 +88,7 @@ const Panel = styled( Modal )`
 `
 
 // Identity, stamps, import id and derived view fields: a duplicate starts fresh on these
-const NOT_COPIED = new Set( [ `id`, `created_at`, `completed_at`, `deleted_at`, `todoist_id`, `project`, `completions` ] )
+const NOT_COPIED = new Set( [ `id`, `created_at`, `completed_at`, `deleted_at`, `todoist_id`, `project`, `project_color`, `completions` ] )
 
 // Stored protected ranges (quoted text at capture, e.g. `Read "by fri" book`) follow their text into the edited title
 const carry_masks = ( { title, literal_mask }, text ) => {
@@ -165,7 +168,7 @@ export default function TaskDetail( { task, on_close } ) {
 
     const id = useId()
     const mark_unsaved = use_app_store( state => state.mark_unsaved )
-    const { on_complete, on_open, from_id } = use_task_actions()
+    const { on_complete, on_open, from_id, clear_from } = use_task_actions()
 
     const store = use_store()
     const projects = use_projects()
@@ -186,10 +189,20 @@ export default function TaskDetail( { task, on_close } ) {
 
     // Opened from a subtask: bring its row into view (the flash itself is CSS, keyed on the row)
     const subs_ref = useRef( null )
+    // The row keeps its highlight while ?from= is set; that clears after the glow, so reload / Back don't replay it
+    const [ flash_id, set_flash_id ] = useState( null )
     useEffect( () => {
         if( !from_id ) return
-        subs_ref.current?.querySelector( `[data-flash]` )?.scrollIntoView( { block: `nearest`, behavior: `smooth` } )
-    }, [ from_id, task.id ] )
+        set_flash_id( from_id )
+        const row = subs_ref.current?.querySelector( `[data-sub-id="${ CSS.escape( from_id ) }"]` )
+        const calm = matchMedia( `(prefers-reduced-motion: reduce)` ).matches
+        row?.scrollIntoView( { block: `nearest`, behavior: calm ? `auto` : `smooth` } )
+        const timer = setTimeout( () => {
+            set_flash_id( null )
+            clear_from()
+        }, 2400 )
+        return () => clearTimeout( timer )
+    }, [ from_id, task.id, clear_from ] )
     const save = patch => update_task( store, task.id, patch )
 
     // Shorthand in an edited title is highlighted while typing, then applied and stripped on save
@@ -265,7 +278,7 @@ export default function TaskDetail( { task, on_close } ) {
 
     // Focus the panel on open (Modal restores the opener); Escape commits, then closes; unmount commits too
     useEffect( () => {
-        panel_ref.current?.focus()
+        panel_ref.current?.focus( { preventScroll: true } ) // never undo the scroll to a highlighted subtask
         // An open popover takes Escape for itself (closes natively)
         const on_key = event => event.key === `Escape` && !panel_ref.current?.querySelector( `:popover-open` ) && on_close()
         window.addEventListener( `keydown`, on_key )
@@ -327,9 +340,11 @@ export default function TaskDetail( { task, on_close } ) {
 
     return <Panel ref={ panel_ref } label={ `Task: ${ plain_text( task.title ) }` } on_close={ on_close } width="48rem">
         <header>
-            { parent && <button type="button" className="parent" title="Open parent task" onClick={ () => on_open( parent, { from: task.id } ) }>
-                <CornerLeftUp size={ 13 } aria-hidden />Part of { plain_text( parent.title ) }
-            </button> }
+            { parent && <div className="parent-row">
+                <button type="button" className="parent" title="Open parent task" onClick={ () => on_open( parent, { from: task.id } ) }>
+                    <CornerLeftUp size={ 13 } aria-hidden />Part of { plain_text( parent.title ) }
+                </button>
+            </div> }
             <Check $priority={ task.priority } aria-label={ `Complete ${ plain_text( task.title ) }` } onClick={ complete } />
             <ShorthandField className="title" value={ title } spans={ title_highlights } aria-label="Title"
                 onChange={ ( { target: { value } } ) => set_title( value ) }
@@ -372,7 +387,7 @@ export default function TaskDetail( { task, on_close } ) {
 
         <section className="subs" aria-label="Subtasks" ref={ subs_ref }>
             <h3>Subtasks</h3>
-            { subtasks.map( sub => <div key={ sub.id } data-flash={ sub.id === from_id ? `` : undefined }>
+            { subtasks.map( sub => <div key={ sub.id } data-sub-id={ sub.id } data-flash={ sub.id === flash_id ? `` : undefined }>
                 <TaskCard task={ sub } today={ today } on_complete={ on_complete } on_open={ on_open } />
             </div> ) }
             <form onSubmit={ add_sub }>

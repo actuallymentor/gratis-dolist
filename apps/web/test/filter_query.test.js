@@ -62,7 +62,7 @@ describe( `suggestions`, () => {
         expect( inserts( `#op`, { projects: [ { path: `Ops(Q1)`, name: `Ops(Q1)` } ], labels: [ `R&&D` ] } ) ).toEqual( [ `#"Ops(Q1)"` ] ) // ( ) would split the name
         expect( inserts( `@r`, { projects: [], labels: [ `R&&D` ] } ) ).toEqual( [ `@"R&&D"` ] )
         expect( inserts( `!#w` ) ).toEqual( [ `!#Work`, `!#Work/Clients` ] )
-        expect( inserts( `!` ) ).toHaveLength( 6 )
+        expect( inserts( `!` ) ).toHaveLength( 8 ) // every has: term (incl. has:parent) fits
         expect( inserts( `!1` ) ).toEqual( [] )
     } )
 

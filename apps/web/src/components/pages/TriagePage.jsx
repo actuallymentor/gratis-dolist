@@ -36,7 +36,7 @@ export default function TriagePage() {
         if( query === null ) return
         const next = new URLSearchParams( params )
         LEGACY.forEach( ( [ key ] ) => next.delete( key ) )
-        if( !next.has( `q` ) && query !== TRIAGE_QUERY ) next.set( `q`, query ) // an explicit ?q= wins
+        if( !next.has( `q` ) ) next.set( `q`, query ) // an explicit ?q= wins; the default is adopted too, over any saved filter
         set_params( next, { replace: true } )
     }, [ params, set_params ] )
     const shown = useMemo( () => triage_tasks( index, tasks, filter.fn ), [ index, tasks, filter.fn ] )

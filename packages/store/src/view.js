@@ -171,6 +171,7 @@ const rebuild_indexes = ( store, view ) => {
 const build_task = ( store, view, id ) => {
 
     const { recur, ...cells } = store.getRow( `tasks`, id )
+    delete cells.project_color // derived below; a stray stored cell (old duplicate) never wins
 
     // Deleted labels drop memberships; deleted projects fall back to Inbox (plan §2.2)
     const label_ids = [ ...view.labels_of.get( id ) ?? [] ].filter( label_id => is_live( store, `labels`, label_id ) )

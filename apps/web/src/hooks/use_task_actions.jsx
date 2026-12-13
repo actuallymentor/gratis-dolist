@@ -37,5 +37,8 @@ export const use_task_actions = () => {
     const on_open = useCallback( ( task, { from } = {} ) => set_params( { task: task.id, from }, `pushIn` ), [ set_params ] )
     const on_close = useCallback( () => set_params( { task: undefined, from: undefined }, `pushIn` ), [ set_params ] )
 
-    return { today, open_id, from_id, on_complete, on_open, on_close }
+    // The ?from= highlight is one-shot: dropped once shown, so reload / Back don't replay it
+    const clear_from = useCallback( () => set_params( { from: undefined }, `replaceIn` ), [ set_params ] )
+
+    return { today, open_id, from_id, on_complete, on_open, on_close, clear_from }
 }

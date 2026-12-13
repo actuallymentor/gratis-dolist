@@ -98,6 +98,7 @@ test( `shortcuts rebind to single keys and combinations`, async ( { page, isMobi
     await expect( search_key ).toHaveAccessibleName( `Shortcut for Search: Ctrl+K` )
 
     await page.goto( `/horizons` )
+    await expect( page.getByRole( `heading`, { name: `Horizons` } ) ).toBeVisible() // keys bind once the store has loaded
     await page.keyboard.press( `n` )
     await expect( page.getByRole( `dialog`, { name: `New task` } ) ).toHaveCount( 0 )
     await page.keyboard.press( `Shift+A` )
