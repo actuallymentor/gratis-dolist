@@ -69,3 +69,6 @@
 - Popover light dismiss happens before mousedown: Modal notes `:popover-open` on document pointerdown (capture) so a backdrop click that dismisses a popover doesn't also close the dialog. Popover callbacks go through refs (an inline `on_toggle` in effect deps dropped scroll listeners while open).
 - Popover `toggle` events are async: never reset input state on *open* (a fast user/e2e types first and gets wiped); reset on close.
 - Card `.title` is a `div[role=button]` (links inside), not a <button>: selectors must use `.title` / role button, never `button.title`. Labels/toasts/aria use `plain_text(title)`.
+- **Fetch origin before planning.** Babysit clones can be weeks behind main (2026-12-13: 28 commits; options page was drawn from stale UI). `git fetch && git log HEAD..origin/main` first.
+- **Saved filters (Triage/Horizons) live in the synced `prefs` table, not the URL.** A `?q=` link is written into the pref, then stripped. e2e: a `page.goto` right after changing it can abort the IDB write; wait for it to land first.
+- Project colors are stored as Todoist color names (`berry_red`…) or `#hex`; resolve with `modules/colors.js` `hex_of`. Tasks carry `project_color` from the view.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { QueryParamProvider } from 'use-query-params'
-import toast, { Toaster } from 'react-hot-toast'
+import toast from 'react-hot-toast'
 import EmptyState from './components/atoms/EmptyState'
 import Page from './components/atoms/Page'
 import { DatabaseZap } from 'lucide-react'
@@ -14,12 +14,11 @@ import Cheatsheet from './components/molecules/Cheatsheet'
 import OpenTask from './components/molecules/OpenTask'
 import QuickAddModal from './components/molecules/QuickAddModal'
 import Welcome from './components/molecules/Welcome'
+import Toasts from './components/molecules/Toasts'
 import { use_task_actions } from './hooks/use_task_actions'
 import { use_shortcuts } from './hooks/use_shortcuts'
 import { dolist } from './modules/dolist'
 import { begin_sync } from './modules/sync'
-
-const TOAST_STYLE = { background: `var(--fg)`, color: `var(--page)`, borderRadius: `999px`, fontSize: `.9rem` }
 
 function Overlays() {
     const { open_id, on_close } = use_task_actions()
@@ -61,7 +60,7 @@ export default function App() {
             </Page> }
         </Shell></StoreProvider>
         <Welcome />
-        <Toaster position="bottom-center" toastOptions={ { style: TOAST_STYLE, duration: 5_000 } } />
+        <Toasts />
         <UpdateBadge />
         <InstallPill />
     </QueryParamProvider>

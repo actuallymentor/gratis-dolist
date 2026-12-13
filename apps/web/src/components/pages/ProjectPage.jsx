@@ -15,6 +15,7 @@ import { use_project_scope } from '../../hooks/use_project_scope'
 import { filter_families, open_families, project_scope, project_tree, subtree_ids } from '../../modules/selectors'
 import { use_family_index } from '../../hooks/use_family_index'
 import { flush } from '../../modules/dolist'
+import { PALETTE, color_name, hex_of } from '../../modules/colors'
 
 const Links = styled.nav`
     display: flex; flex-wrap: wrap; gap: .4rem; margin: -.75rem 0 1.25rem;
@@ -38,6 +39,12 @@ const Edit = styled.form`
     .error { grid-column: 1 / -1; color: var(--bad); font-size: .88rem }
     .note { grid-column: 1 / -1; color: var(--muted); font-size: .85rem }
 
+    /* Color swatches: None + the palette, ~36px targets */
+    .swatches { display: flex; flex-wrap: wrap; gap: .35rem }
+    .swatches button { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 999px; border: 2px solid var(--surface); background: var(--swatch); box-shadow: 0 0 0 1px var(--line) }
+    .swatches button.none { background: var(--page); color: var(--faint); font-size: .8rem }
+    .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg) }
+
     @media ( max-width: 480px ) { grid-template-columns: minmax( 0, 1fr ) }
 `
 
@@ -48,7 +55,7 @@ const REFUSED = {
     missing: `This project no longer exists.`,
 }
 
-// Rename, move under another project (never into its own subtree), or delete with Undo.
+// Rename, recolor, move under another project (never into its own subtree), or delete with Undo.
 // Saves only what you changed, so a rename here never undoes a move made on another device meanwhile
 const ProjectEditor = ( { project, on_done } ) => {
 
@@ -56,8 +63,9 @@ const ProjectEditor = ( { project, on_done } ) => {
     const navigate = useNavigate()
     const projects = use_projects()
     const tasks = use_tasks()
-    const [ initial ] = useState( () => ( { name: project.name, parent_id: project.parent_id || `` } ) )
+    const [ initial ] = useState( () => ( { name: project.name, parent_id: project.parent_id || ``, color: project.color || `` } ) )
     const [ name, set_name ] = useState( initial.name )
+    const [ color, set_color ] = useState( initial.color )
     const [ parent_id, set_parent_id ] = useState( initial.parent_id )
     const [ error, set_error ] = useState( null )
 
@@ -75,6 +83,7 @@ const ProjectEditor = ( { project, on_done } ) => {
         const changes = {
             ...name.trim() !== initial.name && { name },
             ...parent_id !== initial.parent_id && { parent_id: parent_id || null },
+            ...color !== initial.color && { color: color || null },
         }
         const refused = Object.keys( changes ).length ? update_project( store, project.id, changes ) : null
         if( refused ) return set_error( REFUSED[ refused ] )
@@ -110,6 +119,13 @@ const ProjectEditor = ( { project, on_done } ) => {
             <option value="">No parent (top level)</option>
             { parents.map( ( { id, name: label, depth } ) => <option key={ id } value={ id }>{ `\u2003`.repeat( depth ) }{ label }</option> ) }
         </select>
+        <span id="p-color">Color</span>
+        <div className="swatches" role="group" aria-labelledby="p-color">
+            <button type="button" className="none" aria-pressed={ !color } aria-label="No color" title="No color" onClick={ () => set_color( `` ) }>✕</button>
+            { PALETTE.map( swatch => <button key={ swatch } type="button" aria-pressed={ color === swatch } aria-label={ color_name( swatch ) } title={ color_name( swatch ) }
+                style={ { '--swatch': hex_of( swatch ) } } onClick={ () => set_color( swatch ) }
+            /> ) }
+        </div>
         { error && <p className="error" role="alert">{ error }</p> }
         { ( subprojects > 0 || affected > 0 ) && <p className="note">
             Deleting also removes { subprojects > 0 ? `${ subprojects } subproject${ subprojects > 1 ? `s` : `` }` : `no subprojects` };

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
-import { Plus, X } from 'lucide-react'
+import { CornerLeftUp, Plus, X } from 'lucide-react'
 import { is_recurring, parse_quick_add, plain_text } from '@dolist/core'
 import { add_task, delete_task, get_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
@@ -24,7 +24,15 @@ const Panel = styled( Modal )`
     grid-template-rows: auto auto 1fr;
     grid-template-areas: "head tools" "notes side" "subs side";
 
-    > header { grid-area: head; display: flex; align-items: flex-start; gap: .75rem; padding: 1.4rem 1rem 0 1.5rem }
+    > header { grid-area: head; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; padding: 1.4rem 1rem 0 1.5rem }
+    > header .title { flex: 1 }
+
+    /* A subtask names its parent above the title; it opens the parent with this subtask highlighted */
+    > header .parent {
+        all: unset; flex-basis: 100%; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; width: fit-content; flex-grow: 0;
+        margin: -.6rem 0 -.35rem; padding: .3rem 0; font-size: .82rem; color: var(--muted); overflow-wrap: anywhere;
+        &:hover, &:focus-visible { color: var(--fg); text-decoration: underline }
+    }
     > header > button[role="checkbox"] { margin-top: .55rem }
     > header .title { font: 500 1.25rem/1.4 var(--font-head) }
     > header .title:has( input:focus-visible ) { box-shadow: 0 2px 0 -1px var(--accent) }
@@ -53,6 +61,12 @@ const Panel = styled( Modal )`
 
     .subs { grid-area: subs; display: grid; gap: .35rem; align-content: start; padding: 1.25rem 1.5rem 1.5rem }
     .subs h3 { font: 600 .78rem var(--font-body); color: var(--muted); display: flex; justify-content: space-between; margin-bottom: .15rem }
+    /* Came here from a subtask (?from=): that row glows for a moment */
+    .subs [data-flash] > article { animation: flash 2.2s var(--ease) }
+    @keyframes flash {
+        0%, 60% { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-tint); background: color-mix( in srgb, var(--accent) 12%, var(--surface) ) }
+        100% { border-color: var(--line-soft); box-shadow: none; background: var(--surface) }
+    }
     .subs form { display: flex; align-items: center; gap: .6rem; color: var(--faint); padding-left: .1rem }
     .subs form input { all: unset; flex: 1; min-height: 40px; color: var(--fg) }
     .subs form input::placeholder { color: var(--faint) }
@@ -151,7 +165,7 @@ export default function TaskDetail( { task, on_close } ) {
 
     const id = useId()
     const mark_unsaved = use_app_store( state => state.mark_unsaved )
-    const { on_complete, on_open } = use_task_actions()
+    const { on_complete, on_open, from_id } = use_task_actions()
 
     const store = use_store()
     const projects = use_projects()
@@ -168,6 +182,14 @@ export default function TaskDetail( { task, on_close } ) {
     const [ sub_text, set_sub_text ] = useState( `` )
 
     const subtasks = all_tasks.filter( ( { parent_id } ) => parent_id === task.id )
+    const parent = task.parent_id && all_tasks.find( ( { id: other } ) => other === task.parent_id )
+
+    // Opened from a subtask: bring its row into view (the flash itself is CSS, keyed on the row)
+    const subs_ref = useRef( null )
+    useEffect( () => {
+        if( !from_id ) return
+        subs_ref.current?.querySelector( `[data-flash]` )?.scrollIntoView( { block: `nearest`, behavior: `smooth` } )
+    }, [ from_id, task.id ] )
     const save = patch => update_task( store, task.id, patch )
 
     // Shorthand in an edited title is highlighted while typing, then applied and stripped on save
@@ -305,6 +327,9 @@ export default function TaskDetail( { task, on_close } ) {
 
     return <Panel ref={ panel_ref } label={ `Task: ${ plain_text( task.title ) }` } on_close={ on_close } width="48rem">
         <header>
+            { parent && <button type="button" className="parent" title="Open parent task" onClick={ () => on_open( parent, { from: task.id } ) }>
+                <CornerLeftUp size={ 13 } aria-hidden />Part of { plain_text( parent.title ) }
+            </button> }
             <Check $priority={ task.priority } aria-label={ `Complete ${ plain_text( task.title ) }` } onClick={ complete } />
             <ShorthandField className="title" value={ title } spans={ title_highlights } aria-label="Title"
                 onChange={ ( { target: { value } } ) => set_title( value ) }
@@ -345,9 +370,11 @@ export default function TaskDetail( { task, on_close } ) {
             </FieldBox>
         </aside>
 
-        <section className="subs" aria-label="Subtasks">
+        <section className="subs" aria-label="Subtasks" ref={ subs_ref }>
             <h3>Subtasks</h3>
-            { subtasks.map( sub => <TaskCard key={ sub.id } task={ sub } today={ today } on_complete={ on_complete } on_open={ on_open } /> ) }
+            { subtasks.map( sub => <div key={ sub.id } data-flash={ sub.id === from_id ? `` : undefined }>
+                <TaskCard task={ sub } today={ today } on_complete={ on_complete } on_open={ on_open } />
+            </div> ) }
             <form onSubmit={ add_sub }>
                 <Plus size={ 16 } strokeWidth={ 1.5 } aria-hidden />
                 <input value={ sub_text } placeholder="Add subtask" aria-label="Add subtask" onChange={ ( { target: { value } } ) => set_sub_text( value ) } />

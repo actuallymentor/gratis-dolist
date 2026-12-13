@@ -7,6 +7,7 @@
 // completions  `task:occurrence` → at, skipped
 // projects     id → name, color, parent_id, created_at, deleted_at, todoist_id
 // labels       id → name, color, created_at, deleted_at, todoist_id
+// prefs        key → value (synced settings, e.g. `filter-triage` → last filter query)
 // meta         `schema` → version, min_client
 
 export const SCHEMA_VERSION = 1

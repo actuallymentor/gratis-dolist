@@ -6,7 +6,7 @@ import { add } from './ui.js'
 const card = ( page, title ) => page.getByRole( `button`, { name: title, exact: true } )
 const field = page => page.getByRole( `combobox`, { name: `Filter` } )
 
-test( `triage: undated by default; the filter query narrows / widens it and sticks in the URL`, async ( { page } ) => {
+test( `triage: undated by default; the filter query narrows / widens it and is saved (survives reloads)`, async ( { page } ) => {
 
     await page.goto( `/triage` )
     await expect( page.getByRole( `textbox`, { name: `New task` } ) ).toHaveCount( 0 ) // no inline add bar
@@ -37,7 +37,8 @@ test( `triage: undated by default; the filter query narrows / widens it and stic
     await field( page ).fill( `!has:project` )
     await expect( card( page, `Report` ) ).toBeVisible()
     await expect( card( page, `Garden plan` ) ).toHaveCount( 0 )
-    await expect( page ).toHaveURL( /q=%21has%3Aproject|q=!has:project/ ) // written after a typing pause
+    await field( page ).blur() // saved after a typing pause, or on blur
+    await expect( page ).toHaveURL( /\/triage$/ ) // a synced pref, not the URL
 
     await page.reload()
     await expect( page.getByRole( `button`, { name: `Edit filter !has:project` } ) ).toBeVisible()
@@ -57,7 +58,8 @@ test( `triage: undated by default; the filter query narrows / widens it and stic
 
     // Links from the old toggles still mean what they said
     await page.goto( `/triage?no_date=0&no_project=1` )
-    await expect( page ).toHaveURL( /q=/ )
+    await expect( page ).toHaveURL( /\/triage$/ ) // adopted as the saved filter, then dropped from the URL
+    await expect( page.getByRole( `button`, { name: `Edit filter !has:deadline !has:project` } ) ).toBeVisible()
     await expect( card( page, `Dentist` ) ).toBeVisible()
     await expect( card( page, `Garden plan` ) ).toHaveCount( 0 )
     await expect( card( page, `Report` ) ).toHaveCount( 0 )

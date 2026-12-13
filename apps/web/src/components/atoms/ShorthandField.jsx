@@ -1,4 +1,6 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
+import { use_projects } from '@dolist/store/react'
+import { hex_of } from '../../modules/colors'
 import styled from 'styled-components'
 
 // Font comes from the parent: the input and its highlight overlay inherit it, so they always line up
@@ -15,6 +17,7 @@ const Field = styled.div`
     .hl mark { background: none; color: var(--accent-strong) }
     .hl mark[data-unknown] { color: var(--muted); text-decoration: underline dotted }
     .hl mark[data-type="not"] { color: var(--bad) }
+    .hl mark[data-color] { background: color-mix( in srgb, var(--project) 18%, transparent ); color: var(--fg); border-radius: 3px; box-shadow: 0 0 0 1px color-mix( in srgb, var(--project) 18%, transparent ) }
     /* Colour, background and underline only: weight or spacing would drift the overlay off the input */
     .hl mark[data-type="op"] { color: var(--fg); background: var(--sunk); border-radius: 3px }
     .hl mark[data-type="paren"] { color: var(--muted) }
@@ -46,6 +49,15 @@ export const segments_of = ( text, spans ) => {
  */
 export default function ShorthandField( { ref, value, spans, className, onScroll, onKeyUp, ...input_props } ) {
 
+    // A recognised #project is tinted in its color (spans carry the matched project's id)
+    const projects = use_projects()
+    const color_of = useMemo( () => new Map( projects.filter( ( { color } ) => hex_of( color ) ).map( ( { id, color } ) => [ id, hex_of( color ) ] ) ), [ projects ] )
+    const tint_of = span => span.type === `project` && !span.unknown ? color_of.get( span.id ) : undefined
+    const tint_props = span => {
+        const tint = tint_of( span )
+        return tint ? { 'data-color': ``, style: { '--project': tint } } : {}
+    }
+
     const own_ref = useRef( null )
     const input_ref = ref ?? own_ref
     const hl_ref = useRef( null )
@@ -60,7 +72,7 @@ export default function ShorthandField( { ref, value, spans, className, onScroll
     return <Field className={ className }>
         <div className="hl" ref={ hl_ref } aria-hidden>
             { segments_of( value, spans ).map( ( { text, span }, index ) => span
-                ? <mark key={ index } data-type={ span.type } data-unknown={ span.unknown || undefined }>{ text }</mark>
+                ? <mark key={ index } data-type={ span.type } data-unknown={ span.unknown || undefined } { ...tint_props( span ) }>{ text }</mark>
                 : <span key={ index }>{ text }</span> ) }
         </div>
         <input ref={ input_ref } value={ value } onScroll={ sync_scroll } onKeyUp={ sync_scroll } autoComplete="off" { ...input_props } />

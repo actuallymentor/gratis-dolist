@@ -58,9 +58,12 @@ test( `subtasks fold into the parent card; a dated one moves the family to Horiz
     await expect( page.getByRole( `menu`, { name: `Move Plan offsite` } ) ).toBeVisible()
     await page.keyboard.press( `Escape` )
 
-    // A filter matching only the subtask shows it on its own, with a breadcrumb
+    // A filter matching only the subtask shows it on its own, with a breadcrumb (a ?q= link becomes the saved filter; clear it after)
     await page.goto( `/horizons?q=venue` )
     await expect( card_of( page, `Book venue` ).getByRole( `button`, { name: `Plan offsite` } ) ).toBeVisible()
+    await page.getByRole( `button`, { name: `Clear` } ).click()
+    await expect( page.getByRole( `button`, { name: `Edit filter venue` } ) ).toHaveCount( 0 )
+    await page.waitForTimeout( 500 ) // let the cleared pref reach disk before the full-page goto below
 
     // Search lists the subtask on its own, with a breadcrumb that opens the parent
     await page.goto( `/search?q=venue` )
@@ -68,6 +71,7 @@ test( `subtasks fold into the parent card; a dated one moves the family to Horiz
     await expect( crumb ).toBeVisible()
     await crumb.click()
     await expect( page.getByRole( `dialog`, { name: /Task: Plan offsite/ } ) ).toBeVisible()
+    await expect( page.getByRole( `region`, { name: `Subtasks` } ).locator( `[data-flash]` ) ).toContainText( `Book venue` ) // the subtask you came from glows
     await page.keyboard.press( `Escape` )
 
     // Completing the parent finishes its subtasks: none pop up as loose cards

@@ -1,9 +1,11 @@
 import { memo } from 'react'
+import { Link } from 'react-router'
 import styled from 'styled-components'
 import { ArrowRightLeft, CalendarDays, ChevronRight, Clock, CornerDownRight, CornerLeftUp, Flag, Hash, Repeat, Tag } from 'lucide-react'
 import { plain_text, resolve_date_label } from '@dolist/core'
 import Check from '../atoms/Check'
 import RichText from '../atoms/RichText'
+import { hex_of } from '../../modules/colors'
 
 const Card = styled.article`
     position: relative;
@@ -35,6 +37,16 @@ const Card = styled.article`
     .meta span { display: inline-flex; align-items: center; gap: .22rem }
     .late { color: var(--bad) }
     .deadline svg { color: var(--bad) }
+
+    /* Project: a link to its task list; colored projects read as a soft tinted chip */
+    .meta .project {
+        display: inline-flex; align-items: center; gap: .22rem; color: inherit; text-decoration: none; border-radius: 999px;
+        padding: .3rem .4rem; margin: -.3rem -.4rem; /* ~28px target, same footprint */
+        &:hover, &:focus-visible { color: var(--fg); text-decoration: underline }
+        &[data-color] { background: color-mix( in srgb, var(--project) 16%, transparent ); color: var(--fg); padding: .05rem .5rem; margin: -.05rem 0 }
+        &[data-color]:hover, &[data-color]:focus-visible { background: color-mix( in srgb, var(--project) 26%, transparent ); text-decoration: none }
+        &[data-color] svg { color: var(--project) }
+    }
 
     /* Family: breadcrumb to a parent shown elsewhere, the subtask that dated this card, the fold toggle */
     .crumb {
@@ -69,7 +81,8 @@ const Card = styled.article`
  */
 function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open, on_move, on_drag_start, parent, cause, done_count = 0, total_count = 0, open, on_toggle, hide_project } ) {
 
-    const { priority, scheduled, deadline, deadline_time, time, labels = [], project, recur } = task
+    const { priority, scheduled, deadline, deadline_time, time, labels = [], project, project_id, project_color, recur } = task
+    const tint = hex_of( project_color )
     const late = scheduled && scheduled < today
     const cause_date = cause && [ cause.scheduled, cause.deadline ].filter( Boolean ).sort()[ 0 ]
     const title = plain_text( task.title )
@@ -83,7 +96,7 @@ function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open
     }
 
     return <Card data-leaving={ leaving || undefined } draggable={ draggable || undefined } onDragStart={ on_drag_start } data-task-id={ task.id } data-crumb={ parent ? `` : undefined }>
-        { parent && <button className="crumb" title="Open parent task" onClick={ () => on_open?.( parent ) }><CornerLeftUp size={ 12 } aria-hidden />{ plain_text( parent.title ) }</button> }
+        { parent && <button className="crumb" title="Open parent task" onClick={ () => on_open?.( parent, { from: task.id } ) }><CornerLeftUp size={ 12 } aria-hidden />{ plain_text( parent.title ) }</button> }
         <Check $priority={ priority } $done={ done } aria-label={ `Complete ${ title }` } onClick={ () => on_complete?.( task ) } />
         <div className="title" role="button" tabIndex={ 0 } onClick={ open_task } onKeyDown={ on_title_key }><RichText text={ task.title } /></div>
         { on_move ? <button className="move" aria-label={ `Move ${ title }` } title="Move (M)" onClick={ () => on_move( task ) }><ArrowRightLeft size={ 16 } strokeWidth={ 1.5 } /></button> : <span /> }
@@ -99,7 +112,9 @@ function TaskCard( { task, today, done, leaving, draggable, on_complete, on_open
             { time && <span><Clock size={ 12 } aria-hidden />{ time }</span> }
             { deadline && <span className="deadline" title="Deadline"><Flag size={ 12 } aria-hidden />{ resolve_date_label( deadline, today ) }{ deadline_time && ` ${ deadline_time }` }</span> }
             { recur && <span title="Repeats"><Repeat size={ 12 } aria-label="Repeats" /></span> }
-            { project && !hide_project && <span><Hash size={ 12 } aria-hidden />{ project }</span> }
+            { project && !hide_project && <Link className="project" to={ `/projects/${ project_id }` } draggable={ false } title={ `Open project ${ project }` }
+                data-color={ tint ? `` : undefined } style={ tint ? { '--project': tint } : undefined }
+            ><Hash size={ 12 } aria-hidden />{ project }</Link> }
             { labels.map( label => <span key={ label }><Tag size={ 12 } aria-hidden />{ label }</span> ) }
         </div>
     </Card>

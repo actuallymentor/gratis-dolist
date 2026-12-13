@@ -2,7 +2,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { StringParam, useQueryParam, withDefault } from 'use-query-params'
 import { compile_search } from '@dolist/core'
-import { use_labels, use_projects } from '@dolist/store/react'
+import { set_pref } from '@dolist/store'
+import { use_labels, use_pref, use_projects, use_store } from '@dolist/store/react'
 import { use_today } from './use_today'
 import { use_app_store } from '../stores/app'
 
@@ -20,16 +21,44 @@ const safe_compile = ( query, ctx ) => {
 }
 
 /**
+ * A saved view's query: the synced `filter-<view>` pref (latest write on any device wins), else the view's default.
+ * A link that carries ?q= is adopted into the pref once, then dropped from the URL, so the pref stays the one source.
+ * Same shape as useQueryParam: [ value, set( value | undefined ) ], undefined = back to the default.
+ */
+const use_saved_query = ( view, fallback ) => {
+
+    const store = use_store()
+    const key = view ? `filter-${ view }` : null
+    const saved = use_pref( key ?? `` )
+    const [ linked, set_linked ] = useQueryParam( `q`, StringParam )
+
+    useEffect( () => {
+        if( !key || linked === undefined || linked === null ) return
+        set_pref( store, key, linked.trim() === fallback ? null : linked )
+        set_linked( undefined, `replaceIn` )
+    }, [ key, linked, fallback, store, set_linked ] )
+
+    const value = linked ?? saved ?? fallback
+    const set = next => set_pref( store, key, next === undefined ? null : next )
+    return [ value, set ]
+}
+
+/**
  * A view's shorthand filter, kept in the URL (?q=) so filtered views survive reloads and links.
  * The view's default query is left out of the URL; clearing it to nothing writes `?q=`.
+ * Saved views (Triage, Horizons) keep it in a synced pref instead: the last filter set on any device is the one shown.
  * @param {string} [fallback] - the view's default query (Triage: `!has:due !has:deadline`)
+ * @param {{ save?: string }} [options] - save = view name for the synced pref (`filter-<save>`); omit for URL-only views
  * @returns {{ q: string, set_q: Function, commit: Function, fallback: string, differs: boolean, search: object, settled: object, fn: Function, open: boolean, set_open: Function }}
  *   search = compile_search of what's typed (highlights, count); settled = the same, deferred so typing never waits on the list (fn = settled.fn);
  *   commit = write a pending edit to the URL now (field blur)
  */
-export const use_filter = ( fallback = `` ) => {
+export const use_filter = ( fallback = ``, { save } = {} ) => {
 
-    const [ param, set_param ] = useQueryParam( `q`, withDefault( StringParam, fallback ) )
+    // Both hooks always run (hook order); the view picks its source
+    const url = useQueryParam( `q`, withDefault( StringParam, fallback ) )
+    const saved = use_saved_query( save, fallback )
+    const [ param, set_param ] = save ? saved : url
     const projects = use_projects()
     const labels = use_labels()
     const today = use_today()

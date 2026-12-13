@@ -16,6 +16,7 @@ const ROWS = [
         [ `has:due`, `Has a scheduled date (has:date works too)` ],
         [ `has:deadline`, `Has a deadline` ],
         [ `has:label · has:time · has:notes`, `Has labels · a time · notes` ],
+        [ `has:parent`, `Is a subtask (!has:parent = top-level tasks only)` ],
     ] ],
     [ `Not`, [
         [ `!#work`, `Everything outside Work` ],

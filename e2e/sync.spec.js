@@ -48,6 +48,35 @@ test( `two browsers sync, including offline edits on both sides`, async ( { brow
     }
 } )
 
+test( `the last Triage filter set on one device is the one every device shows, across reloads`, async ( { browser } ) => {
+    const { a, b } = await two_devices( browser )
+    const field = page => page.getByRole( `combobox`, { name: `Filter` } )
+    const open_filter = async page => {
+        await page.goto( `/triage` )
+        await expect( page.getByRole( `heading`, { name: `Triage` } ) ).toBeVisible()
+        if( !await field( page ).isVisible() ) await page.getByRole( `button`, { name: /^Filter/ } ).click()
+    }
+
+    // A narrows Triage; the URL stays clean (the filter lives in synced prefs)
+    await open_filter( a.page )
+    await field( a.page ).fill( `!has:due` )
+    await field( a.page ).blur()
+    await expect( a.page ).toHaveURL( /\/triage$/ )
+
+    // B (already open elsewhere) shows it, and keeps it after a reload
+    await open_filter( b.page )
+    await expect( field( b.page ) ).toHaveValue( /^!has:due\s*$/ )
+    await b.page.reload()
+    await open_filter( b.page )
+    await expect( field( b.page ) ).toHaveValue( /^!has:due\s*$/ )
+
+    // B changes it last: A follows
+    await field( b.page ).fill( `has:project` )
+    await field( b.page ).blur()
+    await open_filter( a.page )
+    await expect( field( a.page ) ).toHaveValue( /^has:project\s*$/ )
+} )
+
 test( `a revoked device drops within seconds and keeps its tasks`, async ( { browser } ) => {
     const { a, b } = await two_devices( browser )
 

@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { use_labels, use_projects } from '@dolist/store/react'
 import { use_app_store } from '../../stores/app'
 import { project_tree, visible_tree } from '../../modules/selectors'
+import { hex_of } from '../../modules/colors'
 import { move_item } from '../../modules/sidebar'
 import { format_combo } from '../../modules/keymap'
 import { use_collapsed } from '../../hooks/use_collapsed'
@@ -43,6 +44,10 @@ const Nav = styled.nav`
     .row { position: relative; display: flex; flex-direction: column }
     a.sub { min-height: 36px; font-size: .9rem; padding-left: calc( 2.6rem + var(--depth) * .9rem ) }
     a.sub span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+
+    /* Project color: a filled dot; uncolored projects keep a faint ring so names stay aligned */
+    a.sub .dot { flex: none; width: 8px; height: 8px; margin-right: -.3rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line) }
+    a.sub .dot[data-color] { background: var(--project); box-shadow: none }
     .fold {
         position: absolute; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
         border: 0; border-radius: var(--radius-sm); background: none; color: var(--faint); cursor: pointer;
@@ -185,6 +190,7 @@ export default function Shell( { children } ) {
             </div>
             { rows.map( row => <div key={ row.id } className="row sub-row desktop-only" style={ { '--depth': row.depth } }>
                 <NavLink to={ `${ to }/${ row.id }` } className="sub" aria-label={ `${ label }: ${ row.path }` } title={ row.path } draggable={ false }>
+                    { tree === `projects` && <i className="dot" aria-hidden data-color={ hex_of( row.color ) ? `` : undefined } style={ { '--project': hex_of( row.color ) } } /> }
                     <span>{ tree === `labels` ? `@${ row.name }` : row.name }</span>
                 </NavLink>
                 { row.has_children && <Fold open={ !collapsed.has( `${ to }/${ row.id }` ) } name={ `${ label }: ${ row.path }` }

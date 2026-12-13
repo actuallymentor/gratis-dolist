@@ -64,6 +64,13 @@ describe( `compile_search`, () => {
         expect( find( `has:nonsense` ) ).toHaveLength( tasks.length ) // half-typed / unknown field: no constraint yet
     } )
 
+    it( `has:parent = subtasks, !has:parent = top-level`, () => {
+        const family = [ { id: `p`, title: `File taxes` }, { id: `k`, title: `Collect receipts`, parent_id: `p` } ]
+        const run = query => family.filter( compile_search( query, { today, projects, labels } ).fn ).map( ( { id } ) => id )
+        expect( run( `has:parent` ) ).toEqual( [ `k` ] )
+        expect( run( `!has:parent` ) ).toEqual( [ `p` ] )
+    } )
+
     it( `!#project, !@label, !recurring, !word`, () => {
         expect( find( `!#work has:project` ) ).toEqual( [ `e` ] )
         expect( find( `@sensitive !@call` ) ).toEqual( [ `c`, `d`, `f` ] )

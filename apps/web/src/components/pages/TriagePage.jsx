@@ -28,7 +28,7 @@ export default function TriagePage() {
     const tasks = use_tasks()
     const index = use_family_index()
     const { today, on_complete, on_open } = use_task_actions()
-    const filter = use_filter( TRIAGE_QUERY )
+    const filter = use_filter( TRIAGE_QUERY, { save: `triage` } )
 
     const [ params, set_params ] = useSearchParams()
     useEffect( () => {

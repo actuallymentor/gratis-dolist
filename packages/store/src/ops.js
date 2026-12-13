@@ -395,7 +395,7 @@ const subtree_of = ( store, id ) => project_subtree( get_projects( store ), id )
  * @param {{ name?: string, parent_id?: string|null }} fields
  * @returns {null|`missing`|`name`|`cycle`|`taken`} null = saved
  */
-export const update_project = ( store, id, { name, parent_id } = {} ) => {
+export const update_project = ( store, id, { name, parent_id, color } = {} ) => {
 
     if( !store.hasRow( `projects`, id ) ) return `missing`
     const clean = name === undefined ? undefined : clean_name( name ).replaceAll( `/`, ` ` ).trim()
@@ -412,6 +412,8 @@ export const update_project = ( store, id, { name, parent_id } = {} ) => {
         if( clean !== undefined ) store.setCell( `projects`, id, `name`, clean )
         if( parent_id === null ) store.delCell( `projects`, id, `parent_id` )
         else if( parent_id !== undefined ) store.setCell( `projects`, id, `parent_id`, parent_id )
+        if( color === null || color === `` ) store.delCell( `projects`, id, `color` )
+        else if( color !== undefined ) store.setCell( `projects`, id, `color`, color )
     } )
     return null
 }
@@ -440,3 +442,27 @@ export const delete_project = ( store, id ) => {
 export const restore_project = ( store, ids ) => store.transaction( () => ids
     .filter( id => store.hasRow( `projects`, id ) )
     .forEach( id => store.delCell( `projects`, id, `deleted_at` ) ) )
+
+
+/* ///////////////////////////////
+// Preferences (synced: every device sees the latest write)
+// /////////////////////////////*/
+
+/**
+ * Saves one synced preference (e.g. a view's filter query). Empty string is a real value; null/undefined clears it.
+ * @param {Object} store
+ * @param {string} key - row id in `prefs`, e.g. `filter-triage`
+ * @param {string|null|undefined} value
+ */
+export const set_pref = ( store, key, value ) => {
+    if( value === null || value === undefined ) store.delRow( `prefs`, key )
+    else store.setCell( `prefs`, key, `value`, `${ value }` )
+}
+
+/**
+ * Reads one synced preference.
+ * @param {Object} store
+ * @param {string} key
+ * @returns {string|undefined}
+ */
+export const get_pref = ( store, key ) => store.getCell( `prefs`, key, `value` )

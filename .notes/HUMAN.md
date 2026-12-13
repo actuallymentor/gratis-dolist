@@ -42,3 +42,8 @@
 - Options page: https://claude.ai/artifact/NiSF6PGxL1kjcJUC6APdQg (slug afd8f685-1f9b-4fb8-bef7-15f8f7e53ecd). Picks live in db doc `prefs/choices` ({answers, views, notes}); read with db_get before implementing.
 - Questions: family (card shape), cause (child-triggered marker), lane (Horizons placement), triage (No date inherit?), drag, alone (child-without-parent marker), depth, views (which views group).
 - 2026-12-08 families follow-up: completing a parent now completes its open subtasks (Undo reopens them). Known gaps left on purpose: a subtask filed in another project still dates its parent on a project-scoped board; a recurring parent's subtasks keep their old dates after each occurrence (can pin the card overdue).
+
+## 2026-12-13 — Colors/links/toasts/Triage: picks implemented
+- Babysit artifact 4b64e4bcc7e4aed9c3400f85d187f423; user pasted picks: tinted chip · color in sidebar + #project highlight · grey until picked · project link → task list · parent link opens parent + flash · toasts top-right (phones top) · newest 3 · has:parent in Triage + Search · Triage filter parity with Horizons filter (no project scope) · extra: subtask count.
+- Page was drawn from a stale branch (28 commits behind main); main already had filter bar/families. Lesson: fetch origin first.
+- Calls made: uncolored projects show a faint ring in the sidebar (keeps names aligned); toasts count errors outside the 3-limit; one saved Horizons filter shared by every project board.

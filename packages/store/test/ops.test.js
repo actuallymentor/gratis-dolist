@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
     add_label, add_project, add_task, ensure_project, update_project, delete_project, restore_project, rename_label, delete_label, restore_label, find_label, complete_task, completed_history, create_dolist_store, delete_task,
-    get_labels, get_projects, get_task, get_tasks, restore_task, search_tasks, set_labels, uncomplete_task, update_task,
+    get_labels, get_projects, get_task, get_tasks, restore_task, search_tasks, set_labels, uncomplete_task, update_task, set_pref, get_pref,
 } from '../src/index.js'
 
 // Memory store with a controllable clock
@@ -251,6 +251,18 @@ describe( `ensure_project`, () => {
 
 describe( `project CRUD`, () => {
 
+    it( `sets and clears a color; tasks carry it as project_color`, () => {
+        const { store } = make()
+        const work = ensure_project( store, `Work` )
+        const id = add_task( store, { title: `Plan`, project_id: work } )
+        expect( get_task( store, id ) ).not.toHaveProperty( `project_color` )
+        expect( update_project( store, work, { color: `blue` } ) ).toBeNull()
+        expect( get_task( store, id ) ).toMatchObject( { project: `Work`, project_color: `blue` } )
+        expect( update_project( store, work, { color: null } ) ).toBeNull()
+        expect( store.getCell( `projects`, work, `color` ) ).toBeUndefined()
+        expect( get_task( store, id ) ).not.toHaveProperty( `project_color` )
+    } )
+
     it( `renames and moves, refusing empty names and moves into its own subtree`, () => {
         const { store } = make()
         const clients = ensure_project( store, `Work/Clients` )
@@ -338,4 +350,18 @@ describe( `project loops (merged offline moves)`, () => {
         expect( get_projects( store ).map( ( { id } ) => id ) ).toEqual( [ root ] )
     } )
 
+} )
+
+describe( `prefs`, () => {
+
+    it( `stores strings (empty included), clears on null`, () => {
+        const { store } = make()
+        expect( get_pref( store, `filter-triage` ) ).toBeUndefined()
+        set_pref( store, `filter-triage`, `#home` )
+        expect( get_pref( store, `filter-triage` ) ).toBe( `#home` )
+        set_pref( store, `filter-triage`, `` )
+        expect( get_pref( store, `filter-triage` ) ).toBe( `` )
+        set_pref( store, `filter-triage`, null )
+        expect( get_pref( store, `filter-triage` ) ).toBeUndefined()
+    } )
 } )

@@ -4,6 +4,7 @@
 
 import { createContext, createElement, useContext, useMemo, useSyncExternalStore } from 'react'
 import { get_labels, get_projects, get_tasks, subscribe, version_of } from './view.js'
+import { get_pref } from './ops.js'
 
 const StoreContext = createContext( null )
 
@@ -67,4 +68,17 @@ export const use_labels = () => {
     // version is the change signal; memo skips recomputing on unrelated renders
     const version = use_version( store, `labels` )
     return useMemo( () => get_labels( store ), [ store, version ] )
+}
+
+/**
+ * One live synced preference (see set_pref): re-renders when any device changes it.
+ * @param {string} key
+ * @returns {string|undefined}
+ */
+export const use_pref = key => {
+    const store = use_store()
+
+    // version is the change signal; memo skips re-reading on unrelated renders
+    const version = use_version( store, `prefs` )
+    return useMemo( () => get_pref( store, key ), [ store, version, key ] )
 }

@@ -84,8 +84,9 @@ export default function HorizonsPage() {
     const in_scope = useMemo( () => project_id && !ids ? [] : tasks.filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
     const scoped = useMemo( () => open_families( index, in_scope ), [ index, in_scope ] )
 
-    // Shorthand filter (?q=) narrows the board (members first, then family dates); lanes and moves are unchanged
-    const filter = use_filter()
+    // Shorthand filter narrows the board (members first, then family dates); lanes and moves are unchanged.
+    // Saved + synced: the last filter set on any device applies to every Horizons board
+    const filter = use_filter( ``, { save: `horizons` } )
     const filtered = useMemo( () => filter_families( index, in_scope, filter.fn ), [ index, in_scope, filter.fn ] )
     const entry_of = useMemo( () => new Map( filtered.map( entry => [ entry.task.id, entry ] ) ), [ filtered ] )
 

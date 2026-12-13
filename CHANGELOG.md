@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-13
+
+### Added
+- project colors: pick one of 14 swatches (or none) in the project's Edit form; Todoist imports keep theirs
+- colored projects show as a tinted `#Project` chip on task cards, a dot in the sidebar trees, and a tint on a recognised `#project` while typing (quick add, filter, Search, title edits)
+- the project chip on a task opens that project's task list
+- subtask breadcrumb opens the parent with that subtask briefly highlighted; a subtask's detail shows "Part of …" above its title
+- `has:parent` filter term (`!has:parent` = top-level only), in autocomplete, help and a Subtask row in the filter controls
+- Triage and Horizons remember their last filter: saved in your synced data, so it survives reloads and follows you to every device (the newest change wins). A `?q=` link becomes the saved filter
+
+### Changed
+- toasts sit top right (top center on phones), at most 3 at once (newest win); each has × and can be swiped sideways to dismiss
+
 ## 2026-12-10
 
 ### Fixed

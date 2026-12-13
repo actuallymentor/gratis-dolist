@@ -115,6 +115,7 @@ const ROWS = [
     [ `has:project`, `Project`, [ `Has`, `Lacks` ] ],
     [ `has:label`, `Labels`, [ `Has`, `Lacks` ] ],
     [ `recurring`, `Repeats`, [ `Yes`, `No` ] ],
+    [ `has:parent`, `Subtask`, [ `Yes`, `No` ] ],
 ]
 
 // Keys above the phone keyboard: # and @ are deep in iOS's layers

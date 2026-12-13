@@ -1,7 +1,7 @@
 // Search = quick-add shorthand read as a query (same grammar, same highlights):
 //   #project (incl. subprojects) · @label (each required) · p1 p2 (any of) · tomorrow / next week (scheduled or deadline in that day/period)
 //   by fri / by tom 16 (deadline on or before) · at 9 (that time) · every … / recurring (repeats) · anything left = words in title + notes
-// Filter-only terms on top: has:project · has:due (has:date) · has:deadline · has:label · has:time · has:notes
+// Filter-only terms on top: has:project · has:due (has:date) · has:deadline · has:label · has:time · has:notes · has:parent (is a subtask)
 // `!` before any term flips it: !#work · !has:deadline · !recurring · !p1 / !!1 (a bare !1 is quick add's priority 1)
 // Combining: `and` / `&&`, `or` / `||`, ( groups ), !( negated group ). Within a run of terms a space still means and.
 // Explicit by design (errors are flagged, then read leniently): groups need an operator between them, and mixing and with or
@@ -100,6 +100,7 @@ export const HAS_FIELDS = {
     labels: task => !!task.labels?.length,
     time: task => !!( task.time || task.deadline_time ),
     notes: task => !!`${ task.notes ?? `` }`.trim(),
+    parent: task => !!task.parent_id,
 }
 
 // Filter-only terms, whole tokens: has:x or recurring, negated by an odd number of !

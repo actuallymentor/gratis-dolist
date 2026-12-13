@@ -30,7 +30,7 @@ const by_name = ( a, b ) => a.name.localeCompare( b.name )
 const is_live = ( store, table, id ) => store.hasRow( table, id ) && !store.getCell( table, id, `deleted_at` )
 
 // Which table changes bump which version (what each hook subscribes to)
-const VERSION_KEYS = { tasks: [ `tasks` ], task_labels: [ `tasks` ], completions: [ `tasks` ], projects: [ `tasks`, `projects` ], labels: [ `tasks`, `labels` ] }
+const VERSION_KEYS = { tasks: [ `tasks` ], task_labels: [ `tasks` ], completions: [ `tasks` ], projects: [ `tasks`, `projects` ], labels: [ `tasks`, `labels` ], prefs: [ `prefs` ] }
 
 
 /* ///////////////////////////////
@@ -40,7 +40,7 @@ const VERSION_KEYS = { tasks: [ `tasks` ], task_labels: [ `tasks` ], completions
 const create_view = store => {
 
     const view = {
-        versions: { tasks: 0, projects: 0, labels: 0 },
+        versions: { tasks: 0, projects: 0, labels: 0, prefs: 0 },
         touched: new Set(),
         subscribers: new Set(),
         tasks: new Map(),
@@ -97,6 +97,7 @@ const create_view = store => {
             touch( table )
             view.stale_all = true
         } ) ),
+        store.addTableListener( `prefs`, () => touch( `prefs` ) ),
 
         // Notify once per transaction, not per row
         store.addDidFinishTransactionListener( () => {
@@ -137,7 +138,7 @@ export const subscribe = ( store, notify ) => {
 }
 
 /**
- * Monotonic change counter for `tasks` (incl. labels/completions/project names), `projects` or `labels`.
+ * Monotonic change counter for `tasks` (incl. labels/completions/project names), `projects`, `labels` or `prefs`.
  * @param {Object} store
  * @param {`tasks`|`projects`|`labels`} [key]
  * @returns {number}
@@ -177,8 +178,9 @@ const build_task = ( store, view, id ) => {
     const has_project = cells.project_id && is_live( store, `projects`, cells.project_id )
     if( !has_project ) delete cells.project_id
     const project = has_project ? store.getCell( `projects`, cells.project_id, `name` ) : undefined
+    const project_color = has_project ? store.getCell( `projects`, cells.project_id, `color` ) : undefined
 
-    const task = { id, ...cells, labels, project }
+    const task = { id, ...cells, labels, project, ...project_color && { project_color } }
     if( recur === undefined ) return task
 
     // Recurring: completions per occurrence, oldest first

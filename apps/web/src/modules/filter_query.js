@@ -62,6 +62,7 @@ export const HAS_TERMS = [
     [ `has:label`, `Has labels`, `No labels` ],
     [ `has:time`, `Has a time`, `No time` ],
     [ `has:notes`, `Has notes`, `No notes` ],
+    [ `has:parent`, `Is a subtask`, `Not a subtask` ],
 ]
 
 const OTHER_TERMS = [
