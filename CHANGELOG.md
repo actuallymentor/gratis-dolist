@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-21
+
+### Added
+- Horizons lanes each have their own filter (funnel icon in the lane header), e.g. `!#reference` on Someday; it narrows the lane after the board filter and is saved to your synced data
+
+### Changed
+- project, label and Search filters are now saved too (per project / per label / last search): they survive reloads and follow your account to every device, like Triage and Horizons. A `?q=` link becomes the saved filter
+
 ## 2026-12-13
 
 ### Added

@@ -12,13 +12,13 @@ import { use_family_index } from '../../hooks/use_family_index'
 
 /**
  * Search = the filter bar, always open, over every open task (subtasks too): `#work by fri`, `tomorrow p2`, `!has:deadline`;
- * other words search title + notes. The query lives in the URL (?q=): shareable, survives reloads.
+ * other words search title + notes. The last search is saved to the account (synced pref); a ?q= link is adopted into it.
  */
 export default function SearchPage() {
 
     const tasks = use_tasks()
     const { today, on_complete, on_open } = use_task_actions()
-    const filter = use_filter()
+    const filter = use_filter( ``, { save: `search` } ) // the last search, synced
     const { settled, q } = filter
 
     // Completed ones live in Completed (with Reopen). Each match on its own: subtasks carry a breadcrumb to their parent

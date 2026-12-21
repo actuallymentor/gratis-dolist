@@ -86,7 +86,7 @@ export default function LabelPage() {
     const { today, on_complete, on_open } = use_task_actions()
     const [ editing, set_editing ] = useState( false )
     const label = labels.find( row => row.id === id )
-    const filter = use_filter()
+    const filter = use_filter( ``, { save: `label-${ id }` } ) // per label, synced
     const index = use_family_index()
     const all = useMemo( () => label ? label_tasks( index, tasks, label.name ) : [], [ index, tasks, label ] )
     const shown = useMemo( () => all.filter( ( { task } ) => filter.fn( task ) ), [ all, filter.fn ] )

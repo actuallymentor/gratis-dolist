@@ -26,7 +26,7 @@ const safe_compile = ( query, ctx ) => {
  * A link that carries ?q= is adopted into the pref once, then dropped from the URL, so the pref stays the one source.
  * Same shape as useQueryParam: [ value, set( value | undefined ) ], undefined = back to the default.
  */
-const use_saved_query = ( view, fallback ) => {
+const use_saved_query = ( view, fallback, link = true ) => {
 
     const store = use_store()
     const key = view ? `filter-${ view }` : null
@@ -44,31 +44,33 @@ const use_saved_query = ( view, fallback ) => {
     // A ?q= link becomes the saved filter, and leaves the URL in the same pass: the pref is the one source from here,
     // and nothing async can later strip a query off whatever page comes next
     useEffect( () => {
-        if( !key || linked === undefined || linked === null ) return
+        if( !link || !key || linked === undefined || linked === null ) return
         write( linked.trim() === fallback ? fallback : linked )
         set_linked( undefined, `replaceIn` )
     }, [ key, linked ] ) // once per link
 
-    const value = linked ?? saved ?? fallback
+    const value = ( link ? linked : null ) ?? saved ?? fallback
     const set = next => write( next === undefined ? fallback : next )
     return [ value, set ]
 }
 
 /**
- * A view's shorthand filter, kept in the URL (?q=) so filtered views survive reloads and links.
- * The view's default query is left out of the URL; clearing it to nothing writes `?q=`.
- * Saved views (Triage, Horizons) keep it in a synced pref instead: the last filter set on any device is the one shown.
+ * A view's shorthand filter. Saved views keep it in a synced pref (`filter-<save>`): it survives reloads and follows
+ * the account across devices, the last filter set anywhere wins. Without `save` it lives in the URL (?q=) only.
  * @param {string} [fallback] - the view's default query (Triage: `!has:due !has:deadline`)
- * @param {{ save?: string }} [options] - save = view name for the synced pref (`filter-<save>`); omit for URL-only views
+ * @param {{ save?: string, link?: boolean, local?: boolean }} [options]
+ *   save = pref name (`triage`, `project-<id>`, `horizons-outside`…); a save key change commits the old key's draft, then shows the new one.
+ *   link = adopt a ?q= link into the pref (default on; off for secondary filters like a Horizons lane).
+ *   local = own open/closed state instead of the page-wide one the F key toggles
  * @returns {{ q: string, set_q: Function, commit: Function, fallback: string, differs: boolean, search: object, settled: object, fn: Function, open: boolean, set_open: Function }}
  *   search = compile_search of what's typed (highlights, count); settled = the same, deferred so typing never waits on the list (fn = settled.fn);
  *   commit = write a pending edit to the URL now (field blur)
  */
-export const use_filter = ( fallback = ``, { save } = {} ) => {
+export const use_filter = ( fallback = ``, { save, link = true, local = false } = {} ) => {
 
     // Both hooks always run (hook order); the view picks its source
     const url = useQueryParam( `q`, withDefault( StringParam, fallback ) )
-    const saved = use_saved_query( save, fallback )
+    const saved = use_saved_query( save, fallback, link )
     const [ param, set_param ] = save ? saved : url
     const projects = use_projects()
     const labels = use_labels()
@@ -147,13 +149,17 @@ export const use_filter = ( fallback = ``, { save } = {} ) => {
     const deferred = useDeferredValue( q )
     const settled = useMemo( () => safe_compile( deferred, ctx ), [ deferred, ctx ] )
 
-    // Expanded state is global (F key works from anywhere) but each view starts calm
-    const open = use_app_store( state => state.filter_open )
-    const set_open = use_app_store( state => state.set_filter_open )
+    // Expanded state is global (F key works from anywhere) but each view starts calm; local filters keep their own
+    const page_open = use_app_store( state => state.filter_open )
+    const set_page_open = use_app_store( state => state.set_filter_open )
+    const [ own_open, set_own_open ] = useState( false )
+    const open = local ? own_open : page_open
+    const set_open = local ? set_own_open : set_page_open
     useEffect( () => {
-        set_open( false )
-        return () => set_open( false )
-    }, [ set_open ] )
+        if( local ) return
+        set_page_open( false )
+        return () => set_page_open( false )
+    }, [ local, set_page_open ] )
 
     return { q, set_q, commit, fallback, differs: q.trim() !== fallback, search, settled, fn: settled.fn, open, set_open }
 }

@@ -161,8 +161,10 @@ const Highlighted = ( { value, spans } ) => segments_of( value, spans ).map( ( {
  * @param {number} [props.total]
  * @param {boolean} [props.always_open] - Search: the field is the page
  * @param {string} [props.label] - accessible name of the field
+ * @param {string} [props.button_id] - the button that opens this bar (focus returns there); default = the page's Filter button.
+ *   A button inside a `[data-filter-scope]` element (a Horizons lane) sends Enter's focus to that scope's first card
  */
-export default function FilterBar( { filter, shown, total, always_open = false, label = `Filter`, placeholder = `Filter… try #work, p1, !has:deadline`, ...field_props } ) {
+export default function FilterBar( { filter, shown, total, always_open = false, label = `Filter`, placeholder = `Filter… try #work, p1, !has:deadline`, button_id = FILTER_BUTTON_ID, ...field_props } ) {
 
     const { q, set_q, commit, fallback, differs, search } = filter
     const open = always_open || filter.open
@@ -230,7 +232,12 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     const close = to_list => {
         commit()
         filter.set_open( false )
-        requestAnimationFrame( () => ( to_list && document.querySelector( `[data-task-id] .title` ) || document.getElementById( FILTER_BUTTON_ID ) )?.focus() )
+        requestAnimationFrame( () => {
+            const button = document.getElementById( button_id )
+            const scope = button?.closest( `[data-filter-scope]` ) ?? document
+            const target = to_list && scope.querySelector( `[data-task-id] .title` ) || button
+            target?.focus()
+        } )
     }
 
     const on_key = event => {

@@ -77,6 +77,19 @@ test( `the last Triage filter set on one device is the one every device shows, a
     await expect( field( a.page ) ).toHaveValue( /^has:project\s*$/ )
 } )
 
+test( `a Horizons lane filter set on one device shows on the other`, async ( { browser } ) => {
+    const { a, b } = await two_devices( browser )
+    const someday = page => page.getByRole( `region`, { name: `Someday` } )
+
+    await a.page.goto( `/horizons` )
+    await someday( a.page ).getByRole( `button`, { name: `Filter Someday` } ).click()
+    await someday( a.page ).getByRole( `combobox`, { name: `Filter Someday` } ).fill( `!#Reference` )
+    await someday( a.page ).getByRole( `combobox`, { name: `Filter Someday` } ).press( `Enter` )
+
+    await b.page.goto( `/horizons` )
+    await expect( someday( b.page ).getByRole( `button`, { name: `Edit filter !#Reference` } ) ).toBeVisible( { timeout: 20_000 } )
+} )
+
 test( `a revoked device drops within seconds and keeps its tasks`, async ( { browser } ) => {
     const { a, b } = await two_devices( browser )
 

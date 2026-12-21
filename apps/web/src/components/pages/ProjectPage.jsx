@@ -152,7 +152,7 @@ export default function ProjectPage() {
     const { today, on_complete, on_open } = use_task_actions()
     const { project, ids, children } = use_project_scope( id )
     const [ editing, set_editing ] = useState( false )
-    const filter = use_filter()
+    const filter = use_filter( ``, { save: `project-${ id }` } ) // per project, synced
     const index = use_family_index()
     const scoped = useMemo( () => ids ? project_scope( tasks, ids ) : [], [ tasks, ids ] )
     const all = useMemo( () => open_families( index, scoped ), [ index, scoped ] )

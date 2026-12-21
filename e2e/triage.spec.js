@@ -119,7 +119,7 @@ test( `filter bar: autocomplete, GUI, help, F and Escape`, async ( { page } ) =>
     // Escape collapses to a summary with a count badge; Clear empties it
     await field( page ).press( `Escape` )
     await expect( field( page ) ).toHaveCount( 0 )
-    await expect( page.getByRole( `button`, { name: /^Filter/ } ) ).toContainText( `4` )
+    await expect( page.getByRole( `button`, { name: /^Filter( \d+ active)?$/ } ) ).toContainText( `4` )
     await expect( page.getByText( /Showing 1 of 3/ ) ).toBeVisible()
     await page.getByRole( `button`, { name: `Clear` } ).click()
     await expect( card( page, `Report` ) ).toBeVisible()

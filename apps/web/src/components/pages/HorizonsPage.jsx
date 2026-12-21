@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
+import { ListFilter } from 'lucide-react'
 import { default_horizons_recipe, distribute, move_family, plain_text } from '@dolist/core'
 import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
@@ -39,8 +40,20 @@ const Lane = styled.section`
     &[data-drop="ok"] { background: var(--accent-tint); outline-color: var(--accent) }
     &[data-drop="refused"] { outline-color: var(--bad) }
 
-    h2 { font: 600 .95rem var(--font-head); display: flex; justify-content: space-between; padding: .15rem .25rem .3rem }
-    h2 span { color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums }
+    h2 { font: 600 .95rem var(--font-head); display: flex; align-items: center; gap: .25rem; min-height: 32px; padding: 0 0 .15rem .25rem }
+    h2 .count { margin-left: auto; padding-right: .25rem; color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums }
+
+    /* Quiet until hovered, focused or in use: the lane's own filter */
+    .lane-filter { position: relative; width: 28px; height: 28px; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--faint); cursor: pointer; opacity: 0; transition: opacity 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease) }
+    .lane-filter::after { content: ""; position: absolute; inset: -8px }
+    &:hover .lane-filter, .lane-filter:focus-visible, .lane-filter[aria-expanded="true"], .lane-filter[data-active] { opacity: 1 }
+    .lane-filter:hover, .lane-filter[aria-expanded="true"], .lane-filter[data-active] { background: var(--accent-tint); color: var(--accent-strong) }
+    .lane-filter:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-tint), 0 0 0 1px var(--accent) }
+    @media ( hover: none ) { .lane-filter { opacity: 1 } }
+
+    /* The shared filter bar, fitted to a lane */
+    .filter > div { margin: 0 0 .25rem }
+    .filter .tally { display: none }
     .empty { color: var(--faint); font-size: .85rem; padding: .25rem }
     .refusal { color: var(--bad); font-size: .8rem; padding: 0 .25rem }
     .more { all: unset; cursor: pointer; min-height: 44px; text-align: center; color: var(--muted); font-size: .88rem; border-radius: var(--radius-sm) }
@@ -63,6 +76,37 @@ const Scope = styled.p`
     a { color: inherit }
     .link { all: unset; cursor: pointer; text-decoration: underline }
 `
+
+/**
+ * One Horizons lane, with its own saved filter (`filter-horizons-<lane id>`, synced): it narrows this lane after the board filter,
+ * e.g. `!#reference` on Someday. Same shorthand + family rules as every other filter; moves and drops are unchanged.
+ * @param {object} props
+ * @param {{ id: string, name: string, tasks: object[] }} props.lane - entries the board filter placed here
+ * @param {( fn: Function ) => Set<string>} props.passing - family ids the board filter AND fn let through
+ * @param {( entries: object[] ) => React.ReactNode} props.children - renders the lane's cards
+ */
+const HorizonLane = ( { lane, passing, children, ...props } ) => {
+
+    const filter = use_filter( ``, { save: `horizons-${ lane.id }`, link: false, local: true } )
+    const active = !filter.search.empty
+    const ids = useMemo( () => active ? passing( filter.fn ) : null, [ active, passing, filter.fn ] )
+    const entries = useMemo( () => ids ? lane.tasks.filter( ( { task } ) => ids.has( task.id ) ) : lane.tasks, [ ids, lane.tasks ] )
+    const button_id = `lane-filter-${ lane.id }`
+
+    return <Lane aria-label={ lane.name } data-filter-scope { ...props }>
+        <h2>
+            { lane.name }
+            <button id={ button_id } type="button" className="lane-filter" aria-label={ `Filter ${ lane.name }` } aria-expanded={ filter.open }
+                data-active={ active || undefined } title={ active ? filter.q : `Filter this lane` } onClick={ () => filter.set_open( !filter.open ) }
+            ><ListFilter size={ 15 } strokeWidth={ 1.5 } aria-hidden /></button>
+            <span className="count">{ entries.length }</span>
+        </h2>
+        <div className="filter"><FilterBar filter={ filter } shown={ entries.length } total={ lane.tasks.length } button_id={ button_id }
+            label={ `Filter ${ lane.name }` } placeholder="Filter lane… try !#ref"
+        /></div>
+        { children( entries, active ) }
+    </Lane>
+}
 
 /**
  * Horizons: the default recipe (rolling lanes, each family once by its soonest open member's date).
@@ -139,6 +183,9 @@ export default function HorizonsPage() {
 
     const verdict_of = lane => dragging ? verdict_for( dragging, lane ) : null
 
+    // A lane filter narrows what the board filter already let through (same member-then-family rules)
+    const passing = useCallback( lane_fn => new Set( filter_families( index, in_scope, task => filter.fn( task ) && lane_fn( task ) ).map( ( { task } ) => task.id ) ), [ index, in_scope, filter.fn ] )
+
     return <div onKeyDown={ on_page_key }>
         <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide actions={ <FilterButton filter={ filter } /> }>
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
@@ -153,7 +200,7 @@ export default function HorizonsPage() {
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null
                     const limit = shown[ lane.id ] || PAGE
-                    return <Lane key={ lane.id } aria-label={ lane.name }
+                    return <HorizonLane key={ lane.id } lane={ lane } passing={ passing }
                         data-drop={ verdict ? verdict.refused ? `refused` : `ok` : undefined }
                         onDragOver={ event => {
                             event.preventDefault()
@@ -171,16 +218,17 @@ export default function HorizonsPage() {
                             set_over( null )
                         } }
                     >
-                        <h2>{ lane.name } <span>{ lane.tasks.length }</span></h2>
-                        { verdict?.refused && <p className="refusal" role="status">{ verdict.reason }</p> }
-                        { lane.tasks.slice( 0, limit ).map( entry => <FamilyCard key={ entry.task.id } entry={ entry } today={ today } draggable
-                            on_complete={ on_complete } on_open={ on_open } on_move={ on_move } on_drag_start={ on_drag_start }
-                        /> ) }
-                        { lane.tasks.length > limit && <button className="more" onClick={ () => set_shown( { ...shown, [ lane.id ]: limit + PAGE * 4 } ) }>
-                            Show { Math.min( PAGE * 4, lane.tasks.length - limit ) } more
-                        </button> }
-                        { !lane.tasks.length && <p className="empty">Nothing here.</p> }
-                    </Lane>
+                        { ( entries, narrowed ) => <>
+                            { verdict?.refused && <p className="refusal" role="status">{ verdict.reason }</p> }
+                            { entries.slice( 0, limit ).map( entry => <FamilyCard key={ entry.task.id } entry={ entry } today={ today } draggable
+                                on_complete={ on_complete } on_open={ on_open } on_move={ on_move } on_drag_start={ on_drag_start }
+                            /> ) }
+                            { entries.length > limit && <button className="more" onClick={ () => set_shown( { ...shown, [ lane.id ]: limit + PAGE * 4 } ) }>
+                                Show { Math.min( PAGE * 4, entries.length - limit ) } more
+                            </button> }
+                            { !entries.length && <p className="empty">{ narrowed && lane.tasks.length ? `Nothing here matches this lane's filter.` : `Nothing here.` }</p> }
+                        </> }
+                    </HorizonLane>
                 } ) }
             </Board></FamilyIndex.Provider>
 

@@ -21,7 +21,7 @@ const legacy_query = params => LEGACY.some( ( [ key ] ) => params.has( key ) )
     : null
 
 /**
- * Triage: open tasks through a shorthand filter that starts at TRIAGE_QUERY. Edits live in the URL (?q=); Reset returns to the default.
+ * Triage: open tasks through a shorthand filter that starts at TRIAGE_QUERY. Edits are saved to the account (synced pref); Reset returns to the default.
  */
 export default function TriagePage() {
 
