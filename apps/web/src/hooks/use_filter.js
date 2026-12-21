@@ -47,7 +47,7 @@ const use_saved_query = ( view, fallback, link = true ) => {
         if( !link || !key || linked === undefined || linked === null ) return
         write( linked.trim() === fallback ? fallback : linked )
         set_linked( undefined, `replaceIn` )
-    }, [ key, linked ] ) // once per link
+    }, [ link, key, linked ] ) // once per link (or once the linked project / label turns up from sync)
 
     const value = ( link ? linked : null ) ?? saved ?? fallback
     const set = next => write( next === undefined ? fallback : next )

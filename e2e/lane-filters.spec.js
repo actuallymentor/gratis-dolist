@@ -123,4 +123,10 @@ test( `project, label and search filters are saved too`, async ( { page } ) => {
     await page.reload()
     await expect( page.getByRole( `combobox`, { name: `Search` } ) ).toHaveValue( /^floor/ )
     await expect( card( page, `Sweep floor` ) ).toBeVisible()
+
+    // The last search opens selected: typing replaces it
+    await expect( page.getByRole( `combobox`, { name: `Search` } ) ).toBeFocused()
+    await page.keyboard.type( `bike` )
+    await expect( page.getByRole( `combobox`, { name: `Search` } ) ).toHaveValue( `bike` )
+    await expect( card( page, `Fix bike` ) ).toBeVisible()
 } )

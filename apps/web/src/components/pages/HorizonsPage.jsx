@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
 import { ListFilter } from 'lucide-react'
-import { default_horizons_recipe, distribute, move_family, open_descendants, plain_text } from '@dolist/core'
+import { default_horizons_recipe, distribute, family_of, move_family, plain_text } from '@dolist/core'
 import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
@@ -87,7 +87,7 @@ const Scope = styled.p`
  * still shows (with its breadcrumb). The lane only hides; which lane a family sits in stays the board's call.
  * @param {object} props
  * @param {{ id: string, name: string, tasks: object[] }} props.lane - entries the board filter placed here
- * @param {( entries: object[], fn: Function ) => object[]} props.narrow - those entries' families through fn, in lane order
+ * @param {( entries: object[], fn: Function ) => { entries: object[], cards: number }} props.narrow - those cards' members through fn, in lane order
  * @param {{ current: object }} props.lane_fns - lane id → active filter fn (the board's drop toast reads it)
  * @param {( entries: object[], narrowed: boolean ) => React.ReactNode} props.children - renders the lane's cards
  */
@@ -95,7 +95,8 @@ const HorizonLane = ( { lane, narrow, lane_fns, children, ...props } ) => {
 
     const filter = use_filter( ``, { save: `horizons-${ lane.id }`, link: false, local: true } )
     const active = !filter.settled.empty
-    const entries = useMemo( () => active ? narrow( lane.tasks, filter.fn ) : lane.tasks, [ active, narrow, lane.tasks, filter.fn ] )
+    const narrowed = useMemo( () => active ? narrow( lane.tasks, filter.fn ) : { entries: lane.tasks, cards: lane.tasks.length }, [ active, narrow, lane.tasks, filter.fn ] )
+    const { entries } = narrowed
     const button_id = `lane-filter-${ lane.id }`
 
     useEffect( () => {
@@ -112,7 +113,7 @@ const HorizonLane = ( { lane, narrow, lane_fns, children, ...props } ) => {
             ><ListFilter size={ 15 } strokeWidth={ 1.5 } aria-hidden /></button>
             <span className="count" aria-label={ `${ entries.length } tasks` }>{ entries.length }</span>
         </header>
-        <div className="filter"><FilterBar filter={ filter } shown={ entries.length } total={ lane.tasks.length } button_id={ button_id }
+        <div className="filter"><FilterBar filter={ filter } shown={ narrowed.cards } total={ lane.tasks.length } button_id={ button_id } compact
             label={ `Filter ${ lane.name }` } placeholder="Filter lane… try !#ref"
         /></div>
         { children( entries, active ) }
@@ -155,16 +156,32 @@ export default function HorizonsPage() {
         return null
     }, [ index, entry_of ] )
 
-    // A card's open members the board filter lets through: what a lane filter may choose from
+    // The tasks a card covers on the board: its head and every open, in-scope subtask the board filter lets through,
+    // stopping where grouping stopped (an excluded task, or a subtask that heads its own card). `patch` = rows as they'll be
     const scope_ids = useMemo( () => new Set( in_scope.map( ( { id } ) => id ) ), [ in_scope ] )
-    const members_of = useCallback( entries => entries.flatMap( ( { task } ) => [ task, ...open_descendants( index, task.id ).map( member => member.task ) ] )
-        .filter( task => scope_ids.has( task.id ) && filter.fn( task ) ), [ index, scope_ids, filter.fn ] )
+    const members_of = useCallback( ( entries, patch = new Map() ) => {
+        const seen = new Set()
+        const members = []
+        const walk = task => {
+            if( seen.has( task.id ) ) return
+            seen.add( task.id )
+            members.push( { ...task, ...patch.get( task.id ) } )
+            ;( index.kids.get( task.id ) || [] ).forEach( kid => {
+                const row = { ...kid, ...patch.get( kid.id ) }
+                if( !kid.completed_at && !kid.deleted_at && scope_ids.has( kid.id ) && filter.fn( row ) && !entry_of.has( kid.id ) ) walk( kid )
+            } )
+        }
+        entries.forEach( ( { task } ) => walk( task ) )
+        return members
+    }, [ index, scope_ids, filter.fn, entry_of ] )
 
-    // A lane filter re-groups only its own lane's members (same member-then-family rules), kept in the lane's order
+    // A lane filter re-groups only its own cards' members (same member-then-family rules), kept in the lane's order.
+    // cards = how many of the lane's board cards still show something (the tally's "N of total")
     const narrow = useCallback( ( entries, lane_fn ) => {
         const order = new Map( entries.map( ( { task }, position ) => [ task.id, position ] ) )
         const position = entry => order.get( card_of( entry.task.id )?.task.id ) ?? Infinity
-        return filter_families( index, members_of( entries ), lane_fn ).sort( ( a, b ) => position( a ) - position( b ) )
+        const kept = filter_families( index, members_of( entries ), lane_fn ).sort( ( a, b ) => position( a ) - position( b ) )
+        return { entries: kept, cards: new Set( kept.map( position ) ).size }
     }, [ index, members_of, card_of ] )
     const lane_fns = useRef( {} )
 
@@ -185,14 +202,22 @@ export default function HorizonsPage() {
         if( result.refused ) return toast( result.reason )
         store.transaction( () => result.moves.forEach( ( { id, patch } ) => update_task( store, id, patch ) ) )
         const [ first, ...rest ] = result.moves.filter( ( { id } ) => id !== entry.task.id )
+        // Judged on the rows as the move leaves them (a drop rewrites dates), through the same rules the lane renders with
         const lane_fn = lane_fns.current[ lane.id ]
-        const hidden = lane_fn && !members_of( [ entry ] ).some( lane_fn ) ? ` (hidden by its filter)` : ``
+        const patched = lane_fn && members_of( [ entry ], new Map( result.moves.map( ( { id, patch } ) => [ id, patch ] ) ) ).filter( filter.fn )
+        const hidden = lane_fn && !filter_families( index, patched, lane_fn ).length ? ` (hidden by its filter)` : ``
         toast( first ? `Moved “${ plain_text( first.title ) }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }${ hidden }` : `Moved to ${ lane.name }${ hidden }` )
     }
 
-    // Drag and Move hold an id, read live at use: a sync landing mid-gesture can't aim a write at a stale subtask
-    const dragging = dragging_id && card_of( dragging_id )
-    const moving = moving_id && card_of( moving_id )
+    // Drag and Move hold an id, read live at use: a sync landing mid-gesture can't aim a write at a stale subtask.
+    // A board card moves as a family; a subtask a lane filter shows alone moves itself (and what's below it), as seen
+    const entry_for = useCallback( id => {
+        if( entry_of.has( id ) ) return entry_of.get( id )
+        const task = index.by_id.get( id )
+        return task && card_of( id ) ? family_of( index, task ) : null
+    }, [ index, entry_of, card_of ] )
+    const dragging = dragging_id && entry_for( dragging_id )
+    const moving = moving_id && entry_for( moving_id )
 
     // Stable handlers so memoized cards don't re-render on every drag frame
     const on_move = useCallback( task => set_moving( task.id ), [] )
@@ -209,12 +234,14 @@ export default function HorizonsPage() {
         const combo = combo_of( event )
         if( !combo || combo !== move_key ) return
         if( /input|textarea|select/i.test( event.target.tagName ) ) return
-        // An unfolded subtask moves its family card: walk up to the nearest card on the board
-        let family = event.target.closest?.( `[data-family-id]` )
-        while( family && !card_of( family.dataset.familyId ) ) family = family.parentElement?.closest( `[data-family-id]` )
-        if( !family ) return
+        // An unfolded subtask moves its family card: walk up to the nearest card on the board (else a card a lane filter shows alone)
+        const own = event.target.closest?.( `[data-family-id]` )
+        let family = own
+        while( family && !entry_of.has( family.dataset.familyId ) ) family = family.parentElement?.closest( `[data-family-id]` )
+        const id = ( family ?? own )?.dataset.familyId
+        if( !id || !entry_for( id ) ) return
         event.preventDefault()
-        set_moving( card_of( family.dataset.familyId ).task.id )
+        set_moving( id )
     }
 
     const verdict_of = lane => dragging ? verdict_for( dragging, lane ) : null

@@ -48,7 +48,7 @@ const Wrap = styled.div`
     .summary { color: var(--muted); font-size: .9rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem }
     .summary button { all: unset; cursor: pointer; border-radius: var(--radius-sm) }
     .summary button:focus-visible { box-shadow: 0 0 0 3px var(--accent-tint) }
-    .summary .query { color: var(--fg); font-weight: 600 }
+    .summary .query { color: var(--fg); font-weight: 600; min-width: 0; max-width: 100%; overflow-wrap: anywhere }
     .summary mark { background: none; color: var(--accent-strong) }
     .summary mark[data-type="not"] { color: var(--bad) }
     .summary mark[data-unknown] { color: var(--muted); text-decoration: underline dotted }
@@ -162,10 +162,11 @@ const Highlighted = ( { value, spans } ) => segments_of( value, spans ).map( ( {
  * @param {number} [props.total]
  * @param {boolean} [props.always_open] - Search: the field is the page
  * @param {string} [props.label] - accessible name of the field
+ * @param {boolean} [props.compact] - narrow homes (a Horizons lane): no leading icon or ⓘ, the field gets the room
  * @param {string} [props.button_id] - the button that opens this bar (focus returns there); default = the page's Filter button.
  *   A button inside a `[data-filter-scope]` element (a Horizons lane) sends Enter's focus to that scope's first card
  */
-export default function FilterBar( { filter, shown, total, always_open = false, label = `Filter`, placeholder = `Filter… try #work, p1, !has:deadline`, button_id = FILTER_BUTTON_ID, ...field_props } ) {
+export default function FilterBar( { filter, shown, total, always_open = false, label = `Filter`, placeholder = `Filter… try #work, p1, !has:deadline`, button_id = FILTER_BUTTON_ID, compact = false, ...field_props } ) {
 
     const { q, set_q, commit, fallback, differs, search } = filter
     const open = always_open || filter.open
@@ -208,8 +209,13 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
         input.current.setSelectionRange( position, position )
     } )
 
-    // Opened on an existing query: start a fresh term, so typing never glues onto the last one
+    // Opened on an existing query: start a fresh term, so typing never glues onto the last one.
+    // Search opens on the last search selected instead: typing replaces it, an arrow key keeps it
     useLayoutEffect( () => {
+        if( always_open ) {
+            input.current?.select()
+            return
+        }
         if( !open || !q || /\s$/.test( q ) ) return
         set_q( `${ q } ` )
         place_caret( q.length + 1 )
@@ -281,7 +287,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
 
         { open && <>
             <Bar>
-                <ListFilter size={ 17 } strokeWidth={ 1.5 } aria-hidden />
+                { !compact && <ListFilter size={ 17 } strokeWidth={ 1.5 } aria-hidden /> }
                 <ShorthandField ref={ input } value={ q } spans={ search.spans } placeholder={ placeholder } aria-label={ label } spellCheck={ false } autoFocus
                     role="combobox" aria-autocomplete="list" aria-expanded={ options.length > 0 } aria-controls={ list_id }
                     aria-activedescendant={ options.length ? `${ list_id }-${ current }` : undefined }
@@ -306,7 +312,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
                     place_caret( fallback.length )
                 } }
                 ><X size={ 16 } strokeWidth={ 1.75 } aria-hidden /></button> }
-                <button type="button" className="icon" aria-label="Filter syntax" onClick={ () => set_help( true ) }><Info size={ 18 } strokeWidth={ 1.5 } aria-hidden /></button>
+                { !compact && <button type="button" className="icon" aria-label="Filter syntax" onClick={ () => set_help( true ) }><Info size={ 18 } strokeWidth={ 1.5 } aria-hidden /></button> }
                 <button type="button" className="icon" aria-label="Filter controls" aria-pressed={ gui } onClick={ () => set_gui( !gui ) }><SlidersHorizontal size={ 18 } strokeWidth={ 1.5 } aria-hidden /></button>
 
                 { options.length > 0 && <List id={ list_id } role="listbox" aria-label="Suggestions">
