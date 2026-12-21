@@ -106,6 +106,7 @@ const Panel = styled.div`
     .hint { color: var(--muted); font-size: .8rem }
 
     @media ( max-width: 480px ) { .row { grid-template-columns: 1fr; gap: .25rem; padding-bottom: .35rem } }
+    @container ( max-width: 24rem ) { .row { grid-template-columns: 1fr; gap: .25rem; padding-bottom: .35rem } } /* inside a narrow container (a Horizons lane) */
 `
 
 // GUI rows: each writes one has:/recurring term (Any = absent)

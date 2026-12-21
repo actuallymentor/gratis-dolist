@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
 import { ListFilter } from 'lucide-react'
-import { default_horizons_recipe, distribute, move_family, plain_text } from '@dolist/core'
+import { default_horizons_recipe, distribute, move_family, open_descendants, plain_text } from '@dolist/core'
 import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
@@ -40,8 +40,11 @@ const Lane = styled.section`
     &[data-drop="ok"] { background: var(--accent-tint); outline-color: var(--accent) }
     &[data-drop="refused"] { outline-color: var(--bad) }
 
-    h2 { font: 600 .95rem var(--font-head); display: flex; align-items: center; gap: .25rem; min-height: 32px; padding: 0 0 .15rem .25rem }
-    h2 .count { margin-left: auto; padding-right: .25rem; color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums }
+    container-type: inline-size;
+
+    header { display: flex; align-items: center; gap: .25rem; min-height: 32px; padding: 0 0 .15rem .25rem }
+    h2 { font: 600 .95rem var(--font-head) }
+    .count { margin-left: auto; padding-right: .25rem; color: var(--faint); font-weight: 500; font-variant-numeric: tabular-nums }
 
     /* Quiet until hovered, focused or in use: the lane's own filter */
     .lane-filter { position: relative; width: 28px; height: 28px; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--faint); cursor: pointer; opacity: 0; transition: opacity 160ms var(--ease), background 160ms var(--ease), color 160ms var(--ease) }
@@ -52,8 +55,9 @@ const Lane = styled.section`
     @media ( hover: none ) { .lane-filter { opacity: 1 } }
 
     /* The shared filter bar, fitted to a lane */
+    .filter:empty { display: none }
     .filter > div { margin: 0 0 .25rem }
-    .filter .tally { display: none }
+    .filter .tally { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset( 50% ); white-space: nowrap } /* the header shows it; screen readers still hear it */
     .empty { color: var(--faint); font-size: .85rem; padding: .25rem }
     .refusal { color: var(--bad); font-size: .8rem; padding: 0 .25rem }
     .more { all: unset; cursor: pointer; min-height: 44px; text-align: center; color: var(--muted); font-size: .88rem; border-radius: var(--radius-sm) }
@@ -79,28 +83,35 @@ const Scope = styled.p`
 
 /**
  * One Horizons lane, with its own saved filter (`filter-horizons-<lane id>`, synced): it narrows this lane after the board filter,
- * e.g. `!#reference` on Someday. Same shorthand + family rules as every other filter; moves and drops are unchanged.
+ * e.g. `!#reference` on Someday. Same rules as every filter: members match first, so a matching subtask of a hidden parent
+ * still shows (with its breadcrumb). The lane only hides; which lane a family sits in stays the board's call.
  * @param {object} props
  * @param {{ id: string, name: string, tasks: object[] }} props.lane - entries the board filter placed here
- * @param {( fn: Function ) => Set<string>} props.passing - family ids the board filter AND fn let through
- * @param {( entries: object[] ) => React.ReactNode} props.children - renders the lane's cards
+ * @param {( entries: object[], fn: Function ) => object[]} props.narrow - those entries' families through fn, in lane order
+ * @param {{ current: object }} props.lane_fns - lane id → active filter fn (the board's drop toast reads it)
+ * @param {( entries: object[], narrowed: boolean ) => React.ReactNode} props.children - renders the lane's cards
  */
-const HorizonLane = ( { lane, passing, children, ...props } ) => {
+const HorizonLane = ( { lane, narrow, lane_fns, children, ...props } ) => {
 
     const filter = use_filter( ``, { save: `horizons-${ lane.id }`, link: false, local: true } )
-    const active = !filter.search.empty
-    const ids = useMemo( () => active ? passing( filter.fn ) : null, [ active, passing, filter.fn ] )
-    const entries = useMemo( () => ids ? lane.tasks.filter( ( { task } ) => ids.has( task.id ) ) : lane.tasks, [ ids, lane.tasks ] )
+    const active = !filter.settled.empty
+    const entries = useMemo( () => active ? narrow( lane.tasks, filter.fn ) : lane.tasks, [ active, narrow, lane.tasks, filter.fn ] )
     const button_id = `lane-filter-${ lane.id }`
 
+    useEffect( () => {
+        lane_fns.current[ lane.id ] = active ? filter.fn : null
+    }, [ lane_fns, lane.id, active, filter.fn ] )
+
+    const terms = filter.search.empty ? 0 : filter.search.terms
     return <Lane aria-label={ lane.name } data-filter-scope { ...props }>
-        <h2>
-            { lane.name }
-            <button id={ button_id } type="button" className="lane-filter" aria-label={ `Filter ${ lane.name }` } aria-expanded={ filter.open }
-                data-active={ active || undefined } title={ active ? filter.q : `Filter this lane` } onClick={ () => filter.set_open( !filter.open ) }
+        <header>
+            <h2>{ lane.name }</h2>
+            <button id={ button_id } type="button" className="lane-filter" aria-expanded={ filter.open } data-active={ terms > 0 || undefined }
+                aria-label={ terms ? `Filter ${ lane.name }, ${ terms } active` : `Filter ${ lane.name }` }
+                title={ terms ? filter.q : `Filter this lane` } onClick={ () => filter.set_open( !filter.open ) }
             ><ListFilter size={ 15 } strokeWidth={ 1.5 } aria-hidden /></button>
-            <span className="count">{ entries.length }</span>
-        </h2>
+            <span className="count" aria-label={ `${ entries.length } tasks` }>{ entries.length }</span>
+        </header>
         <div className="filter"><FilterBar filter={ filter } shown={ entries.length } total={ lane.tasks.length } button_id={ button_id }
             label={ `Filter ${ lane.name }` } placeholder="Filter lane… try !#ref"
         /></div>
@@ -134,6 +145,29 @@ export default function HorizonsPage() {
     const filtered = useMemo( () => filter_families( index, in_scope, filter.fn ), [ index, in_scope, filter.fn ] )
     const entry_of = useMemo( () => new Map( filtered.map( entry => [ entry.task.id, entry ] ) ), [ filtered ] )
 
+    // The board card a task belongs to: itself, or its nearest ancestor on the board (a lane filter can show a subtask alone)
+    const card_of = useCallback( id => {
+        const seen = new Set()
+        for( let task = index.by_id.get( id ); task && !seen.has( task.id ); task = index.by_id.get( task.parent_id ) ) {
+            if( entry_of.has( task.id ) ) return entry_of.get( task.id )
+            seen.add( task.id )
+        }
+        return null
+    }, [ index, entry_of ] )
+
+    // A card's open members the board filter lets through: what a lane filter may choose from
+    const scope_ids = useMemo( () => new Set( in_scope.map( ( { id } ) => id ) ), [ in_scope ] )
+    const members_of = useCallback( entries => entries.flatMap( ( { task } ) => [ task, ...open_descendants( index, task.id ).map( member => member.task ) ] )
+        .filter( task => scope_ids.has( task.id ) && filter.fn( task ) ), [ index, scope_ids, filter.fn ] )
+
+    // A lane filter re-groups only its own lane's members (same member-then-family rules), kept in the lane's order
+    const narrow = useCallback( ( entries, lane_fn ) => {
+        const order = new Map( entries.map( ( { task }, position ) => [ task.id, position ] ) )
+        const position = entry => order.get( card_of( entry.task.id )?.task.id ) ?? Infinity
+        return filter_families( index, members_of( entries ), lane_fn ).sort( ( a, b ) => position( a ) - position( b ) )
+    }, [ index, members_of, card_of ] )
+    const lane_fns = useRef( {} )
+
     // Lanes read each family's date (entry.place), then hold the entries back
     const { lanes, outside } = useMemo( () => distribute( filtered.map( ( { place } ) => place ), recipe, ctx ), [ filtered, recipe, ctx ] )
     const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ].map( lane => ( { ...lane, tasks: lane.tasks.map( ( { id } ) => entry_of.get( id ) ) } ) ), [ lanes, outside, entry_of ] )
@@ -151,12 +185,14 @@ export default function HorizonsPage() {
         if( result.refused ) return toast( result.reason )
         store.transaction( () => result.moves.forEach( ( { id, patch } ) => update_task( store, id, patch ) ) )
         const [ first, ...rest ] = result.moves.filter( ( { id } ) => id !== entry.task.id )
-        toast( first ? `Moved “${ plain_text( first.title ) }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }` : `Moved to ${ lane.name }` )
+        const lane_fn = lane_fns.current[ lane.id ]
+        const hidden = lane_fn && !members_of( [ entry ] ).some( lane_fn ) ? ` (hidden by its filter)` : ``
+        toast( first ? `Moved “${ plain_text( first.title ) }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }${ hidden }` : `Moved to ${ lane.name }${ hidden }` )
     }
 
     // Drag and Move hold an id, read live at use: a sync landing mid-gesture can't aim a write at a stale subtask
-    const dragging = dragging_id && entry_of.get( dragging_id )
-    const moving = moving_id && entry_of.get( moving_id )
+    const dragging = dragging_id && card_of( dragging_id )
+    const moving = moving_id && card_of( moving_id )
 
     // Stable handlers so memoized cards don't re-render on every drag frame
     const on_move = useCallback( task => set_moving( task.id ), [] )
@@ -175,16 +211,13 @@ export default function HorizonsPage() {
         if( /input|textarea|select/i.test( event.target.tagName ) ) return
         // An unfolded subtask moves its family card: walk up to the nearest card on the board
         let family = event.target.closest?.( `[data-family-id]` )
-        while( family && !entry_of.has( family.dataset.familyId ) ) family = family.parentElement?.closest( `[data-family-id]` )
+        while( family && !card_of( family.dataset.familyId ) ) family = family.parentElement?.closest( `[data-family-id]` )
         if( !family ) return
         event.preventDefault()
-        set_moving( family.dataset.familyId )
+        set_moving( card_of( family.dataset.familyId ).task.id )
     }
 
     const verdict_of = lane => dragging ? verdict_for( dragging, lane ) : null
-
-    // A lane filter narrows what the board filter already let through (same member-then-family rules)
-    const passing = useCallback( lane_fn => new Set( filter_families( index, in_scope, task => filter.fn( task ) && lane_fn( task ) ).map( ( { task } ) => task.id ) ), [ index, in_scope, filter.fn ] )
 
     return <div onKeyDown={ on_page_key }>
         <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide actions={ <FilterButton filter={ filter } /> }>
@@ -200,7 +233,7 @@ export default function HorizonsPage() {
                 { board.map( lane => {
                     const verdict = over === lane.id ? verdict_of( lane ) : null
                     const limit = shown[ lane.id ] || PAGE
-                    return <HorizonLane key={ lane.id } lane={ lane } passing={ passing }
+                    return <HorizonLane key={ lane.id } lane={ lane } narrow={ narrow } lane_fns={ lane_fns }
                         data-drop={ verdict ? verdict.refused ? `refused` : `ok` : undefined }
                         onDragOver={ event => {
                             event.preventDefault()

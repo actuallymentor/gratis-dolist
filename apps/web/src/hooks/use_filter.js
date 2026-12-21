@@ -128,8 +128,9 @@ export const use_filter = ( fallback = ``, { save, link = true, local = false } 
         set_local( value )
         clearTimeout( timer.current )
 
-        // Same query as stored (e.g. the space the bar adds on open): nothing to write, and no draft to defend against sync
-        if( value.trimEnd() === written.current.trimEnd() ) {
+        // Same query as stored (e.g. the space the bar adds on open): nothing to write, and no draft to defend against sync.
+        // Unless a synced change landed mid-edit (skipped above): then this explicit value is a real edit and gets written
+        if( value.trimEnd() === written.current.trimEnd() && param === written.current ) {
             flush.current = null
             return
         }
@@ -160,6 +161,19 @@ export const use_filter = ( fallback = ``, { save, link = true, local = false } 
         set_page_open( false )
         return () => set_page_open( false )
     }, [ local, set_page_open ] )
+
+    // Another saved filter in the same mounted page (project A → B): A's pending edit was committed to A by the cleanup above;
+    // B shows its own query, closed, whatever the two values are
+    const shown_save = useRef( save )
+    useEffect( () => {
+        if( save === shown_save.current ) return
+        shown_save.current = save
+        clearTimeout( timer.current )
+        flush.current = null
+        written.current = param
+        set_local( param )
+        set_open( false )
+    }, [ save, param ] )
 
     return { q, set_q, commit, fallback, differs: q.trim() !== fallback, search, settled, fn: settled.fn, open, set_open }
 }

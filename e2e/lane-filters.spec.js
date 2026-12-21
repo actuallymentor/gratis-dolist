@@ -47,6 +47,56 @@ test( `a Horizons lane keeps its own filter, on top of the board filter, across 
     await expect( card( lane( page, `Someday` ), `Style guide` ) ).toBeVisible()
 } )
 
+test( `a lane filter shows a matching subtask alone, and its card still moves`, async ( { page } ) => {
+
+    await page.goto( `/horizons` )
+    await add( page, `Reading list` )
+    await card( page, `Reading list` ).click()
+    const panel = page.getByRole( `dialog`, { name: /Task: Reading list/ } )
+    await panel.getByLabel( `Add subtask` ).fill( `Buy the book` )
+    await panel.getByLabel( `Add subtask` ).press( `Enter` )
+    await expect( panel.getByLabel( `Add subtask` ) ).toHaveValue( `` )
+    await page.keyboard.press( `Escape` )
+
+    const someday = lane( page, `Someday` )
+    await someday.getByRole( `button`, { name: `Filter Someday` } ).click()
+    await someday.getByRole( `combobox` ).fill( `book` ) // only the subtask matches
+    await someday.getByRole( `combobox` ).press( `Enter` )
+    await expect( card( someday, `Buy the book` ) ).toBeVisible()
+    await expect( someday.locator( `.title` ).filter( { hasText: /^Reading list$/ } ) ).toHaveCount( 0 ) // only as its breadcrumb
+
+    // Its Move button moves the family it belongs to
+    await page.getByRole( `button`, { name: `Move Buy the book` } ).click()
+    await page.getByRole( `menuitem`, { name: /Today/ } ).click()
+    await expect( card( lane( page, `Today` ), `Reading list` ) ).toBeVisible()
+} )
+
+test( `switching projects mid-edit keeps each project's own filter`, async ( { page } ) => {
+
+    await page.goto( `/horizons` )
+    await add( page, `Oil chain #Bike`, { create: true } )
+    await add( page, `Water plants #Garden`, { create: true } )
+
+    await page.goto( `/projects` )
+    await page.getByRole( `main` ).getByRole( `link`, { name: /^Bike/ } ).first().click()
+    await page.getByRole( `button`, { name: /^Filter$/ } ).click()
+    await page.getByRole( `combobox`, { name: `Filter` } ).pressSequentially( `zzz` )
+    // Straight to another project before the typing pause ends (no blur)
+    await page.evaluate( () => {
+        const id = [ ...document.querySelectorAll( `nav a[href^="/projects/"]` ) ].find( link => link.textContent.includes( `Garden` ) ).getAttribute( `href` )
+        history.pushState( {}, ``, id )
+        dispatchEvent( new PopStateEvent( `popstate` ) )
+    } )
+    await expect( page.getByRole( `heading`, { name: `Garden` } ) ).toBeVisible()
+    await expect( card( page, `Water plants` ) ).toBeVisible()
+    await expect( page.getByRole( `button`, { name: /^Edit filter/ } ) ).toHaveCount( 0 )
+
+    // Bike kept the draft as its saved filter
+    await page.goBack()
+    await expect( page.getByRole( `heading`, { name: `Bike` } ) ).toBeVisible()
+    await expect( page.getByRole( `button`, { name: `Edit filter zzz` } ) ).toBeVisible()
+} )
+
 test( `project, label and search filters are saved too`, async ( { page } ) => {
 
     await page.goto( `/horizons` )
