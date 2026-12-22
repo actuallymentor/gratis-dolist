@@ -48,7 +48,8 @@ export const use_shortcuts = () => {
             const combo = combo_of( event )
             const typing = /input|textarea|select/i.test( event.target.tagName ) || event.target.isContentEditable
             if( !combo || typing && !is_chord( combo ) ) return
-            if( document.querySelector( `[role="dialog"], [role="menu"]` ) ) return
+            // A popover stays in the DOM while closed: it only counts when open
+            if( document.querySelector( `[role="dialog"]:not([popover]), [role="menu"]:not([popover]), :popover-open` ) ) return
 
             const actions = {
                 search: () => navigate( `/search` ),

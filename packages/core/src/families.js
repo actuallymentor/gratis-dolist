@@ -4,6 +4,7 @@
 //
 // entry = { task, place, cause, done, total, parent }
 //   place  - task with the family's earliest scheduled + deadline: feed it to filters, lanes and sorts
+//            (`times` = those dates' own times, for sorting; `time` stays the task's, for filters)
 //   cause  - open descendant whose date beats the task's own (deepest wins on a tie), or null
 //   done / total - direct subtasks completed / all (not deleted)
 //   parent - live parent row when the task shows without it (breadcrumb), else null
@@ -79,13 +80,17 @@ export const family_of = ( index, task, { crumb = true } = {} ) => {
         .filter( ( { task } ) => soonest_of( task ) && ( !own || soonest_of( task ) < own ) )
         .sort( ( a, b ) => soonest_of( a.task ).localeCompare( soonest_of( b.task ) ) || b.depth - a.depth )[ 0 ]?.task || null
 
+    // Each date's time comes from the members on that date, never from another day's
+    const scheduled = earliest( all.map( ( { scheduled } ) => scheduled ) )
+    const deadline = earliest( all.map( ( { deadline } ) => deadline ) )
+    const times = {
+        scheduled: scheduled && earliest( all.filter( task => task.scheduled === scheduled ).map( ( { time } ) => time ) ),
+        deadline: deadline && earliest( all.filter( task => task.deadline === deadline ).map( ( { deadline_time } ) => deadline_time ) ),
+    }
+
     return {
         task,
-        place: {
-            ...task,
-            scheduled: earliest( all.map( ( { scheduled } ) => scheduled ) ),
-            deadline: earliest( all.map( ( { deadline } ) => deadline ) ),
-        },
+        place: { ...task, scheduled, deadline, times },
         cause,
         done: kids.filter( ( { completed_at } ) => completed_at ).length,
         total: kids.length,

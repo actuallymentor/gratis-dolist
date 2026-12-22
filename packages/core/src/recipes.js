@@ -56,19 +56,32 @@ const rank_of = ( { priority } ) => priority || 5
 // Names as people read them: case and accents ignored, "Step 2" before "Step 10"
 const { compare: by_name } = new Intl.Collator( undefined, { sensitivity: `base`, numeric: true } )
 
-// Titles sort as shown (markup dropped); only titles that have some pay for parsing
-const shown_title = ( { title = `` } ) => /[*_\x60[]/.test( title ) ? plain_text( title ) : title
+// Titles sort as shown (markup dropped), parsed once per task rather than on every comparison
+const titles = new WeakMap()
+const shown_title = task => {
+    if( !titles.has( task ) ) titles.set( task, plain_text( task.title || `` ) )
+    return titles.get( task )
+}
 
 // Empty values go last: undated, no deadline, no priority, no project
 const by_date = ( a, b ) => soonest_of( a ).localeCompare( soonest_of( b ) ) || rank_of( a ) - rank_of( b )
 const by_field = field => ( a, b ) => ( a[ field ] || `9999` ).localeCompare( b[ field ] || `9999` )
 
+const by_scheduled = by_field( `scheduled` )
+const by_deadline = by_field( `deadline` )
+
+// A family's times belong to the members that set its dates (`place.times`), a lone task's are its own
+const times_of = ( { times, time, deadline_time } ) => times || { scheduled: time, deadline: deadline_time }
+const by_time = field => ( a, b ) => ( times_of( a )[ field ] || `99` ).localeCompare( times_of( b )[ field ] || `99` )
+const by_scheduled_time = by_time( `scheduled` )
+const by_deadline_time = by_time( `deadline` )
+
 const SORTS = {
     date: by_date,
-    due: ( a, b ) => by_field( `scheduled` )( a, b ) || by_field( `time` )( a, b ) || by_date( a, b ),
-    deadline: ( a, b ) => by_field( `deadline` )( a, b ) || by_field( `deadline_time` )( a, b ) || by_date( a, b ),
+    due: ( a, b ) => by_scheduled( a, b ) || by_scheduled_time( a, b ) || by_date( a, b ),
+    deadline: ( a, b ) => by_deadline( a, b ) || by_deadline_time( a, b ) || by_date( a, b ),
     priority: ( a, b ) => rank_of( a ) - rank_of( b ) || soonest_of( a ).localeCompare( soonest_of( b ) ),
-    project: ( a, b ) => !a.project - !b.project || by_name( a.project || ``, b.project || `` ) || by_date( a, b ),
+    project: ( a, b ) => !a.project - !b.project || by_name( a.project || ``, b.project || `` ) || ( a.project_id || `` ).localeCompare( b.project_id || `` ) || by_date( a, b ),
     title: ( a, b ) => by_name( shown_title( a ), shown_title( b ) ),
     newest: ( a, b ) => ( b.created_at || 0 ) - ( a.created_at || 0 ),
     oldest: ( a, b ) => ( a.created_at || 0 ) - ( b.created_at || 0 ),

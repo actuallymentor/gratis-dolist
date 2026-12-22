@@ -16,7 +16,7 @@ const Panel = styled.div`
         all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: .55rem; width: 100%;
         min-height: 38px; padding: 0 .6rem; border-radius: var(--radius-sm); font-size: .94rem;
         &:hover, &:focus-visible { background: var(--sunk); box-shadow: none }
-        &[aria-current="true"] { font-weight: 600 }
+        &[aria-current="true"], &[aria-checked="true"] { font-weight: 600 }
         &.danger { color: var(--bad) }
     }
     .item svg { flex: none; color: var(--muted) }
@@ -33,7 +33,7 @@ const FOCUSABLE = `input:not([disabled]):not([tabindex="-1"]), ${ BUTTONS }`
  * Open it from a button with `popoverTarget={ id }`. Placed under its anchor, flipped above when there's no room,
  * and kept with it while the page scrolls or the (phone) keyboard resizes the viewport.
  * Opening focuses a text input if there is one (not on touch: no surprise keyboard), else the current choice
- * (`aria-current`), else the first control. Tabbing out or scrolling the anchor out of view closes it.
+ * (`aria-current` / `aria-checked`), else the first control. Tabbing out or scrolling the anchor out of view closes it.
  * @param {Object} props
  * @param {string} props.id
  * @param {Object} props.anchor_ref - the opening button
@@ -90,7 +90,7 @@ export default function Popover( { ref, id, anchor_ref, align = `start`, on_togg
             if( open ) {
                 place()
                 const touch = matchMedia( `(pointer: coarse)` ).matches
-                const target = !touch && panel.querySelector( `input:not([tabindex="-1"])` ) || panel.querySelector( `[aria-current="true"]` ) || panel.querySelector( BUTTONS )
+                const target = !touch && panel.querySelector( `input:not([tabindex="-1"])` ) || panel.querySelector( `[aria-current="true"], [aria-checked="true"]` ) || panel.querySelector( BUTTONS )
                 target?.focus( { preventScroll: true } )
             }
             toggle_ref.current?.( open )

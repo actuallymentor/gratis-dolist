@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { ArrowUpDown, Check, RotateCcw } from 'lucide-react'
+import HeaderButton from '../atoms/HeaderButton'
 import Popover from '../atoms/Popover'
-import { Toggle } from './FilterBar'
 import { SORT_OPTIONS } from '../../modules/sorts'
 
 const Menu = styled( Popover )`
@@ -30,20 +30,20 @@ export default function SortButton( { sort, on_sort } ) {
     const active = SORT_OPTIONS.find( option => option.id === sort )
 
     const pick = next => {
-        if( next !== sort ) on_sort( next )
+        on_sort( next )
         box.current?.hidePopover()
     }
 
     return <>
-        <Toggle ref={ anchor } type="button" popoverTarget={ id } aria-expanded={ open } data-active={ !!active || undefined }
+        <HeaderButton ref={ anchor } type="button" popoverTarget={ id } aria-expanded={ open } data-active={ !!active || undefined }
             aria-label={ active ? `Sort, by ${ active.name }` : `Sort` }
         >
             <ArrowUpDown size={ 17 } strokeWidth={ 1.5 } aria-hidden /><Label>Sort{ active && <b>: { active.name }</b> }</Label>
-        </Toggle>
+        </HeaderButton>
 
-        <Menu id={ id } ref={ box } anchor_ref={ anchor } align="end" role="group" aria-label="Sort by" on_toggle={ set_open }>
+        <Menu id={ id } ref={ box } anchor_ref={ anchor } align="end" role="menu" aria-label="Sort by" on_toggle={ set_open }>
             { [ { name: `Default`, icon: RotateCcw }, ...SORT_OPTIONS ].map( ( { id: option, name, icon: Icon } ) => <button key={ name } type="button" className="item"
-                aria-current={ option === sort || undefined } onClick={ () => pick( option ) }
+                role="menuitemradio" aria-checked={ option === sort } onClick={ () => pick( option ) }
             >
                 <Icon size={ 16 } strokeWidth={ 1.5 } aria-hidden />{ name }
                 { option === sort && <Check className="check" size={ 16 } strokeWidth={ 2 } aria-hidden /> }

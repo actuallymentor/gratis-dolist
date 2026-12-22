@@ -72,4 +72,5 @@
 - **Fetch origin before planning.** Babysit clones can be weeks behind main (2026-12-13: 28 commits; options page was drawn from stale UI). `git fetch && git log HEAD..origin/main` first.
 - **Every filter (Triage, Horizons + its lanes, Project, Label, Search) lives in the synced `prefs` table, not the URL.** e2e: `/^Filter/` button names also match lane buttons (`Filter Someday`); anchor the regex. A `?q=` link is written into the pref, then stripped. e2e: a `page.goto` right after changing it can abort the IDB write; wait for it to land first.
 - Project colors are stored as Todoist color names (`berry_red`…) or `#hex`; resolve with `modules/colors.js` `hex_of`. Tasks carry `project_color` from the view.
-- A `Popover` rendered next to its button is a DOM sibling even while closed: `& + &` between header buttons fails, use `& ~ &`.
+- A `Popover` stays in the DOM while closed: sibling selectors (`& + &`) and `[role="menu"]` checks see it. Match `:popover-open` / `:not([popover])`.
+- `place.times` holds the family dates' own times (sorts); `place.time` stays the head task's (filters).

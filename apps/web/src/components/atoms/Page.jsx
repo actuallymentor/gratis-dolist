@@ -6,7 +6,9 @@ const Wrap = styled.main`
     padding: 2rem ${ ( { $wide } ) => $wide ? `1.5rem` : `1rem` } 6rem;
 
     header { display: flex; align-items: baseline; gap: .75rem; margin-bottom: 1.5rem }
-    h1 { font-size: 1.625rem }
+    > header { flex-wrap: wrap } /* a long title keeps its line, actions drop below */
+    .actions { display: flex; gap: .25rem; margin-left: auto; align-self: center }
+    h1 { min-width: 0; overflow-wrap: anywhere; font-size: 1.625rem }
     header p { color: var(--muted); font-size: .9rem }
 `
 
@@ -16,7 +18,7 @@ export default function Page( { title, subtitle, actions, wide, children } ) {
         <header>
             <h1>{ title }</h1>
             { subtitle && <p>{ subtitle }</p> }
-            { actions }
+            { actions && <div className="actions">{ actions }</div> }
         </header>
         { children }
     </Wrap>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { default_horizons_recipe, distribute, family_index, family_of, flat_entry, group_families, move_family, open_children } from '../src/index.js'
+import { default_horizons_recipe, distribute, family_index, family_of, flat_entry, group_families, move_family, open_children, sorter } from '../src/index.js'
 
 // Tuesday
 const ctx = { today: `2026-11-24` }
@@ -122,4 +122,18 @@ describe( `Horizons with families`, () => {
         expect( move_family( own, family_of( own, rows[ 0 ] ), `quarter`, recipe, ctx ).reason ).toMatch( /^“K”’s deadline/ )
     } )
 
+} )
+
+describe( `sorting families`, () => {
+
+    it( `pairs a subtask's date with its own time, not the parent's`, () => {
+        const rows = [
+            { id: `p`, scheduled: `2026-11-27`, time: `09:00`, deadline: `2026-11-30`, deadline_time: `09:00` },
+            { id: `kid`, parent_id: `p`, scheduled: `2026-11-25`, time: `17:00`, deadline: `2026-11-28`, deadline_time: `17:00` },
+            { id: `noon`, scheduled: `2026-11-25`, time: `12:00`, deadline: `2026-11-28`, deadline_time: `12:00` },
+        ]
+        const places = group_families( family_index( rows ), rows ).map( ( { place } ) => place )
+        expect( places[ 0 ].time ).toBe( `09:00` ) // filters still read the parent's own
+        for( const sort of [ `due`, `deadline` ] ) expect( ids( [ ...places ].sort( sorter( sort ) ) ) ).toEqual( [ `noon`, `p` ] )
+    } )
 } )

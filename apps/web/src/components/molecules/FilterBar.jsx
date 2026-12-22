@@ -3,6 +3,7 @@ import styled from 'styled-components'
 import { Info, ListFilter, SlidersHorizontal, X } from 'lucide-react'
 import { MAX_QUERY } from '@dolist/core'
 import { use_labels, use_projects } from '@dolist/store/react'
+import HeaderButton from '../atoms/HeaderButton'
 import ShorthandField, { segments_of } from '../atoms/ShorthandField'
 import FilterHelp from './FilterHelp'
 import { project_tree } from '../../modules/selectors'
@@ -11,16 +12,6 @@ import { cycle_mode, mode_of, replace_term, set_mode, suggestions, term_at } fro
 /* ---------------------------------------------------------------------------
    Header button: quiet, with a count of active terms
 --------------------------------------------------------------------------- */
-
-export const Toggle = styled.button`
-    display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; padding: 0 .8rem; margin-left: auto; align-self: center;
-    border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); font-size: .9rem; cursor: pointer;
-    transition: background 160ms var(--ease), color 160ms var(--ease);
-
-    & ~ & { margin-left: 0 } /* neighbours sit together at the right */
-    &:hover, &[aria-expanded="true"], &[data-active] { background: var(--accent-tint); color: var(--accent-strong) }
-    .count { min-width: 1.2rem; height: 1.2rem; padding: 0 .3rem; border-radius: 999px; display: grid; place-items: center; background: var(--accent-strong); color: var(--page); font-size: .72rem; font-weight: 700 }
-`
 
 export const FILTER_BUTTON_ID = `filter-toggle`
 
@@ -33,10 +24,10 @@ export const FilterButton = ( { filter } ) => {
 
     // The badge means "you narrowed this view": a view's own default (Triage) doesn't count
     const count = differs ? search.terms : 0
-    return <Toggle id={ FILTER_BUTTON_ID } type="button" aria-expanded={ open } data-active={ count > 0 || undefined } onClick={ () => set_open( !open ) }>
+    return <HeaderButton id={ FILTER_BUTTON_ID } type="button" aria-expanded={ open } data-active={ count > 0 || undefined } onClick={ () => set_open( !open ) }>
         <ListFilter size={ 17 } strokeWidth={ 1.5 } aria-hidden />Filter
         { count > 0 && <span className="count" aria-label={ `${ count } active` }>{ count }</span> }
-    </Toggle>
+    </HeaderButton>
 }
 
 /* ---------------------------------------------------------------------------
