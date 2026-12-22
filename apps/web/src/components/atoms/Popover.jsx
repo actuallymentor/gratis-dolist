@@ -112,6 +112,14 @@ export default function Popover( { ref, id, anchor_ref, align = `start`, on_togg
 
     // Up/down walk the controls; in a text input only Down leaves it (Up keeps the input's own behaviour)
     const on_key = event => {
+
+        // Shift+Tab off the first control closes it (focus returns to the opener) instead of leaving it open behind the focus
+        if( event.key === `Tab` && event.shiftKey && event.target === event.currentTarget.querySelector( FOCUSABLE ) ) {
+            event.preventDefault()
+            event.currentTarget.hidePopover()
+            return
+        }
+
         if( event.key !== `ArrowDown` && event.key !== `ArrowUp` ) return
         if( event.target.matches( `input` ) && event.key === `ArrowUp` ) return
         const items = [ ...event.currentTarget.querySelectorAll( FOCUSABLE ) ]

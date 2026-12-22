@@ -97,6 +97,14 @@ test( `global keys rest while the menu is open, and work once it closes`, async 
 
     await page.keyboard.press( `Escape` )
     await expect( page.getByRole( `menu`, { name: `Sort by` } ) ).toBeHidden()
+
+    // Shift+Tab off the first choice closes it too, back on the button
+    await page.keyboard.press( `Enter` )
+    await expect( page.getByRole( `menuitemradio`, { name: `Default` } ) ).toBeFocused()
+    await page.keyboard.press( `Shift+Tab` )
+    await expect( page.getByRole( `menu`, { name: `Sort by` } ) ).toBeHidden()
+    await expect( page.getByRole( `button`, { name: `Sort`, exact: true } ) ).toBeFocused()
+
     await page.keyboard.press( `f` )
     await expect( page.getByRole( `combobox`, { name: `Filter`, exact: true } ) ).toBeVisible()
 } )
