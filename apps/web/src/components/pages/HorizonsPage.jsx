@@ -3,13 +3,15 @@ import { Link, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
 import { ListFilter } from 'lucide-react'
-import { default_horizons_recipe, distribute, family_of, move_family, plain_text } from '@dolist/core'
+import { default_horizons_recipe, distribute, family_of, move_family, plain_text, sorter } from '@dolist/core'
 import { update_task } from '@dolist/store'
 import { use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import FamilyCard, { FamilyIndex } from '../molecules/FamilyCard'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
+import SortButton from '../molecules/SortButton'
 import { use_filter } from '../../hooks/use_filter'
+import { use_sort } from '../../hooks/use_sort'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { filter_families, open_families } from '../../modules/selectors'
 import { use_family_index } from '../../hooks/use_family_index'
@@ -132,7 +134,10 @@ export default function HorizonsPage() {
     const tasks = use_tasks()
     const index = use_family_index()
     const { today, on_complete, on_open } = use_task_actions()
-    const recipe = useMemo( () => default_horizons_recipe(), [] )
+
+    // The board's sort (synced) orders every lane; none = each lane's own order (Today by priority, the rest by date)
+    const [ sort, set_sort ] = use_sort( `horizons` )
+    const recipe = useMemo( () => ( { ...default_horizons_recipe(), sort } ), [ sort ] )
     const ctx = useMemo( () => ( { today } ), [ today ] )
 
     const { project_id } = useParams()
@@ -175,14 +180,17 @@ export default function HorizonsPage() {
         return members
     }, [ index, scope_ids, filter.fn, entry_of ] )
 
-    // A lane filter re-groups only its own cards' members (same member-then-family rules), kept in the lane's order.
+    // A lane filter re-groups only its own cards' members (same member-then-family rules), kept in the lane's order
+    // (a picked sort judges what's shown: a subtask alone sorts by its own priority, not its hidden parent's).
     // cards = how many of the lane's board cards still show something (the tally's "N of total")
     const narrow = useCallback( ( entries, lane_fn ) => {
         const order = new Map( entries.map( ( { task }, position ) => [ task.id, position ] ) )
         const position = entry => order.get( card_of( entry.task.id )?.task.id ) ?? Infinity
-        const kept = filter_families( index, members_of( entries ), lane_fn ).sort( ( a, b ) => position( a ) - position( b ) )
+        const by_sort = sorter( sort )
+        const kept = filter_families( index, members_of( entries ), lane_fn )
+            .sort( ( a, b ) => sort ? by_sort( a.place, b.place ) : position( a ) - position( b ) )
         return { entries: kept, cards: new Set( kept.map( position ) ).size }
-    }, [ index, members_of, card_of ] )
+    }, [ index, members_of, card_of, sort ] )
     const lane_fns = useRef( {} )
 
     // Lanes read each family's date (entry.place), then hold the entries back
@@ -247,7 +255,7 @@ export default function HorizonsPage() {
     const verdict_of = lane => dragging ? verdict_for( dragging, lane ) : null
 
     return <div onKeyDown={ on_page_key }>
-        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide actions={ <FilterButton filter={ filter } /> }>
+        <Page title={ project ? `Horizons · ${ project.name }` : `Horizons` } wide actions={ <><SortButton sort={ sort } on_sort={ set_sort } /><FilterButton filter={ filter } /></> }>
             { project && <Scope>{ project.path.replaceAll( `/`, ` / ` ) } and its subprojects · <Link to={ `/projects/${ project.id }` }>Task list</Link> · <Link to="/horizons">All projects</Link></Scope> }
             { project_id && !project && <Scope>That project no longer exists. <Link to="/horizons">All projects</Link></Scope> }
             <FilterBar filter={ filter } shown={ filtered.length } total={ scoped.length } />

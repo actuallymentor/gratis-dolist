@@ -12,11 +12,12 @@ import { cycle_mode, mode_of, replace_term, set_mode, suggestions, term_at } fro
    Header button: quiet, with a count of active terms
 --------------------------------------------------------------------------- */
 
-const Toggle = styled.button`
+export const Toggle = styled.button`
     display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; padding: 0 .8rem; margin-left: auto; align-self: center;
     border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); font-size: .9rem; cursor: pointer;
     transition: background 160ms var(--ease), color 160ms var(--ease);
 
+    & ~ & { margin-left: 0 } /* neighbours sit together at the right */
     &:hover, &[aria-expanded="true"], &[data-active] { background: var(--accent-tint); color: var(--accent-strong) }
     .count { min-width: 1.2rem; height: 1.2rem; padding: 0 .3rem; border-radius: 999px; display: grid; place-items: center; background: var(--accent-strong); color: var(--page); font-size: .72rem; font-weight: 700 }
 `

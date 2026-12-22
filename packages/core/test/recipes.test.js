@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { default_horizons_recipe, distribute, move } from '../src/index.js'
+import { default_horizons_recipe, distribute, move, sorter } from '../src/index.js'
 
 // Tuesday
 const ctx = { today: `2026-11-24` }
@@ -104,4 +104,31 @@ describe( `move`, () => {
         expect( move( { id: `x` }, `blocked`, custom, ctx ).reason ).toMatch( /No date puts it in Blocked/ )
     } )
 
+} )
+
+describe( `sorts`, () => {
+
+    const rows = [
+        { id: `a`, title: `Step 10`, scheduled: `2026-11-26`, priority: 3, project: `work`, created_at: 1 },
+        { id: `b`, title: `**step 2**`, scheduled: `2026-11-25`, deadline: `2026-11-30`, created_at: 3 },
+        { id: `c`, title: `Alpha`, deadline: `2026-11-27`, priority: 1, project: `Home`, created_at: 2 },
+        { id: `d`, title: `Émile`, scheduled: `2026-11-25`, time: `09:00`, created_at: 4 },
+    ]
+    const sorted = sort => ids( [ ...rows ].sort( sorter( sort ) ) ).join( `` )
+
+    it( `orders by each field, empty values last`, () => {
+        expect( sorted( `due` ) ).toBe( `dbac` )
+        expect( sorted( `deadline` ) ).toBe( `cbda` )
+        expect( sorted( `priority` ) ).toBe( `cabd` )
+        expect( sorted( `project` ) ).toBe( `cabd` )
+        expect( sorted( `title` ) ).toBe( `cdba` )
+        expect( sorted( `newest` ) ).toBe( `dbca` )
+        expect( sorted( `oldest` ) ).toBe( `acbd` )
+    } )
+
+    it( `recipe.sort overrides every lane, undated included`, () => {
+        const { lanes, outside } = distribute( [ ...rows, { id: `x`, title: `Zed`, priority: 1 }, { id: `y`, title: `Yak` } ], { ...recipe, sort: `title` }, ctx )
+        expect( ids( lanes[ 1 ].tasks ) ).toEqual( [ `c`, `d`, `b`, `a` ] )
+        expect( ids( outside ) ).toEqual( [ `y`, `x` ] )
+    } )
 } )

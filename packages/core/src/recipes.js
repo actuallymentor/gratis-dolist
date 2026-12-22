@@ -1,10 +1,12 @@
 // Recipes = ordered lanes of filter queries (plan §2.6, §7.1).
 // Cascade on: each task lands in the first lane it fits ("soonest date wins" falls out of date:… ranges).
 //
-// recipe = { id, name, cascade, lanes: [ { id, name, query, sort?: `date`|`priority`|`deadline`, drop?: `auto`|`none`|{ set } } ] }
+// recipe = { id, name, cascade, lanes: [ { id, name, query, sort?: `date`|`priority`|`deadline`, drop?: `auto`|`none`|{ set } } ], sort? }
+// recipe.sort (any key of SORTS) overrides every lane's own order, undated tasks included
 
 import { add_days, diff_days, resolve_date_label } from './dates.js'
 import { compile_filter, range_end } from './filters.js'
+import { plain_text } from './markdown.js'
 
 const SEARCH_DAYS = 730
 
@@ -51,14 +53,33 @@ export const default_horizons_recipe = () => ( {
 const soonest_of = ( { scheduled, deadline } ) => [ scheduled, deadline ].filter( Boolean ).sort()[ 0 ] || `9999-12-31`
 const rank_of = ( { priority } ) => priority || 5
 
+// Names as people read them: case and accents ignored, "Step 2" before "Step 10"
+const { compare: by_name } = new Intl.Collator( undefined, { sensitivity: `base`, numeric: true } )
+
+// Titles sort as shown (markup dropped); only titles that have some pay for parsing
+const shown_title = ( { title = `` } ) => /[*_\x60[]/.test( title ) ? plain_text( title ) : title
+
+// Empty values go last: undated, no deadline, no priority, no project
+const by_date = ( a, b ) => soonest_of( a ).localeCompare( soonest_of( b ) ) || rank_of( a ) - rank_of( b )
+const by_field = field => ( a, b ) => ( a[ field ] || `9999` ).localeCompare( b[ field ] || `9999` )
+
 const SORTS = {
-    date: ( a, b ) => soonest_of( a ).localeCompare( soonest_of( b ) ) || rank_of( a ) - rank_of( b ),
+    date: by_date,
+    due: ( a, b ) => by_field( `scheduled` )( a, b ) || by_field( `time` )( a, b ) || by_date( a, b ),
+    deadline: ( a, b ) => by_field( `deadline` )( a, b ) || by_field( `deadline_time` )( a, b ) || by_date( a, b ),
     priority: ( a, b ) => rank_of( a ) - rank_of( b ) || soonest_of( a ).localeCompare( soonest_of( b ) ),
-    deadline: ( a, b ) => ( a.deadline || `9999` ).localeCompare( b.deadline || `9999` ) || rank_of( a ) - rank_of( b ),
+    project: ( a, b ) => !a.project - !b.project || by_name( a.project || ``, b.project || `` ) || by_date( a, b ),
+    title: ( a, b ) => by_name( shown_title( a ), shown_title( b ) ),
+    newest: ( a, b ) => ( b.created_at || 0 ) - ( a.created_at || 0 ),
+    oldest: ( a, b ) => ( a.created_at || 0 ) - ( b.created_at || 0 ),
 }
 
-// Stable tie-break so lanes never shuffle between renders
-const sorter = sort => ( a, b ) => ( SORTS[ sort ] || SORTS.date )( a, b ) || `${ a.id ?? `` }`.localeCompare( `${ b.id ?? `` }` )
+/**
+ * Comparator for a named sort, with a stable tie-break so lanes never shuffle between renders
+ * @param {`date`|`due`|`deadline`|`priority`|`project`|`title`|`newest`|`oldest`} sort - date = soonest of due and deadline; unknown = date
+ * @returns {( a: object, b: object ) => number} for tasks (a family's `place`)
+ */
+export const sorter = sort => ( a, b ) => ( SORTS[ sort ] || SORTS.date )( a, b ) || `${ a.id ?? `` }`.localeCompare( `${ b.id ?? `` }` )
 
 const is_live = ( { completed_at, deleted_at } ) => !completed_at && !deleted_at
 
@@ -106,11 +127,11 @@ export const distribute = ( tasks, recipe, ctx ) => {
         lanes: lanes.map( ( lane, index ) => ( {
             id: lane.id,
             name: lane.name,
-            tasks: buckets[ index ].sort( sorter( lane.sort ) ),
+            tasks: buckets[ index ].sort( sorter( recipe.sort || lane.sort ) ),
             range: window_of( lanes, index, ctx, recipe.cascade ),
             ...lane.error && { error: lane.error },
         } ) ),
-        outside: outside.sort( sorter( `date` ) ),
+        outside: outside.sort( sorter( recipe.sort || `date` ) ),
     }
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22
+
+### Added
+- Horizons has a Sort button next to Filter: due date, deadline, priority, project, title, newest or oldest first. It orders every lane, and is saved to your synced data; Default brings back each lane's own order
+
 ## 2026-12-21
 
 ### Added
