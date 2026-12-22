@@ -84,7 +84,7 @@ const SORTS = {
     project: ( a, b ) => !a.project - !b.project || by_name( a.project || ``, b.project || `` ) || ( a.project_id || `` ).localeCompare( b.project_id || `` ) || by_date( a, b ),
     title: ( a, b ) => by_name( shown_title( a ), shown_title( b ) ),
     newest: ( a, b ) => ( b.created_at || 0 ) - ( a.created_at || 0 ),
-    oldest: ( a, b ) => ( a.created_at || 0 ) - ( b.created_at || 0 ),
+    oldest: ( a, b ) => ( a.created_at || Number.MAX_SAFE_INTEGER ) - ( b.created_at || Number.MAX_SAFE_INTEGER ),
 }
 
 /**

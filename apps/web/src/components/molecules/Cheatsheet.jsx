@@ -52,7 +52,7 @@ export default function Cheatsheet() {
         const on_key = event => {
             const typing = /input|textarea|select/i.test( event.target.tagName ) || event.target.isContentEditable
             const combo = combo_of( event )
-            if( combo && combo === keymap.cheatsheet && !typing ) {
+            if( combo && combo === keymap.cheatsheet && !typing && !document.querySelector( `:popover-open` ) ) {
                 event.preventDefault() // a rebound chord (Ctrl+F) mustn't also run the browser's action
                 set_open( value => !value )
             }

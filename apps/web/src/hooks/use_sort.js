@@ -18,7 +18,7 @@ export const use_sort = view => {
     // Compared with what's stored, not shown: Default also clears a sort this version doesn't know, and picking again retries a failed save.
     // The default is written as an empty string, never deleted: a delete can lose the merge to an older device's choice
     const set_sort = ( next = `` ) => {
-        if( next !== get_pref( store, key ) ) set_pref( store, key, next )
+        if( next !== ( get_pref( store, key ) ?? `` ) ) set_pref( store, key, next )
         flush().catch( () => {} ) // failures surface through the global save-error toast
     }
 

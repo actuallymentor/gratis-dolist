@@ -34,7 +34,7 @@ test( `the board sorts every lane, across reloads, and goes back to its own orde
     // Saved (the write needs a moment to reach disk before a full reload)
     await page.waitForTimeout( 500 )
     await page.reload()
-    await expect( page.getByRole( `button`, { name: `Sort, by Newest first` } ) ).toBeVisible()
+    await expect( page.getByRole( `button`, { name: `Sort: Newest first` } ) ).toBeVisible()
     await expect( titles( someday( page ) ) ).toHaveText( [ `Banana`, `Apple`, `Cherry` ] )
 
     // A filtered lane keeps the sort

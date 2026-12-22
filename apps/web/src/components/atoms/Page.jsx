@@ -7,7 +7,7 @@ const Wrap = styled.main`
 
     header { display: flex; align-items: baseline; gap: .75rem; margin-bottom: 1.5rem }
     > header { flex-wrap: wrap } /* a long title keeps its line, actions drop below */
-    .actions { display: flex; gap: .25rem; margin-left: auto; align-self: center }
+    > header > .actions { display: flex; gap: .25rem; margin-left: auto; align-self: center }
     h1 { min-width: 0; overflow-wrap: anywhere; font-size: 1.625rem }
     header p { color: var(--muted); font-size: .9rem }
 `

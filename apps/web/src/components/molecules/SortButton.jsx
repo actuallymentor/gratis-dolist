@@ -35,8 +35,8 @@ export default function SortButton( { sort, on_sort } ) {
     }
 
     return <>
-        <HeaderButton ref={ anchor } type="button" popoverTarget={ id } aria-expanded={ open } data-active={ !!active || undefined }
-            aria-label={ active ? `Sort, by ${ active.name }` : `Sort` }
+        <HeaderButton ref={ anchor } type="button" popoverTarget={ id } aria-haspopup="menu" aria-expanded={ open } data-active={ !!active || undefined }
+            aria-label={ active ? `Sort: ${ active.name }` : `Sort` }
         >
             <ArrowUpDown size={ 17 } strokeWidth={ 1.5 } aria-hidden /><Label>Sort{ active && <b>: { active.name }</b> }</Label>
         </HeaderButton>
