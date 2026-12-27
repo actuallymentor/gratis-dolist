@@ -24,12 +24,12 @@ export default function SearchPage() {
     const filter = use_filter( `search`, { link, always_open: true } )
     const { settled, q } = filter
 
-    // Each visit starts typing, the last search selected. Back from a task you opened here isn't a visit
+    // Each visit starts typing, the last search selected. Back from a task or project you opened here isn't a visit
     const path = usePathname()
     const last_path = useRef( path )
     const [ visit, set_visit ] = useState( 0 )
     useEffect( () => {
-        if( path === `/search` && path !== last_path.current && !last_path.current.startsWith( `/task/` ) ) set_visit( count => count + 1 )
+        if( path === `/search` && path !== last_path.current && !/^\/(task|projects)\/./.test( last_path.current ) ) set_visit( count => count + 1 )
         last_path.current = path
     }, [ path ] )
 

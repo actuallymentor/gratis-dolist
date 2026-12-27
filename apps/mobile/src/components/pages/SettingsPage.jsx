@@ -22,6 +22,7 @@ import { pick_json } from '../../modules/files'
 import { apply_theme, read_theme } from '../../modules/theme'
 import { toast } from '../../modules/toast'
 import { apply_update, build_name, fetch_update, needs_reinstall, use_update_ready } from '../../modules/updates'
+import { use_app_store } from '../../stores/app'
 
 const THEMES = { system: `Match system`, light: `Light`, dark: `Dark` }
 
@@ -45,6 +46,7 @@ export default function SettingsPage() {
     const [ update_note, set_update_note ] = useState( `Updates install by themselves. Use this if something looks stale.` )
     const here = useRef( true )
     here.current = useIsFocused()
+    const session_id = use_app_store( state => state.account?.session_id )
     const update_ready = use_update_ready()
     const update = async () => {
         set_updating( true )
@@ -52,12 +54,12 @@ export default function SettingsPage() {
             if( update_ready || await fetch_update() ) {
 
                 // Moved on while it downloaded, maybe typing: the next start applies it
-                if( here.current ) return await apply_update()
-                return set_update_note( `Ready. It opens the next time you start Dolist.` )
+                if( here.current ) await apply_update()
+                return
             }
             set_update_note( await needs_reinstall() ? `This version is too old to update itself. Install the new one from github.com/actuallymentor/gratis-dolist/releases. Your tasks stay.` : `You have the latest version.` )
         } catch {
-            toast.error( `Couldn't update. Try again once you're connected.` )
+            toast.error( update_ready ? `Couldn't restart into the new version. It opens the next time you start Dolist.` : `Couldn't update. Try again once you're connected.` )
         } finally {
             set_updating( false )
         }
@@ -110,7 +112,8 @@ export default function SettingsPage() {
                 <Row title="Update app" note={ update_ready ? `A new version is ready. It opens the next time you start Dolist, or now.` : update_note } action={ <Button icon={ RefreshCw } kind={ update_ready ? `primary` : undefined } busy={ updating } onPress={ update }>Update</Button> } />
             </Rows>
 
-            <SyncRows />
+            { /* Another sign-in starts clean: no backup of the last account still waiting to be saved */ }
+            <SyncRows key={ session_id } />
 
             <Rows title="Your data">
                 <Row title="Completed tasks" note="History, with reopen." action={ open( `/completed` ) } />

@@ -157,6 +157,12 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
         set_text( rest )
     }
 
+    // As it is: a known name may hold a comma, which typing would split
+    const pick = name => {
+        on_save( [ ...labels, name ] )
+        set_text( `` )
+    }
+
     const change = value => {
         if( !value.includes( `,` ) ) return set_text( value )
         const cut = value.lastIndexOf( `,` )
@@ -188,7 +194,7 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
             />
         </View>
         { matches.length > 0 && <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={ { maxHeight: 132 } } contentContainerStyle={ styles.chips }>
-            { matches.map( name => <Pressable key={ name } style={ styles.known } accessibilityRole="button" accessibilityLabel={ `Add label ${ name }` } onPress={ () => add( name ) }><T tone="accent_strong" size={ 15 }>{ name }</T></Pressable> ) }
+            { matches.map( name => <Pressable key={ name } style={ styles.known } accessibilityRole="button" accessibilityLabel={ `Add label ${ name }` } onPress={ () => pick( name ) }><T tone="accent_strong" size={ 15 }>{ name }</T></Pressable> ) }
         </ScrollView> }
     </View>
 }
