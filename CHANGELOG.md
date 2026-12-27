@@ -9,6 +9,7 @@
 - the Android app updates itself over the air with every web release
 - Mac, Windows and Linux desktop apps: Dolist in its own window, always the latest version, also offline
 - shorthand help in the phone app's Settings
+- Android app, on par with the web: projects fold and show their color, hold a card on Horizons to move it, copy a task's link, save an export or backup to a folder on the phone, pick from your labels without typing, names under the tab icons
 - iOS app, for now only built and tested in the simulator (installing it needs an Apple developer team)
 
 ### Changed
@@ -17,6 +18,7 @@
 ### Fixed
 - switching accounts could delete tasks that had never synced, and wipe matching tasks and saved filters in the account you switched to
 - with a flaky connection, one account's tasks could sync into another account signed in on the same device
+- Android: the first letter typed into an empty Search was lost
 - a subtask typed but not sent is kept when you close the task
 - unsent text no longer follows you into another account
 - big boards sort much faster on phones

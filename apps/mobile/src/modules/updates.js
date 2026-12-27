@@ -32,6 +32,15 @@ export const needs_reinstall = async () => {
     }
 }
 
+/**
+ * Whether a newer version is downloaded and waits for a restart.
+ * @returns {boolean}
+ */
+export const use_update_ready = () => {
+    const { isUpdatePending, downloadedUpdate } = Updates.useUpdates()
+    return isUpdatePending && content_of( downloadedUpdate?.manifest ) !== content_of( Updates.manifest )
+}
+
 export const apply_update = async () => {
     await flush()
     await Updates.reloadAsync()

@@ -128,7 +128,7 @@ export default function CapturePage() {
             { share && <View style={ styles.share }>
                 <View style={ styles.label }><Share2 size={ 15 } strokeWidth={ 1.5 } color={ c.muted } /><T tone="muted" size={ 14 }>Shared with Dolist</T></View>
                 <Input value={ share.title } label="Shared task title" onChangeText={ title => set_share( { ...share, title } ) } />
-                { !!share.notes && <T tone="muted" size={ 14 } numberOfLines={ 6 }>{ share.notes }</T> }
+                { !!share.notes && <ScrollView nestedScrollEnabled style={ { maxHeight: 130 } }><T tone="muted" size={ 14 }>{ share.notes }</T></ScrollView> }
                 <View style={ { flexDirection: `row`, flexWrap: `wrap`, gap: 8 } }>
                     <Button kind="primary" busy={ saving } onPress={ add_share }>Add shared task</Button>
                     <Button disabled={ saving } onPress={ () => set_share( null ) }>Discard</Button>

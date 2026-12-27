@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Columns3, FolderTree } from 'lucide-react-native'
-import { open_families, project_tree, use_family_index } from '@dolist/app'
+import { ChevronDown, ChevronRight, Columns3, FolderTree } from 'lucide-react-native'
+import { hex_of, open_families, project_tree, use_family_index, visible_tree } from '@dolist/app'
 import { ensure_project } from '@dolist/store'
 import { use_projects, use_store, use_tasks } from '@dolist/store/react'
 import CreateLine from '../atoms/CreateLine'
@@ -10,9 +10,11 @@ import EmptyState from '../atoms/EmptyState'
 import IconButton from '../atoms/IconButton'
 import NavRow from '../atoms/NavRow'
 import Page, { BODY, Header } from '../molecules/Page'
+import { use_collapsed } from '../../hooks/use_collapsed'
 
 /**
  * All projects as a tree: open-task counts (incl. subprojects), each with a link to its own Horizons board.
+ * A project with subprojects folds; the fold stays on this device.
  * New ones come from the line here or from quick add: #name, #Parent/Child for a subproject.
  */
 export default function ProjectsPage() {
@@ -22,7 +24,8 @@ export default function ProjectsPage() {
     const projects = use_projects()
     const tasks = use_tasks()
     const index = use_family_index()
-    const tree = useMemo( () => project_tree( projects ), [ projects ] )
+    const [ collapsed, toggle ] = use_collapsed()
+    const tree = useMemo( () => visible_tree( project_tree( projects ), id => collapsed.has( id ) ), [ projects, collapsed ] )
     const [ draft, set_draft ] = useState( `` )
 
     const create = () => {
@@ -49,7 +52,8 @@ export default function ProjectsPage() {
             </> }
             ListEmptyComponent={ <EmptyState icon={ FolderTree } title="No projects yet">Add one above, or add a task with #name. #Work/Clients makes Clients a subproject of Work.</EmptyState> }
             renderItem={ ( { item: project } ) => <View style={ { flexDirection: `row`, alignItems: `center`, paddingLeft: project.depth * 20 } }>
-                <NavRow count={ counts[ project.id ] } on_press={ () => router.push( `/projects/${ project.id }` ) }>{ project.name }</NavRow>
+                <NavRow count={ counts[ project.id ] } color={ hex_of( project.color ) ?? null } on_press={ () => router.push( `/projects/${ project.id }` ) }>{ project.name }</NavRow>
+                { project.has_children && <IconButton icon={ collapsed.has( project.id ) ? ChevronRight : ChevronDown } tone="faint" label={ `${ collapsed.has( project.id ) ? `Expand` : `Collapse` } ${ project.path }` } onPress={ () => toggle( project.id ) } /> }
                 <IconButton icon={ Columns3 } label={ `Horizons for ${ project.path }` } onPress={ () => router.push( `/horizons/${ project.id }` ) } />
             </View> }
         />

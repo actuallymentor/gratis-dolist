@@ -39,6 +39,13 @@ appId: sh.gratis.dolist
 - takeScreenshot: 4-task
 - tapOn: Close
 
+# First visit to an empty Search: Android once selected the first letter, so the second replaced it
+- tapOn: Search
+- inputText: "r"
+- inputText: "ent"
+- assertVisible: "rent"
+- assertVisible: "Complete Pay rent"
+
 # On disk: still there after the app is killed
 - stopApp
 - launchApp

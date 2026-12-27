@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Animated, PanResponder, Pressable, View } from 'react-native'
-import { X } from 'lucide-react-native'
+import { CircleAlert, X } from 'lucide-react-native'
 import T from '../atoms/T'
 import { dismiss } from '../../modules/toast'
 import { themed, use_theme } from '../../modules/theme'
@@ -9,7 +9,7 @@ import { use_app_store } from '../../stores/app'
 const use_styles = themed( c => ( {
     stack: { position: `absolute`, left: 16, right: 16, alignItems: `center`, gap: 8, zIndex: 50 },
     pill: {
-        flexDirection: `row`, alignItems: `center`, maxWidth: 420, minHeight: 44, paddingLeft: 16, paddingRight: 4, borderRadius: 22, backgroundColor: c.fg,
+        flexDirection: `row`, alignItems: `center`, gap: 8, maxWidth: `100%`, minHeight: 44, paddingLeft: 16, paddingRight: 4, borderRadius: 22, backgroundColor: c.fg,
         shadowColor: `#000`, shadowOpacity: .15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
     },
     undo: { minHeight: 44, justifyContent: `center`, paddingHorizontal: 10 },
@@ -19,7 +19,7 @@ const use_styles = themed( c => ( {
 // Dragged this far sideways, a toast is dismissed; less springs back
 const SWIPE_AWAY = 70
 
-const Toast = ( { id, message, undo } ) => {
+const Toast = ( { id, message, undo, tone } ) => {
 
     const c = use_theme()
     const styles = use_styles()
@@ -39,6 +39,7 @@ const Toast = ( { id, message, undo } ) => {
     } ) ).current
 
     return <Animated.View { ...pan.panHandlers } style={ [ styles.pill, { opacity: shown, transform: [ { translateX: x } ] } ] }>
+        { tone === `error` && <CircleAlert size={ 18 } strokeWidth={ 1.5 } color={ c.page } /> }
         <T tone="page" size={ 15 } style={ { flexShrink: 1, paddingVertical: 8 } }>{ message }</T>
         { undo && <Pressable style={ styles.undo } accessibilityRole="button" onPress={ () => {
             undo()

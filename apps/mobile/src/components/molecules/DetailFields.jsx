@@ -143,8 +143,11 @@ export function ProjectField( { project_id, tree, on_save } ) {
     </>
 }
 
+// Enough to pick from without burying the fields below
+const KNOWN_SHOWN = 12
+
 /**
- * Label chips: × removes, typing adds (Done or comma), known names show as you type. The text still being typed is
+ * Label chips: × removes, typing adds (Done or comma), known names show from the moment you're in the field. The text still being typed is
  * the caller's, so closing the task can commit it.
  */
 export function LabelsField( { labels, known, text, set_text, on_save } ) {
@@ -163,8 +166,9 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
         add( value.slice( 0, cut ), value.slice( cut + 1 ).trimStart() )
     }
 
+    const [ focused, set_focused ] = useState( false )
     const typed = text.trim().replace( /^@/, `` ).toLowerCase()
-    const matches = typed ? known.filter( name => !labels.includes( name ) && name.toLowerCase().startsWith( typed ) ).slice( 0, 6 ) : []
+    const matches = focused || typed ? known.filter( name => !labels.includes( name ) && name.toLowerCase().includes( typed ) ).slice( 0, KNOWN_SHOWN ) : []
 
     return <View style={ styles.field }>
         <FieldLabel>Labels</FieldLabel>
@@ -175,7 +179,10 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
                 <Pressable style={ styles.remove } hitSlop={ 6 } accessibilityRole="button" accessibilityLabel={ `Remove label ${ name }` } onPress={ () => on_save( labels.filter( other => other !== name ) ) }><X size={ 15 } strokeWidth={ 1.5 } color={ c.muted } /></Pressable>
             </View> ) }
             <Input value={ text } label="Add label" placeholder={ labels.length ? `Add` : `Add labels` } autoCapitalize="none" returnKeyType="done" submitBehavior="submit"
-                onChangeText={ change } onSubmitEditing={ () => add() } onBlur={ () => add() }
+                onChangeText={ change } onSubmitEditing={ () => add() } onFocus={ () => set_focused( true ) } onBlur={ () => {
+                    set_focused( false )
+                    add()
+                } }
                 style={ { flexGrow: 1, minWidth: 90, minHeight: 44, borderWidth: 0, backgroundColor: `transparent`, paddingHorizontal: 2, fontSize: 15 } }
             />
         </View>

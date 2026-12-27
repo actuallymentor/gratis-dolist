@@ -10,6 +10,7 @@ describe( `path_of`, () => {
         [ `https://dolist.gratis.sh/horizons/abc?task=t%201`, `/task/t%201` ],
         [ `https://dolist.gratis.sh/`, `/horizons` ],
         [ `https://dolist.gratis.sh/inbox`, `/triage` ],
+        [ `https://dolist.gratis.sh/triage?add`, `/triage?add` ],
         [ `dolist://triage`, `/triage` ],
         [ `dolist://projects/abc`, `/projects/abc` ],
         [ `dolist://expo-sharing`, `/` ],

@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native'
 import { usePathname, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import T from '../atoms/T'
 import { read_draft } from '../../modules/drafts'
 import { themed, use_theme } from '../../modules/theme'
 import { use_app_store } from '../../stores/app'
@@ -8,12 +9,12 @@ import { NAV_ITEMS } from './nav_items'
 
 const use_styles = themed( c => ( {
     bar: { flexDirection: `row`, borderTopWidth: 1, borderTopColor: c.line_soft, backgroundColor: c.page, paddingHorizontal: 6 },
-    tab: { flex: 1, height: 52, alignItems: `center`, justifyContent: `center` },
+    tab: { flex: 1, height: 58, gap: 3, alignItems: `center`, justifyContent: `center` },
     line: { position: `absolute`, top: -1, height: 3, width: `50%`, backgroundColor: c.accent, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
 } ) )
 
 /**
- * Bottom tabs on every screen, project and label pages included: icons, a top line on the active one. Add opens the add sheet.
+ * Bottom tabs on every screen, project and label pages included: icon and name, a top line on the active one. Add opens the add sheet.
  */
 export default function TabBar() {
 
@@ -39,12 +40,14 @@ export default function TabBar() {
     return <View style={ [ styles.bar, { paddingBottom: bottom } ] } accessibilityRole="tablist">
         { order.filter( key => NAV_ITEMS[ key ] && !hidden.includes( key ) ).map( key => {
             const { to, label, Icon } = NAV_ITEMS[ key ]
+            const tone = to ? `muted` : `accent_strong`
             const active = !!to && ( path === to || path.startsWith( `${ to }/` ) )
             return <Pressable key={ key } style={ styles.tab } accessibilityRole={ to ? `tab` : `button` } accessibilityLabel={ label } accessibilityState={ { selected: active } }
                 onPress={ () => to ? go( to ) : add() }
             >
                 { active && <View style={ styles.line } /> }
-                <Icon size={ 22 } strokeWidth={ to ? 1.5 : 2 } color={ active ? c.fg : to ? c.muted : c.accent_strong } />
+                <Icon size={ 22 } strokeWidth={ to ? 1.5 : 2 } color={ active ? c.fg : c[ tone ] } />
+                <T size={ 11 } tone={ active ? `fg` : tone } numberOfLines={ 1 } maxFontSizeMultiplier={ 1.2 }>{ to ? label : `Add` }</T>
             </Pressable>
         } ) }
     </View>

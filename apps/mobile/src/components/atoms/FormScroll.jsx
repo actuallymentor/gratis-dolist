@@ -7,14 +7,19 @@ const ROOM = 12
  * ScrollView for pages with fields low down: when the keyboard shrinks it, or the page grows while typing, the field
  * you're in scrolls back into view. Never past the field's own top, so a long note doesn't jump to its end.
  * @param {object} props - ScrollView props
+ * @param {{ current: View }} [props.show] - a row to scroll to once, as soon as it's laid out
  */
-export default function FormScroll( props ) {
+export default function FormScroll( { show, ...props } ) {
 
     const scroll = useRef( null )
     const offset = useRef( 0 )
 
+    const shown = useRef( false )
+
     const reveal = () => {
-        const field = TextInput.State.currentlyFocusedInput()
+        const row = !shown.current && show?.current
+        if( row ) shown.current = true
+        const field = row || TextInput.State.currentlyFocusedInput()
         if( !field || !scroll.current ) return
 
         // A focused field outside this page ( a sheet's ) measures above or inside the view, so it moves nothing

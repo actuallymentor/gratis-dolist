@@ -110,6 +110,10 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     const [ controls, set_controls ] = useState( false )
     const [ focused, set_focused ] = useState( false )
 
+    // Search opens with the last search selected. Only if there is one: Android selects at the next redraw,
+    // which in an empty field is your first letter, and the second one would replace it
+    const [ select_all ] = useState( () => always_open && !!q )
+
     const term = caret === null ? null : term_at( q, caret )
     const options = term ? suggestions( term.text, { projects: tree, labels: label_names } ) : []
 
@@ -151,7 +155,10 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
         write_at( q.slice( 0, at ) + spaced + q.slice( at ), at + spaced.length )
     }
 
+    // Done on a half-typed #project, @label, ! or has: takes the first suggestion, as Enter does on the web
     const done = () => {
+        if( options.length && /^(?:!|#|@|has:)/i.test( term.text ) ) return pick( options[ 0 ] )
+        input.current?.blur()
         commit()
         if( !always_open ) filter.set_open( false )
     }
@@ -163,7 +170,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     if( !open ) return <View style={ [ styles.wrap, styles.row ] }>
         { q
             ? <T tone="muted" size={ 15 } onPress={ () => filter.set_open( true ) } accessibilityRole="button" accessibilityLabel={ `Edit filter ${ q }` }>
-                { !compact && total !== undefined && `Showing ${ shown } of ${ total }: ` }<Highlighted value={ q } spans={ search.spans } />
+                { total !== undefined && `Showing ${ shown } of ${ total }: ` }<Highlighted value={ q } spans={ search.spans } />
             </T>
             : <T tone="muted" size={ 15 }>Showing all { total }, default filter off</T> }
         { differs && reset }
@@ -172,7 +179,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     return <View style={ styles.wrap }>
         <View style={ [ styles.bar, focused && styles.focused ] }>
             <ShorthandField ref={ input } value={ q } spans={ search.spans } placeholder={ placeholder } label={ label } maxLength={ MAX_QUERY }
-                autoFocus autoCapitalize="none" autoCorrect={ false } spellCheck={ false } returnKeyType="done" submitBehavior="blurAndSubmit" selectTextOnFocus={ always_open }
+                autoFocus autoCapitalize="none" autoCorrect={ false } spellCheck={ false } returnKeyType="done" submitBehavior="submit" selectTextOnFocus={ select_all }
                 onChangeText={ set_q }
                 onSelectionChange={ ( { nativeEvent: { selection } } ) => set_caret( selection.end ) }
                 onFocus={ () => set_focused( true ) }

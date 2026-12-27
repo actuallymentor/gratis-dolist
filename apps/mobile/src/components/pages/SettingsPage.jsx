@@ -14,13 +14,14 @@ import Row, { Rows } from '../atoms/Row'
 import Sheet, { SheetItem } from '../atoms/Sheet'
 import T from '../atoms/T'
 import Page, { BODY, Header } from '../molecules/Page'
+import SaveFile from '../molecules/SaveFile'
 import SyncRows from '../molecules/SyncRows'
 import TabSettings from '../molecules/TabSettings'
 import { flush } from '../../modules/dolist'
-import { pick_json, share_json } from '../../modules/files'
+import { pick_json } from '../../modules/files'
 import { apply_theme, read_theme } from '../../modules/theme'
 import { toast } from '../../modules/toast'
-import { apply_update, build_name, fetch_update, needs_reinstall } from '../../modules/updates'
+import { apply_update, build_name, fetch_update, needs_reinstall, use_update_ready } from '../../modules/updates'
 
 const THEMES = { system: `Match system`, light: `Light`, dark: `Dark` }
 
@@ -44,10 +45,11 @@ export default function SettingsPage() {
     const [ update_note, set_update_note ] = useState( `Updates install by themselves. Use this if something looks stale.` )
     const here = useRef( true )
     here.current = useIsFocused()
+    const update_ready = use_update_ready()
     const update = async () => {
         set_updating( true )
         try {
-            if( await fetch_update() ) {
+            if( update_ready || await fetch_update() ) {
 
                 // Moved on while it downloaded, maybe typing: the next start applies it
                 if( here.current ) return await apply_update()
@@ -61,7 +63,8 @@ export default function SettingsPage() {
         }
     }
 
-    const export_data = () => share_json( `dolist-${ new Date().toISOString().slice( 0, 10 ) }.json`, export_json( store ) ).catch( error => toast.error( `Export failed: ${ error.message }` ) )
+    const [ file, set_file ] = useState( null ) // an export waiting for its destination
+    const export_data = () => set_file( { name: `dolist-${ new Date().toISOString().slice( 0, 10 ) }.json`, json: export_json( store ) } )
 
     const import_file = async () => {
         try {
@@ -104,7 +107,7 @@ export default function SettingsPage() {
             <Rows>
                 <Row title="Theme" note={ THEMES[ theme ] } action={ <Button icon={ SunMoon } label="Change theme" onPress={ () => set_sheet( `theme` ) }>Change</Button> } />
                 <Row title="Tab bar" note="Show, hide and reorder its items." action={ <Button icon={ PanelBottom } onPress={ () => set_sheet( `tabs` ) }>Customize</Button> } />
-                <Row title="Update app" note={ update_note } action={ <Button icon={ RefreshCw } busy={ updating } onPress={ update }>Update</Button> } />
+                <Row title="Update app" note={ update_ready ? `A new version is ready. It opens the next time you start Dolist, or now.` : update_note } action={ <Button icon={ RefreshCw } kind={ update_ready ? `primary` : undefined } busy={ updating } onPress={ update }>Update</Button> } />
             </Rows>
 
             <SyncRows />
@@ -133,6 +136,7 @@ export default function SettingsPage() {
             { Object.entries( THEMES ).map( ( [ value, label ] ) => <SheetItem key={ value } selected={ value === theme } on_press={ () => change_theme( value ) }>{ label }</SheetItem> ) }
         </Sheet> }
         { sheet === `help` && <GrammarHelp on_close={ () => set_sheet( null ) } /> }
+        { file && <SaveFile file={ file } on_close={ () => set_file( null ) } /> }
         { sheet === `tabs` && <TabSettings on_close={ () => set_sheet( null ) } /> }
     </Page>
 }

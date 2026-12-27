@@ -37,6 +37,7 @@ const IOS = Platform.OS === `ios`
  * One task: check, title (a tap opens it), quiet meta line.
  * Family props (all optional): parent = breadcrumb above the title; cause = subtask that dated this card;
  * done_count / total_count = subtasks, a fold toggle while some are open (open, on_toggle); hide_project on children sharing the parent's.
+ * on_move = the Move button, and a long press anywhere on the card.
  * Memoized because lists render many.
  */
 function TaskCard( { task, today, on_complete, on_open, on_move, parent, cause, done_count = 0, total_count = 0, open, on_toggle, hide_project, flash } ) {
@@ -54,7 +55,7 @@ function TaskCard( { task, today, on_complete, on_open, on_move, parent, cause, 
 
     const spoken = { accessibilityLabel: title, accessibilityHint: `Opens the task` }
 
-    return <Pressable onPress={ () => on_open( task ) } accessible={ !IOS } { ...!IOS && spoken } testID={ `task-${ task.id }` }
+    return <Pressable onPress={ () => on_open( task ) } onLongPress={ on_move && ( () => on_move( task ) ) } accessible={ !IOS } { ...!IOS && spoken } testID={ `task-${ task.id }` }
         style={ ( { pressed } ) => [ styles.card, pressed && styles.pressed, flash && styles.flash ] }
     >
         <Check priority={ priority } label={ `Complete ${ title }` } on_press={ () => on_complete( task ) } style={ { marginTop: parent ? 21 : 1 } } />

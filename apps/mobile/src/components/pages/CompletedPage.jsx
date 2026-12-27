@@ -40,7 +40,7 @@ export default function CompletedPage() {
             ListEmptyComponent={ <EmptyState icon={ CircleCheck } title="Nothing completed yet">Finished tasks are kept here, so you can reopen them.</EmptyState> }
             renderItem={ ( { item: { task, occurrence, at } } ) => <View style={ styles.row }>
                 <View style={ { flex: 1 } }>
-                    <T><RichText text={ task.title } /></T>
+                    <T style={ { textDecorationLine: `line-through` } }><RichText text={ task.title } /></T>
                     <T tone="muted" size={ 13 }>{ when( at ) }</T>
                 </View>
                 <Button icon={ RotateCcw } label={ `Reopen ${ plain_text( task.title ) }` } onPress={ () => reopen( task, occurrence ) }>Reopen</Button>

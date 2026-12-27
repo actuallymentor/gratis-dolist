@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, Share, TextInput, View } from 'react-native'
+import { AppState, Clipboard, Share, TextInput, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Copy, CornerLeftUp, Ellipsis, Link, ListTodo, Plus, Trash2, X } from 'lucide-react-native'
+import { Copy, CornerLeftUp, Ellipsis, Link, ListTodo, Plus, Share2, Trash2, X } from 'lucide-react-native'
 import { is_recurring, parse_quick_add, plain_text } from '@dolist/core'
 import { add_task, delete_task, get_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
@@ -71,7 +71,8 @@ const TaskDetail = ( { task, from_id } ) => {
     const save = patch => update_task( store, task.id, patch )
     const close = () => router.canGoBack() ? router.back() : router.replace( `/horizons` )
 
-    // Opened from a subtask: its row glows for a moment, once
+    // Opened from a subtask: its row scrolls into view and glows for a moment, once
+    const from_row = useRef( null )
     const [ flash_id, set_flash_id ] = useState( from_id )
     useEffect( () => {
         const timer = setTimeout( () => set_flash_id( null ), 2400 )
@@ -153,6 +154,7 @@ const TaskDetail = ( { task, from_id } ) => {
         if( !is_recurring( task ) && !task.completed_at ) close()
     }
 
+    const link = `${ ORIGIN }/triage?task=${ encodeURIComponent( task.id ) }`
     const run = action => () => {
         set_menu( false )
         action()
@@ -167,7 +169,11 @@ const TaskDetail = ( { task, from_id } ) => {
         flush().then( () => toast( `Duplicated “${ plain_text( fields.title ) }”` ), () => {} )
     }
 
-    const share_link = () => Share.share( { message: `${ ORIGIN }/triage?task=${ encodeURIComponent( task.id ) }` } ).catch( () => toast( `Couldn’t share the link` ) )
+    const copy_link = () => {
+        Clipboard.setString( link )
+        toast( `Link copied` )
+    }
+    const share_link = () => Share.share( { message: link } ).catch( () => toast( `Couldn’t share the link` ) )
 
     const remove = async () => {
         delete_task( store, task.id )
@@ -176,7 +182,7 @@ const TaskDetail = ( { task, from_id } ) => {
         if( saved ) toast( `Deleted “${ plain_text( task.title ) }”`, { undo: () => restore_task( store, task.id ) } )
     }
 
-    return <FormScroll contentContainerStyle={ BODY } keyboardDismissMode="interactive">
+    return <FormScroll show={ from_row } contentContainerStyle={ BODY } keyboardDismissMode="interactive">
 
         <View style={ styles.tools }>
             <IconButton icon={ Ellipsis } label="More actions" size={ 22 } onPress={ () => set_menu( true ) } />
@@ -219,7 +225,9 @@ const TaskDetail = ( { task, from_id } ) => {
 
         <View style={ styles.subs }>
             <FieldLabel>Subtasks</FieldLabel>
-            { subtasks.map( sub => <TaskCard key={ sub.id } task={ sub } today={ today } on_complete={ on_complete } on_open={ on_open } flash={ sub.id === flash_id } /> ) }
+            { subtasks.map( sub => <View key={ sub.id } ref={ sub.id === from_id ? from_row : undefined } collapsable={ false }>
+                <TaskCard task={ sub } today={ today } on_complete={ on_complete } on_open={ on_open } flash={ sub.id === flash_id } />
+            </View> ) }
             <View style={ styles.add }>
                 <Plus size={ 18 } strokeWidth={ 1.5 } color={ c.faint } />
                 <Input value={ sub_text } label="Add subtask" placeholder="Add subtask" returnKeyType="done" submitBehavior="submit" onChangeText={ set_sub_text } onSubmitEditing={ add_sub }
@@ -230,7 +238,8 @@ const TaskDetail = ( { task, from_id } ) => {
 
         { menu && <Sheet label="Task actions" on_close={ () => set_menu( false ) }>
             <SheetItem icon={ Copy } on_press={ run( duplicate ) }>Duplicate</SheetItem>
-            <SheetItem icon={ Link } on_press={ run( share_link ) }>Share link</SheetItem>
+            <SheetItem icon={ Link } on_press={ run( copy_link ) }>Copy link</SheetItem>
+            <SheetItem icon={ Share2 } on_press={ run( share_link ) }>Share link</SheetItem>
             <SheetRule />
             <SheetItem icon={ Trash2 } tone="bad" on_press={ run( remove ) }>Delete task</SheetItem>
         </Sheet> }

@@ -6,7 +6,7 @@ import { SYNC_STATUS } from '@dolist/app'
 import Button from '../atoms/Button'
 import Input from '../atoms/Input'
 import Row, { Rows } from '../atoms/Row'
-import { share_json } from '../../modules/files'
+import SaveFile from './SaveFile'
 import { api, create_passkey, email_sign_in, passkeys_supported, refresh_account, send_email_link, sign_out, switch_device_account } from '../../modules/session'
 import { toast } from '../../modules/toast'
 import { get_token } from '../../modules/token'
@@ -15,7 +15,7 @@ import { use_app_store } from '../../stores/app'
 const when = value => new Date( value ).toLocaleString( undefined, { day: `numeric`, month: `short`, year: `numeric`, hour: `2-digit`, minute: `2-digit` } )
 
 /**
- * Settings → Sync: account (email, passkeys), devices with sign out, nightly backups (share one as a file, then
+ * Settings → Sync: account (email, passkeys), devices with sign out, nightly backups (save one as a file, then
  * Import file = restore). Signing in lives on /signin.
  */
 export default function SyncRows() {
@@ -105,7 +105,8 @@ export default function SyncRows() {
         toast( `Backed up` )
         load_lists()
     } )
-    const share_backup = attempt( async name => share_json( `dolist-backup-${ name.replaceAll( `:`, `-` ) }`, await api( `/api/snapshots/${ encodeURIComponent( name ) }` ) ) )
+    const [ file, set_file ] = useState( null ) // a backup waiting for its destination
+    const save_backup = attempt( async name => set_file( { name: `dolist-backup-${ name.replaceAll( `:`, `-` ) }`, json: await api( `/api/snapshots/${ encodeURIComponent( name ) }` ) } ) )
 
     // Started without a connection: the server hasn't said who we are yet, but this phone holds a session
     if( !account && get_token() ) return <Rows title="Sync"><Row title="Sync" note={ SYNC_STATUS[ status === `off` ? `offline` : status ] } /></Rows>
@@ -116,7 +117,7 @@ export default function SyncRows() {
         />
     </Rows>
 
-    return <Rows title="Sync">
+    return <><Rows title="Sync">
         <Row title="Sync" note={ SYNC_STATUS[ status ] ?? status } action={ status === `other_account` && <Button onPress={ switch_account }>Use here</Button> } />
 
         <Row title="Email" note={ account.email ?? `None yet. Add one to sign in with an email code.` }>
@@ -153,7 +154,7 @@ export default function SyncRows() {
             action={ <Button icon={ Save } onPress={ back_up }>Back up</Button> }
         />
         { backups.slice( 0, 5 ).map( ( { name, uploaded } ) => <Row key={ name } title={ when( Date.parse( uploaded ) ) }
-            action={ <Button icon={ Download } label={ `Save backup ${ when( Date.parse( uploaded ) ) }` } onPress={ () => share_backup( name ) }>Save</Button> }
+            action={ <Button icon={ Download } label={ `Save backup ${ when( Date.parse( uploaded ) ) }` } onPress={ () => save_backup( name ) }>Save</Button> }
         /> ) }
-    </Rows>
+    </Rows>{ file && <SaveFile file={ file } on_close={ () => set_file( null ) } /> }</>
 }

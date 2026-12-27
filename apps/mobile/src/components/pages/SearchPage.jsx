@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { useLocalSearchParams } from 'expo-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocalSearchParams, usePathname } from 'expo-router'
 import { Search } from 'lucide-react-native'
 import { flat_entry } from '@dolist/core'
 import { use_family_index } from '@dolist/app'
@@ -24,6 +24,15 @@ export default function SearchPage() {
     const filter = use_filter( `search`, { link, always_open: true } )
     const { settled, q } = filter
 
+    // Each visit starts typing, the last search selected. Back from a task you opened here isn't a visit
+    const path = usePathname()
+    const last_path = useRef( path )
+    const [ visit, set_visit ] = useState( 0 )
+    useEffect( () => {
+        if( path === `/search` && path !== last_path.current && !last_path.current.startsWith( `/task/` ) ) set_visit( count => count + 1 )
+        last_path.current = path
+    }, [ path ] )
+
     // Completed ones live in Completed. Each match on its own: subtasks carry a breadcrumb to their parent
     const results = useMemo( () => settled.empty ? [] : tasks.filter( task => !task.completed_at && !task.deleted_at && settled.fn( task ) ).map( task => flat_entry( index, task ) ), [ tasks, settled, index ] )
 
@@ -31,7 +40,7 @@ export default function SearchPage() {
         <TaskList entries={ results } index={ index } today={ today } on_complete={ on_complete } on_open={ on_open }
             header={ <>
                 <Header title="Search" />
-                <FilterBar filter={ filter } always_open label="Search" placeholder={ `Search… try "#work by next week"` } returnKeyType="search" />
+                <FilterBar key={ visit } filter={ filter } always_open label="Search" placeholder={ `Search… try "#work by next week"` } returnKeyType="search" />
             </> }
             empty={ settled.empty ? null : <EmptyState icon={ Search } title="No matches">Nothing found for “{ q }”.</EmptyState> }
         />
