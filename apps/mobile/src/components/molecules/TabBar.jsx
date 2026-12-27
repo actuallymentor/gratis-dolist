@@ -31,8 +31,10 @@ export default function TabBar() {
         router.navigate( to )
     }
 
-    // Something shared still waits for an answer: Capture has it, and a box for new tasks too
-    const add = () => read_draft( `shares` ) ? go( `/` ) : open_quick_add( true )
+    // Something shared still waits for an answer: Capture has it, and a box for new tasks too.
+    // Not from a project's page (its Add files into that project), nor from Capture itself
+    const elsewhere = path !== `/` && !/^\/(projects|horizons)\/./.test( path )
+    const add = () => elsewhere && read_draft( `shares` ) ? go( `/` ) : open_quick_add( true )
 
     return <View style={ [ styles.bar, { paddingBottom: bottom } ] } accessibilityRole="tablist">
         { order.filter( key => NAV_ITEMS[ key ] && !hidden.includes( key ) ).map( key => {

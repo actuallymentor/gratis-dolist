@@ -123,7 +123,6 @@ export const follow_device = () => {
         const now_online = isConnected !== false
         if( now_online === online ) return
         online = now_online
-        globalThis.navigator.onLine = online // like a browser's: sync then waits instead of retrying
         if( online ) session.back_online()
         else session.went_offline()
     } )

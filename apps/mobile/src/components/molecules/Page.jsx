@@ -29,11 +29,12 @@ export default function Page( { tabs = true, children } ) {
 
     // On iOS a modal is a card that starts below the status bar; opened by a link, with nothing under it, it fills the screen
     const is_card = !tabs && Platform.OS === `ios` && router.canGoBack()
+    const start = is_card ? 12 : top
 
-    return <View style={ [ use_styles().page, { paddingTop: is_card ? 12 : top, paddingBottom: keyboard } ] }>
+    return <View style={ [ use_styles().page, { paddingTop: start, paddingBottom: keyboard } ] }>
         <View style={ { flex: 1 } }>{ children }</View>
         { tabs && !keyboard && <TabBar /> }
-        <Toasts />
+        <Toasts top={ start } />
     </View>
 }
 

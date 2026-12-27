@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { Animated, PanResponder, Pressable, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
 import T from '../atoms/T'
 import { dismiss } from '../../modules/toast'
@@ -53,10 +52,10 @@ const Toast = ( { id, message, undo } ) => {
 /**
  * Toasts, top center, clear of the lists you read; × or a sideways swipe dismisses. Each screen shows the same
  * ones, so they're visible above a modal screen too.
+ * @param {{ top: number }} props - where the screen's content starts
  */
-export default function Toasts() {
+export default function Toasts( { top } ) {
     const toasts = use_app_store( state => state.toasts )
-    const { top } = useSafeAreaInsets()
     return <View style={ [ use_styles().stack, { top: top + 8 } ] } pointerEvents="box-none">
         { toasts.map( toast => <Toast key={ toast.id } { ...toast } /> ) }
     </View>

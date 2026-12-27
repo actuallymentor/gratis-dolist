@@ -50,7 +50,7 @@ const take_share = () => {
 
         // On disk before the system forgets it: a kill right here loses nothing
         if( share && !write_shares( [ ...read_shares(), share ] ) ) {
-            toast.error( `Couldn't take in what you shared. Free up some space and open Dolist again.`, { id: `share-error` } )
+            toast.error( `Couldn't take in what you shared. Free up some space, then share it again.`, { id: `share-error` } )
             return null
         }
         clearSharedPayloads()
