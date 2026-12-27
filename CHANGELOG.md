@@ -20,6 +20,7 @@
 - a subtask typed but not sent is kept when you close the task
 - unsent text no longer follows you into another account
 - big boards sort much faster on phones
+- a finished task can no longer be finished a second time
 
 ## 2026-12-22
 

@@ -1,4 +1,4 @@
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeft } from 'lucide-react-native'
@@ -23,9 +23,14 @@ const use_styles = themed( c => ( {
  * @param {{ tabs?: boolean }} props - tabs = false on modal screens
  */
 export default function Page( { tabs = true, children } ) {
+    const router = useRouter()
     const { top } = useSafeAreaInsets()
     const keyboard = use_keyboard()
-    return <View style={ [ use_styles().page, { paddingTop: top, paddingBottom: keyboard } ] }>
+
+    // On iOS a modal is a card that starts below the status bar; opened by a link, with nothing under it, it fills the screen
+    const is_card = !tabs && Platform.OS === `ios` && router.canGoBack()
+
+    return <View style={ [ use_styles().page, { paddingTop: is_card ? 12 : top, paddingBottom: keyboard } ] }>
         <View style={ { flex: 1 } }>{ children }</View>
         { tabs && !keyboard && <TabBar /> }
         <Toasts />
