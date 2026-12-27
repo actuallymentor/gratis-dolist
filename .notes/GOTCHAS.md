@@ -103,3 +103,5 @@
 - iOS: a Pressable inside an accessible Pressable doesn't exist for VoiceOver or Maestro. Outer one `accessible={ false }`, see TaskCard.
 - Maestro `hideKeyboard` on Android is Back: with the keyboard already closed it leaves the app. Wrap it in `runFlow: when: notVisible: Horizons`.
 - GitHub often has no Mac free (job cancelled after 15 min, "not acquired by Runner"): `gh run rerun <id> --failed`. A new push to the same branch cancels a run that did get one.
+- **iOS, unproven on a real iPhone:** in the highlighted fields (ShorthandField) the caret once jumped back two letters mid-word: Maestro typed ~25 letters a second on a starved simulator ("tomo|rr" → `tomoow 16:00 p1rr`, 1 of 4 runs). React Native redraws the styled text per key and restores the caret itself. Type very fast on a real iPhone before the first iOS release; if it happens there, stop restyling while typing.
+- `apps/mobile/e2e/**` is a trigger of the Apps workflow: a test-only push to main rebuilds and republishes every installer, and the newest release misses the Mac ones until GitHub has a Mac. Use `[skip ci]` + `gh workflow run native.yml --ref <branch>`.

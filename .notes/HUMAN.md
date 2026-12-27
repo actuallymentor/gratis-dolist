@@ -54,3 +54,4 @@
 - **Back up `.secrets/`** (Android release key + password, update-signing key). It exists only in this clone and as GH secrets (write-only). Lost = installed apps can't update.
 - Store listings (Play, App Store) not started.
 - Desktop apps never update their own shell (Electron 45.8.2): the site inside stays current, but browser security fixes need a new installer. Rebuild now and then; an updater needs signing first.
+- Before the first iPhone release: type very fast in "Add a task" on a real iPhone (see GOTCHAS, caret jump in the simulator).

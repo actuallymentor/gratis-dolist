@@ -11,11 +11,17 @@ appId: sh.gratis.dolist
 
 # Deadline time and Markdown: both once broke on the phones' engine only
 - tapOn: New task
-- inputText: Pay rent by tomorrow 16:00 p1
+# In pieces: typed at once (27 letters a second), an overloaded CI Mac can lose the caret (.notes/GOTCHAS.md)
+- inputText: "Pay rent "
+- inputText: "by tomorrow "
+- inputText: "16:00 p1"
 - takeScreenshot: 2-capture
 - pressKey: Enter
 - assertVisible: Pay rent
-- inputText: Read [docs](https://expo.dev) today
+- inputText: "Read "
+- inputText: "[docs]"
+- inputText: "(https://expo.dev)"
+- inputText: " today"
 - pressKey: Enter
 - assertVisible: Read docs
 - runFlow: # the keyboard covers the tabs. Only then: on Android hiding it is Back, which would leave the app
