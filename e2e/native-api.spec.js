@@ -95,7 +95,7 @@ test( `tasks that belong to another account are refused before anything syncs`, 
 } )
 
 test( `no app update to offer is a 204, not the web page`, async ( { request } ) => {
-    const headers = { 'expo-platform': `android`, 'expo-runtime-version': `never-exported`, 'expo-protocol-version': `1` }
+    const headers = { 'expo-platform': `android`, 'expo-runtime-version': `999999`, 'expo-protocol-version': `1` }
     const response = await request.get( `/api/updates`, { headers } )
     expect( response.status() ).toBe( 204 )
     expect( response.headers()[ `expo-protocol-version` ] ).toBe( `1` )

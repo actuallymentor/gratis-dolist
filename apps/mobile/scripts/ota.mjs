@@ -22,6 +22,7 @@ const exported = mkdtempSync( join( tmpdir(), `dolist-ota-` ) )
 // The phones refuse an update whose signature doesn't match certs/updates.pem. Key: GH secret OTA_SIGNING_KEY,
 // .secrets/ota-signing.pem locally. Without it (a pull request) the export still works, unsigned; never on main
 const key = process.env.OTA_SIGNING_KEY
+delete process.env.OTA_SIGNING_KEY // the bundler and its plugins run as child processes: not theirs to see
 if( !key && process.env.GITHUB_REF === `refs/heads/main` ) throw new Error( `OTA_SIGNING_KEY is missing: phones would refuse this update` )
 const certificate = readFileSync( join( root, `certs/updates.pem` ) )
 const signature_of = body => {
@@ -49,6 +50,9 @@ try {
         copyFileSync( join( exported, path ), join( out, `assets`, name ) )
         return { hash: digest( `sha256`, bytes, `base64url` ), key: key ?? digest( `md5`, bytes, `hex` ), contentType: type, fileExtension: extension, url: `${ origin }/ota/assets/${ name }` }
     }
+
+    // Lets an install that's too old for any update say so (Settings)
+    writeFileSync( join( out, `current.json` ), JSON.stringify( { runtime: runtimeVersion } ) )
 
     for( const [ platform, { bundle, assets } ] of Object.entries( fileMetadata ) ) {
 

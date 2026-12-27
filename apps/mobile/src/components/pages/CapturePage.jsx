@@ -19,15 +19,16 @@ import { themed, use_theme } from '../../modules/theme'
 import { toast } from '../../modules/toast'
 import { use_app_store } from '../../stores/app'
 
-// A pending share is its own draft (survives navigation and a killed app) until added or discarded
-const SHARE = `share`
-const read_share = () => {
+// Pending shares are their own draft (survive navigation and a killed app), each until added or discarded
+const SHARES = `shares`
+const read_shares = () => {
     try {
-        return JSON.parse( read_draft( SHARE ) || `null` )
+        return JSON.parse( read_draft( SHARES ) || `[]` )
     } catch {
-        return null
+        return []
     }
 }
+const write_shares = shares => write_draft( SHARES, shares.length ? JSON.stringify( shares ) : `` )
 
 // What another app just shared, taken once: { title, notes, source }, or null
 const take_share = () => {
@@ -35,16 +36,23 @@ const take_share = () => {
         const payloads = getSharedPayloads()
         if( !payloads.length ) return null
         const params = new URLSearchParams()
+
+        // A shared file's address isn't its text
+        if( payloads.every( ( { value } ) => value?.startsWith( `content://` ) ) ) {
+            clearSharedPayloads()
+            toast.error( `Dolist takes text and links, not files` )
+            return null
+        }
         payloads.forEach( ( { value, shareType } ) => value && params.set( shareType === `url` ? `url` : `text`, value ) )
         const task = shared_task( params )
         const share = task && { ...task, source: params.toString() }
 
         // On disk before the system forgets it: a kill right here loses nothing
-        if( share ) write_draft( SHARE, JSON.stringify( share ) )
+        if( share ) write_shares( [ ...read_shares(), share ] )
         clearSharedPayloads()
         return share
     } catch {
-        return null // no share support here (browser preview)
+        return null // unreadable: the app must still open
     }
 }
 
@@ -72,14 +80,17 @@ export default function CapturePage() {
     const [ added, set_added ] = useState( [] )
     const remember = title => set_added( list => [ title, ...list ].slice( 0, 5 ) )
 
-    const [ share, set_share ] = useState( read_share )
+    // One card at a time, oldest first
+    const [ shares, set_shares ] = useState( read_shares )
+    const share = shares[ 0 ] ?? null
+    const set_share = next => set_shares( ( [ , ...rest ] ) => next ? [ next, ...rest ] : rest )
     const [ saving, set_saving ] = useState( false )
-    useEffect( () => write_draft( SHARE, share ? JSON.stringify( share ) : `` ), [ share ] )
+    useEffect( () => write_shares( shares ), [ shares ] )
 
-    // A new share wins over a pending one; it can arrive with the app already open here
+    // It can arrive with the app already open here
     const receive = useCallback( () => {
         const incoming = take_share()
-        if( incoming ) set_share( incoming )
+        if( incoming ) set_shares( list => [ ...list, incoming ] )
     }, [] )
     useFocusEffect( receive )
     useEffect( () => {

@@ -8,6 +8,8 @@ on:
       - apps/mobile/runtime.json
       - apps/mobile/app.config.js
       - apps/mobile/plugins/**
+      - apps/mobile/certs/**
+      - apps/mobile/assets/**
       - apps/mobile/e2e/**
       - apps/desktop/**
       - .github/workflows/native.yml
@@ -93,8 +95,12 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - run: npx expo prebuild --platform ios --no-install && cd ios && pod install
         working-directory: apps/mobile
+        env:
+          DOLIST_UPDATES: off
       - name: Build for the simulator
         working-directory: apps/mobile/ios
+        env:
+          DOLIST_UPDATES: off
         run: |
           set -o pipefail
           xcodebuild -workspace Dolist.xcworkspace -scheme Dolist -configuration Release -sdk iphonesimulator \
@@ -157,7 +163,7 @@ jobs:
           path: apps/desktop/dist/smoke.png
 
   # Publishes what got built, also when GitHub has no Mac free (it happens); rerunning the failed jobs adds the rest.
-  # Only builds that passed their smoke test are uploaded
+  # A desktop build that fails its smoke test is never uploaded
   release:
     needs: [ android, desktop ]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.android.result == 'success' }}

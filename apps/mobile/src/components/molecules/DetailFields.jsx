@@ -8,7 +8,6 @@ import Input from '../atoms/Input'
 import Sheet, { SheetItem, SheetRule } from '../atoms/Sheet'
 import T from '../atoms/T'
 import { use_date_picker } from '../../hooks/use_date_picker'
-import { use_unsaved } from '../../hooks/use_unsaved'
 import { themed, use_theme } from '../../modules/theme'
 
 const use_styles = themed( c => ( {
@@ -50,8 +49,6 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
     const [ open, set_open ] = useState( false )
     const [ text, set_text ] = useState( `` )
     const reading = read_when( text, { deadline, today, date } )
-    use_unsaved( text.trim() )
-
     const close = () => {
         set_open( false )
         set_text( `` )

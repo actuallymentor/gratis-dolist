@@ -16,7 +16,6 @@ import { dolist } from '../src/modules/dolist'
 import { begin_sync, follow_device } from '../src/modules/session'
 import { use_theme } from '../src/modules/theme'
 import { toast } from '../src/modules/toast'
-import { follow_updates } from '../src/modules/updates'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -52,12 +51,8 @@ export default function Root() {
             begin_sync()
         } ).catch( () => set_status( `failed` ) ).finally( () => SplashScreen.hideAsync() )
 
-        const stops = [
-            // Every failed save surfaces; the message that was waiting on it fails too
-            dolist.on_save_error( () => toast.error( `Some changes couldn't be saved on this device. Free up some space and try again.`, { id: `save-error`, duration: 10_000 } ) ),
-            follow_updates(),
-        ]
-        return () => stops.forEach( stop => stop() )
+        // Every failed save surfaces; the message that was waiting on it fails too
+        return dolist.on_save_error( () => toast.error( `Some changes couldn't be saved on this device. Free up some space and try again.`, { id: `save-error`, duration: 10_000 } ) )
     }, [] )
 
     // Network and foreground can start sync too, so they wait for the store as well

@@ -10,6 +10,7 @@ export const use_submit = ( { value, onChangeText, onSubmitEditing } ) => {
 
     const [ submits, set_submits ] = useState( 0 )
     const latest = useRef( null )
+    const sent = useRef( null )
     useLayoutEffect( () => {
         latest.current = onSubmitEditing
     } )
@@ -18,6 +19,10 @@ export const use_submit = ( { value, onChangeText, onSubmitEditing } ) => {
     }, [ submits ] )
 
     return onSubmitEditing && ( ( { nativeEvent: { text } } ) => {
+
+        // A second Done before the emptied field has redrawn repeats what was just sent
+        if( !value && text && text === sent.current ) return
+        sent.current = text
         if( text !== undefined && text !== value ) onChangeText?.( text )
         set_submits( count => count + 1 )
     } )

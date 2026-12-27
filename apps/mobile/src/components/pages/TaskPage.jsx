@@ -19,8 +19,8 @@ import Page, { BODY } from '../molecules/Page'
 import TaskCard from '../molecules/TaskCard'
 import { use_field } from '../../hooks/use_field'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { use_unsaved } from '../../hooks/use_unsaved'
 import { flush } from '../../modules/dolist'
+import { read_draft, write_draft } from '../../modules/drafts'
 import { ORIGIN } from '../../modules/session'
 import { themed, use_theme } from '../../modules/theme'
 import { toast } from '../../modules/toast'
@@ -59,7 +59,11 @@ const TaskDetail = ( { task, from_id } ) => {
     const [ notes, set_notes, notes_dirty, settle_notes ] = use_field( task.notes || `` )
     const [ recur_input, set_recur_input, recur_dirty, settle_recur ] = use_field( stored_recur )
     const [ label_input, set_label_input ] = useState( `` )
-    const [ sub_text, set_sub_text ] = useState( `` )
+    const [ sub_text, set_sub_state ] = useState( () => read_draft( `sub-${ task.id }` ) )
+    const set_sub_text = text => {
+        set_sub_state( text )
+        write_draft( `sub-${ task.id }`, text )
+    }
     const [ menu, set_menu ] = useState( false )
 
     const subtasks = all_tasks.filter( ( { parent_id } ) => parent_id === task.id )
@@ -110,25 +114,28 @@ const TaskDetail = ( { task, from_id } ) => {
     const commit = useRef( null )
     const add_sub_ref = useRef( null )
     commit.current = () => {
+        if( store.getCell( `tasks`, task.id, `deleted_at` ) ) return
         save_title()
         save_notes()
         save_label_input()
         save_recur()
     }
     useEffect( () => {
-        const app = AppState.addEventListener( `change`, state => state === `background` && commit.current() )
+        const app = AppState.addEventListener( `change`, state => {
+            if( state !== `background` ) return
+            commit.current()
+            flush().catch( () => {} ) // failures surface through the save-error toast
+        } )
         return () => {
             app.remove()
             commit.current()
             add_sub_ref.current()
         }
     }, [] )
-    use_unsaved( title_dirty || notes_dirty || recur_dirty || label_input.trim() || sub_text.trim() )
-
     const add_sub = () => {
         if( !sub_text.trim() ) return
         const { task: parsed } = parse_quick_add( sub_text, { today, labels: label_names } )
-        add_task( store, { ...parsed, parent_id: task.id, project_id: task.project_id ?? null } )
+        add_task( store, { ...parsed, title: parsed.title || sub_text.trim(), parent_id: task.id, project_id: task.project_id ?? null } )
         set_sub_text( `` )
     }
 

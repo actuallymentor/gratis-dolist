@@ -14,7 +14,7 @@ export const use_shares = router => {
             try {
                 if( getSharedPayloads().length ) router.navigate( `/` )
             } catch {
-                // no share support here (browser preview)
+                // unreadable: nothing to pick up
             }
         } )
         return () => app.remove()

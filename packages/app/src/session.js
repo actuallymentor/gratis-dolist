@@ -13,6 +13,13 @@ const owner_key = db => db === MAIN ? `dolist:owner` : `dolist:owner:${ db }`
  */
 export const current_db = storage => storage.get( DB_KEY ) || MAIN
 
+/**
+ * Key prefix for unsent text, per database: a draft never turns up in another account.
+ * @param {{ get: ( key: string ) => string|null }} storage
+ * @returns {string}
+ */
+export const draft_prefix = storage => current_db( storage ) === MAIN ? `dolist:draft:` : `dolist:draft@${ current_db( storage ) }:`
+
 const REQUEST_KEY = `dolist:email-request`
 const LINK_TTL = 15 * 60_000
 
@@ -106,6 +113,9 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
         if( account && owner && owner !== account.user_id ) return ui.set_sync_status( `other_account` )
         if( !account && !owner ) return
         if( !owner ) storage.set( owner_key( db ), account.user_id )
+
+        // Not on disk = the next account could claim these tasks: no sync until it is
+        if( !local_owner() ) return ui.set_sync_status( `offline` )
         connected_user = account?.user_id ?? owner
 
         connection = start_sync( dolist.store, {
@@ -155,7 +165,8 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
 
     // Back after a while asleep: the socket may be silently dead, so start fresh
     const reconnect = () => {
-        went_offline()
+        if( !connection ) return begin_sync()
+        connection.drop()
         connection?.retry_now()
     }
 
@@ -238,6 +249,7 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
     const sign_out = async () => {
         await api( `/api/logout`, { method: `POST` } )
         end_sync()
+        ui.set_account( { ...ui.get_account(), signed_in: false, session_id: null } ) // also when the check below fails
         announce()
         await refresh_account()
         ui.set_sync_status( `off` )

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, Menu, nativeTheme, screen, session, shell } from 'electron'
 import { place_of } from './links.js'
 
-const ORIGIN = process.env.DOLIST_ORIGIN || `https://dolist.gratis.sh`
+const ORIGIN = !app.isPackaged && process.env.DOLIST_ORIGIN || `https://dolist.gratis.sh`
 const START = `${ ORIGIN }/horizons`
 const OFFLINE = fileURLToPath( new URL( `offline.html`, import.meta.url ) )
 const is_mac = process.platform === `darwin`

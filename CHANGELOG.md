@@ -18,6 +18,7 @@
 - switching accounts could delete tasks that had never synced, and wipe matching tasks and saved filters in the account you switched to
 - with a flaky connection, one account's tasks could sync into another account signed in on the same device
 - a subtask typed but not sent is kept when you close the task
+- unsent text no longer follows you into another account
 - big boards sort much faster on phones
 
 ## 2026-12-22

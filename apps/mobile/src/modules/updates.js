@@ -1,13 +1,8 @@
-import { AppState } from 'react-native'
 import * as Updates from 'expo-updates'
-import { use_app_store } from '../stores/app'
 import { flush } from './dolist'
+import { ORIGIN } from './session'
 
-// Over-the-air updates. The native side already checks on every start and applies on the next one; this covers
-// the app that stays open for days, and never restarts under someone who is typing
-
-const CHECK_EVERY = 60 * 60_000
-const AWAY_ENOUGH = 5 * 60_000
+// Over-the-air updates. The native side checks on every start and applies on the next one; this is Settings' "Update"
 
 // Every deploy publishes, also ones that only change the web app: same content = nothing to fetch
 const content_of = manifest => manifest?.metadata?.content
@@ -19,40 +14,27 @@ const is_new = ( { isAvailable, manifest } ) => isAvailable && content_of( manif
  */
 export const fetch_update = async () => {
     if( !Updates.isEnabled ) return false
-    if( use_app_store.getState().update_ready ) return true
     if( !is_new( await Updates.checkForUpdateAsync() ) ) return false
     await Updates.fetchUpdateAsync()
-    use_app_store.getState().set_update_ready( true )
     return true
+}
+
+/**
+ * Whether this install's native code is too old for any update: it needs a new install.
+ * @returns {Promise<boolean>} false when we can't tell
+ */
+export const needs_reinstall = async () => {
+    try {
+        const { runtime } = await ( await fetch( `${ ORIGIN }/ota/current.json`, { cache: `no-store` } ) ).json()
+        return Updates.isEnabled && Number( runtime ) > Number( Updates.runtimeVersion )
+    } catch {
+        return false
+    }
 }
 
 export const apply_update = async () => {
     await flush()
     await Updates.reloadAsync()
-}
-
-/**
- * Checks on return and hourly; applies when coming back after a while with nothing unsent.
- * @returns {Function} stop
- */
-export const follow_updates = () => {
-
-    if( !Updates.isEnabled ) return () => {}
-    let away_since = 0
-    let checked = Date.now() // the start already checked
-
-    const app = AppState.addEventListener( `change`, async state => {
-        if( state === `background` ) away_since = Date.now()
-        if( state !== `active` ) return
-
-        const { update_ready, unsaved } = use_app_store.getState()
-        const was_away = away_since && Date.now() - away_since >= AWAY_ENOUGH
-        away_since = 0
-        if( update_ready && was_away && !unsaved.size ) return apply_update().catch( () => {} )
-        if( Date.now() - checked < CHECK_EVERY ) return
-        await fetch_update().then( () => checked = Date.now(), () => {} ) // offline: the next return tries again
-    } )
-    return () => app.remove()
 }
 
 // Shown in Settings: which code is running

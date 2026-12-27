@@ -1,11 +1,14 @@
+import { draft_prefix } from '@dolist/app'
+import { storage } from './storage'
+
 /**
  * Per-tab drafts that survive reloads and crashes.
  * Each tab has an id (sessionStorage, so it survives that tab's reloads) and holds a Web Lock named after it while alive.
- * Drafts live in localStorage under `dolist:draft:<name>:<tab>`. A new tab with no draft of its own
+ * Drafts live in localStorage under `dolist:draft:<name>:<tab>` ( `dolist:draft@<database>:…` for a second account ). A new tab with no draft of its own
  * adopts one left by a dead tab (its lock is free), so closing a tab never loses typed text.
  * A duplicated tab inherits sessionStorage (same id); it finds the lock taken and switches to a fresh id.
  */
-const PREFIX = `dolist:draft:`
+const PREFIX = draft_prefix( storage )
 const LOCK_PREFIX = `dolist:tab:`
 const TAB_KEY = `dolist:tab`
 

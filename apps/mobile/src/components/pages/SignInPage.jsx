@@ -55,10 +55,10 @@ export default function SignInPage() {
         if( !code.trim() ) return
         const result = await email_sign_in( { email: sent_to, code: code.trim() } )
         if( supported ) return set_offer_passkey( true )
-        finish( result.created ? `Account created. Syncing.` : `Signed in. Syncing.` )
+        finish( result.created ? `Account created. Syncing.` : `Signed in.` )
     } )
 
-    const with_passkey = run( `passkey`, async () => await passkey_sign_in() && finish( `Signed in. Syncing.` ) )
+    const with_passkey = run( `passkey`, async () => await passkey_sign_in() && finish( `Signed in.` ) )
     const new_with_passkey = run( `new`, async () => await create_passkey( true ) && finish( `Account created. Syncing.` ) )
     const add_passkey = run( `add`, async () => await create_passkey( false ) && finish( `Passkey added. Syncing.` ) )
 
@@ -69,7 +69,7 @@ export default function SignInPage() {
         <View style={ { gap: 12 } }>
             <T>Add a passkey so next time you sign in with your fingerprint, face or device PIN. No email needed.</T>
             <Button kind="primary" icon={ Fingerprint } busy={ busy === `add` } onPress={ add_passkey }>Add a passkey</Button>
-            <Button onPress={ () => finish( `Signed in. Syncing.` ) }>Not now</Button>
+            <Button onPress={ () => finish( `Signed in.` ) }>Not now</Button>
         </View>
     </FormScroll></Page>
 

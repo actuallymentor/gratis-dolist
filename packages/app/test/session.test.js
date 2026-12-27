@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { create_session, current_db } from '../src/session.js'
+import { create_session, current_db, draft_prefix } from '../src/session.js'
 
 const { start_sync } = vi.hoisted( () => ( { start_sync: vi.fn() } ) )
 vi.mock( `@dolist/store`, () => ( { start_sync, REVOKED: 4401 } ) )
@@ -73,7 +73,32 @@ describe( `whose tasks sync where`, () => {
     } )
 } )
 
+describe( `a rough start`, () => {
+
+    it( `never syncs tasks whose owner couldn't be saved`, async () => {
+        const { session, state, storage } = device( { reply: signed_in( `ann` ) } )
+        storage.set = () => {}
+        await session.begin_sync()
+        expect( start_sync ).not.toHaveBeenCalled()
+        expect( state.status ).toBe( `offline` )
+    } )
+
+    it( `starts syncing on return when the check after signing in had failed`, async () => {
+        const { session, state } = device()
+        await session.begin_sync()
+        expect( start_sync ).not.toHaveBeenCalled()
+        state.reply = signed_in( `ann` )
+        await session.reconnect()
+        expect( start_sync ).toHaveBeenCalledOnce()
+    } )
+} )
+
 describe( `switching accounts`, () => {
+
+    it( `keeps drafts with their own account`, () => {
+        expect( draft_prefix( { get: () => null } ) ).toBe( `dolist:draft:` )
+        expect( draft_prefix( { get: () => `dolist-bob` } ) ).toBe( `dolist:draft@dolist-bob:` )
+    } )
 
     it( `opens the other account's own database, and the first one again on the way back`, async () => {
         const { session, storage, restart, flush } = device( { values: { 'dolist:owner': `ann` }, reply: signed_in( `bob` ) } )

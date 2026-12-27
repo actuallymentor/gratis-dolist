@@ -13,7 +13,7 @@ export { NOT_COPIED, PRIORITIES, duplicate_fields, read_recur, read_title, recur
 export { add_quick, chip_text, now_hhmm, parse_quick, unknown_of } from './quick_add.js'
 export { FILTER_HELP, FILTER_KEYS, FILTER_ROWS, GRAMMAR_HELP, SEARCH_HELP, SYNC_STATUS, TRIAGE_QUERY } from './texts.js'
 export { segments_of } from './segments.js'
-export { create_session, current_db } from './session.js'
+export { create_session, current_db, draft_prefix } from './session.js'
 export { use_family_index } from './use_family_index.js'
 export { use_project_scope } from './use_project_scope.js'
 export { use_board } from './use_board.js'

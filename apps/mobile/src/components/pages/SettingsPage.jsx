@@ -20,7 +20,7 @@ import { flush } from '../../modules/dolist'
 import { pick_json, share_json } from '../../modules/files'
 import { apply_theme, read_theme } from '../../modules/theme'
 import { toast } from '../../modules/toast'
-import { apply_update, build_name, fetch_update } from '../../modules/updates'
+import { apply_update, build_name, fetch_update, needs_reinstall } from '../../modules/updates'
 
 const THEMES = { system: `Match system`, light: `Light`, dark: `Dark` }
 
@@ -46,7 +46,7 @@ export default function SettingsPage() {
         set_updating( true )
         try {
             if( await fetch_update() ) return await apply_update()
-            set_update_note( `You have the latest version.` )
+            set_update_note( await needs_reinstall() ? `This version is too old to update itself. Install the new one from github.com/actuallymentor/gratis-dolist/releases. Your tasks stay.` : `You have the latest version.` )
         } catch {
             set_update_note( `Couldn't check. Try again once you're connected.` )
         } finally {

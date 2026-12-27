@@ -10,7 +10,6 @@ import ShorthandField from '../atoms/ShorthandField'
 import T from '../atoms/T'
 import { use_date_picker } from '../../hooks/use_date_picker'
 import { use_today } from '../../hooks/use_today'
-import { use_unsaved } from '../../hooks/use_unsaved'
 import { flush } from '../../modules/dolist'
 import { read_draft, write_draft } from '../../modules/drafts'
 import { themed, use_theme } from '../../modules/theme'
@@ -72,8 +71,6 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
     const parsed = useMemo( () => parse_quick( text, { today, projects, labels } ), [ text, today, projects, labels ] )
     const unknown = unknown_of( parsed )
     const chips = parsed.spans.filter( ( { type } ) => type !== `literal` )
-    use_unsaved( text.trim() )
-
     const change = value => {
         set_text( value )
         set_confirming( false )

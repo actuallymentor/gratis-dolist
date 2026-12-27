@@ -24,6 +24,7 @@ module.exports = {
     // Our own Worker serves updates (apps/worker/src/updates.js). Downloads in the background, applies on the next start
     // Signed (scripts/ota.mjs): a phone only runs code made with the key behind this certificate, whatever our server says
     updates: {
+        enabled: process.env.DOLIST_UPDATES !== `off`, // CI's smoke test must run the code it built, not what's live
         url: `${ origin }/api/updates`,
         checkAutomatically: `ON_LOAD`,
         fallbackToCacheTimeout: 0,
@@ -55,6 +56,7 @@ module.exports = {
 
     plugins: [
         `./plugins/release_signing.js`,
+        `./plugins/share_title.js`,
         `expo-router`,
         `expo-sqlite`,
         [ `expo-secure-store`, { configureAndroidBackup: false } ],

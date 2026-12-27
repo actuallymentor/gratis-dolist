@@ -214,7 +214,7 @@ export default function TaskDetail( { task, on_close } ) {
         event?.preventDefault()
         if( !sub_text.trim() ) return
         const { task: parsed } = parse_quick_add( sub_text, { today, labels: labels.map( ( { name } ) => name ) } )
-        add_task( store, { ...parsed, parent_id: task.id, project_id: task.project_id ?? null } )
+        add_task( store, { ...parsed, title: parsed.title || sub_text.trim(), parent_id: task.id, project_id: task.project_id ?? null } )
         set_sub_text( `` )
     }
 
