@@ -14,7 +14,7 @@ import { use_today } from '../../hooks/use_today'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_app_store } from '../../stores/app'
 import { flush } from '../../modules/dolist'
-import { project_tree } from '../../modules/selectors'
+import { duplicate_fields, project_tree, read_recur, read_title, recur_text, split_names } from '@dolist/app'
 
 /* Sheet + sidebar: writing on the left (title, notes, subtasks), properties on a tinted panel at the right.
    Phones: one column in the bottom sheet, properties fold under the notes, subtasks last */
@@ -87,61 +87,6 @@ const Panel = styled( Modal )`
     }
 `
 
-// Identity, stamps, import id and derived view fields: a duplicate starts fresh on these
-const NOT_COPIED = new Set( [ `id`, `created_at`, `completed_at`, `deleted_at`, `todoist_id`, `project`, `project_color`, `completions` ] )
-
-// Stored protected ranges (quoted text at capture, e.g. `Read "by fri" book`) follow their text into the edited title
-const carry_masks = ( { title, literal_mask }, text ) => {
-    let ranges = literal_mask || []
-    try {
-        if( typeof ranges === `string` ) ranges = JSON.parse( ranges )
-    } catch {
-        ranges = []
-    }
-    let from = 0
-    return ranges.flatMap( ( [ start, end ] ) => {
-        const piece = title.slice( start, end )
-        const at = piece ? text.indexOf( piece, from ) : -1
-        if( at < 0 ) return []
-        from = at + piece.length
-        return [ [ at, at + piece.length ] ]
-    } )
-}
-
-/**
- * Reads shorthand typed into an edited title. Protected text stays text; unknown #project / @label stay in
- * the title as written (the detail never creates names silently), so they're re-parsed as protected too.
- * @returns parse_quick_add result for saving + `highlights` (incl. unknown names, shown dotted)
- */
-const parse_title = ( text, ctx, kept ) => {
-    const first = parse_quick_add( text, { ...ctx, literal_ranges: kept } )
-    const unknown = first.spans.filter( ( { unknown } ) => unknown ).map( ( { start, end } ) => [ start, end ] )
-    const final = unknown.length ? parse_quick_add( text, { ...ctx, literal_ranges: [ ...kept, ...unknown ] } ) : first
-    return { ...final, highlights: first.spans.filter( ( { type } ) => type !== `literal` ) }
-}
-
-// Only what the title's shorthand actually said; a bare time keeps an existing date
-const shorthand_patch = ( task, { task: parsed, spans } ) => {
-    const has = type => spans.some( span => span.type === type && !span.unknown )
-    return {
-        literal_mask: parsed.literal_mask ?? null,
-        ...( has( `date` ) || has( `recur` ) || has( `time` ) && !task.scheduled ) && { scheduled: parsed.scheduled },
-        ...has( `time` ) && { time: parsed.time },
-        ...has( `deadline` ) && { deadline: parsed.deadline, deadline_time: parsed.deadline_time },
-        ...has( `priority` ) && { priority: parsed.priority },
-        ...has( `recur` ) && { recur: parsed.recur },
-        ...has( `project` ) && { project_id: parsed.project_id ?? null },
-        ...has( `label` ) && { labels: [ ...new Set( [ ...task.labels || [], ...parsed.labels ] ) ] },
-    }
-}
-
-// Human text for a recurrence rule, so it can be edited as text and re-parsed
-const recur_text = recur => {
-    if( !recur ) return ``
-    if( recur.unparsed ) return recur.raw
-    return recur.text || recur.raw || ``
-}
-
 /**
  * Edit buffer for one field. Follows the stored value (e.g. a change from another tab) until the user
  * edits it, so committing an untouched field never writes stale text over newer data.
@@ -206,29 +151,15 @@ export default function TaskDetail( { task, on_close } ) {
     const save = patch => update_task( store, task.id, patch )
 
     // Shorthand in an edited title is highlighted while typing, then applied and stripped on save
-    const parse_ctx = () => ( {
-        today,
-        now: new Date().toTimeString().slice( 0, 5 ),
-        projects,
-        labels: labels.map( ( { name } ) => name ),
-    } )
-    const read_title = text => {
-        const kept = carry_masks( task, text )
-        const parsed = parse_title( text, parse_ctx(), kept )
-
-        // A repeat added without a date continues from the task's own date (like the Repeats field), not from today
-        const anchored = parsed.spans.some( ( { type } ) => type === `recur` ) && !parsed.spans.some( ( { type } ) => type === `date` ) && task.scheduled
-        return anchored ? { ...parse_title( text, { ...parse_ctx(), today: task.scheduled, now: undefined }, kept ), highlights: parsed.highlights } : parsed
-    }
-    const title_highlights = useMemo( () => title_dirty ? read_title( title ).highlights : [], [ title, title_dirty, today, projects, labels, task ] ) // read_title is recreated per render
+    const title_ctx = { today, projects, labels: labels.map( ( { name } ) => name ) }
+    const title_highlights = useMemo( () => title_dirty ? read_title( task, title, title_ctx ).highlights : [], [ title, title_dirty, today, projects, labels, task ] ) // title_ctx is recreated per render
 
     // Each committer writes only what the user edited here
     const save_title = () => {
         if( !title_dirty || !title.trim() ) return
-        const parsed = read_title( title )
-        const clean = parsed.task.title.trim() || task.title
-        save( { title: clean, ...shorthand_patch( task, parsed ) } )
-        settle_title( clean )
+        const { patch } = read_title( task, title, title_ctx )
+        save( patch )
+        settle_title( patch.title )
     }
     const save_notes = () => {
         if( !notes_dirty ) return
@@ -236,23 +167,11 @@ export default function TaskDetail( { task, on_close } ) {
         settle_notes( notes )
     }
 
-    // Only re-parse Repeats when its text changed, anchored on the task's own date (not today),
-    // so tabbing through the field never shifts the schedule
+    // Only re-read Repeats when its text changed, so tabbing through the field never shifts the schedule
     const save_recur = () => {
-        const text = recur_input.trim()
         if( !recur_dirty ) return
-        if( text === stored_recur.trim() ) return settle_recur( stored_recur )
-        if( !text ) {
-            save( { recur: null } )
-            return settle_recur( `` )
-        }
-        const anchor = task.scheduled || task.deadline || today
-        const { task: parsed, spans } = parse_quick_add( `x ${ text.startsWith( `every` ) ? text : `every ${ text }` }`, { today: anchor } )
-
-        // Keep text the grammar didn't fully understand verbatim instead of half-parsing it
-        const recur_span = spans.find( ( { type } ) => type === `recur` )
-        const fully_parsed = parsed.recur && recur_span && parsed.title.trim() === `x`
-        const recur = fully_parsed ? parsed.recur : { raw: text, unparsed: true }
+        if( recur_input.trim() === stored_recur.trim() ) return settle_recur( stored_recur )
+        const recur = read_recur( recur_input, task, today )
         save( { recur } )
         settle_recur( recur_text( recur ) )
     }
@@ -260,7 +179,7 @@ export default function TaskDetail( { task, on_close } ) {
     // Label chips save on each change; text still being typed is added on close
     const save_labels = names => set_labels( store, task.id, names )
     const commit_label_input = () => {
-        const names = label_input.split( `,` ).map( name => name.trim().replace( /^@/, `` ) ).filter( Boolean )
+        const names = split_names( label_input )
         if( names.length ) save_labels( [ ...new Set( [ ...task.labels || [], ...names ] ) ] )
     }
 
@@ -324,7 +243,7 @@ export default function TaskDetail( { task, on_close } ) {
     const duplicate = () => {
         commit_ref.current()
         const latest = get_task( store, task.id ) ?? task
-        const fields = Object.fromEntries( Object.entries( latest ).filter( ( [ key ] ) => !NOT_COPIED.has( key ) ) )
+        const fields = duplicate_fields( latest )
         const copy_id = add_task( store, fields )
         on_open( { id: copy_id } )
 

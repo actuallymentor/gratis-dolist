@@ -80,10 +80,11 @@ export class Auth extends DurableObject {
         return [ ...this.sql.exec( query, ...bindings ) ]
     }
 
-    // Relying party: always our public origin (wrangler dev rewrites request URLs, so never derive it)
+    // Relying party: always our public origin (wrangler dev rewrites request URLs, so never derive it).
+    // Android names the app's signing certificate instead of a web origin (APP_ORIGINS, space separated); iOS sends ours
     rp() {
-        const origin = this.env.ORIGIN
-        return { origin, id: new URL( origin ).hostname }
+        const { ORIGIN, APP_ORIGINS = `` } = this.env
+        return { origins: [ ORIGIN, ...APP_ORIGINS.split( ` ` ).filter( Boolean ) ], id: new URL( ORIGIN ).hostname }
     }
 
     // Too many failures recently from this source: refuse before looking at the secret
@@ -317,7 +318,7 @@ export class Auth extends DurableObject {
             verification = await verifyRegistrationResponse( {
                 response,
                 expectedChallenge: challenge,
-                expectedOrigin: this.rp().origin,
+                expectedOrigin: this.rp().origins,
                 expectedRPID: this.rp().id,
                 requireUserVerification: false,
             } )
@@ -371,7 +372,7 @@ export class Auth extends DurableObject {
             verification = await verifyAuthenticationResponse( {
                 response,
                 expectedChallenge: challenge,
-                expectedOrigin: this.rp().origin,
+                expectedOrigin: this.rp().origins,
                 expectedRPID: this.rp().id,
                 credential: { id: key.id, publicKey: from_b64url( key.public_key ), counter: key.counter, transports: key.transports ? JSON.parse( key.transports ) : undefined },
                 requireUserVerification: false,

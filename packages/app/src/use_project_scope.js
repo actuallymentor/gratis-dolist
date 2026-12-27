@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { use_projects } from '@dolist/store/react'
-import { project_tree, subtree_ids } from '../modules/selectors'
+import { project_tree, subtree_ids } from './selectors.js'
 
 /**
  * The project a route points at (with its path, Work/Clients) plus the ids of it and its subprojects

@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import { CalendarDays, Clock, Flag, Hash, Plus, Repeat, Tag, TriangleAlert } from 'lucide-react'
-import { parse_quick_add, plain_text, resolve_date_label } from '@dolist/core'
-import { add_label, add_task, ensure_project } from '@dolist/store'
+import { plain_text } from '@dolist/core'
+import { add_quick, chip_text, parse_quick, unknown_of } from '@dolist/app'
 import { use_labels, use_projects, use_store } from '@dolist/store/react'
 import toast from 'react-hot-toast'
 import Chip from '../atoms/Chip'
@@ -35,18 +35,6 @@ const Box = styled.form`
 `
 
 const ICONS = { date: CalendarDays, deadline: Flag, time: Clock, recur: Repeat, project: Hash, label: Tag, priority: Flag }
-
-// Short human label for one parsed span
-const chip_text = ( { type, value, raw }, today ) => {
-    if( type === `date` ) return resolve_date_label( value, today )
-    if( type === `deadline` ) return `by ${ resolve_date_label( value, today ) }`
-    if( type === `time` ) return value
-    if( type === `priority` ) return `!${ value }`
-    if( type === `project` ) return `#${ value }`
-    if( type === `label` ) return `@${ value }`
-    if( type === `field` ) return raw
-    return raw
-}
 
 /**
  * The one capture line. Live highlights + chips for what the grammar understood.
@@ -86,18 +74,8 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
         if( !text ) adopt_orphan_draft( draft ).then( adopted => adopted && set_text( adopted ) )
     }, [] )  
 
-    // Wall-clock now (HH:MM), so "at 3pm" typed after 3pm rolls to tomorrow
-    const now_hhmm = () => new Date().toTimeString().slice( 0, 5 )
-    const parse = ( value, extra_projects = [], extra_labels = [] ) => parse_quick_add( value, {
-        today,
-        now: now_hhmm(),
-        projects: [ ...projects, ...extra_projects ],
-        labels: [ ...labels.map( ( { name } ) => name ), ...extra_labels ],
-    } )
-
-    const parsed = useMemo( () => parse( text ), [ text, today, projects, labels ] ) // parse is recreated per render
-
-    const unknown = parsed.spans.filter( ( { unknown } ) => unknown )
+    const parsed = useMemo( () => parse_quick( text, { today, projects, labels } ), [ text, today, projects, labels ] )
+    const unknown = unknown_of( parsed )
 
     // Persist the draft + tell the updater this tab holds unsent input.
     // Clearing the saved draft waits for the task's commit (see submit), so a kill in between loses nothing.
@@ -109,31 +87,15 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
     }, [ text, id, mark_unsaved ] )
     useEffect( () => () => mark_unsaved( id, false ), [ id, mark_unsaved ] )
 
-    const create_unknowns = () => unknown.forEach( ( { type, value } ) => {
-        if( type === `project` ) ensure_project( store, value )
-        if( type === `label` ) add_label( store, { name: value } )
-    } )
-
     const submit = event => {
 
         event.preventDefault()
         if( !parsed.task.title.trim() ) return
         if( unknown.length && !confirm_create ) return set_confirm_create( true )
 
-        // Create the confirmed names, then re-parse so the task actually gets them
-        if( unknown.length ) create_unknowns()
-        const name_of = type => unknown.filter( span => span.type === type ).map( ( { value } ) => value )
-        const { task } = unknown.length ? parse( text, name_of( `project` ), name_of( `label` ) ) : parsed
+        // The second Enter creates the unknown names too
         const submitted = text
-
-        // Known rows carry their id; just-created ones resolve by path
-        const project_id = task.project_id ?? ( task.project ? ensure_project( store, task.project ) : defaults.project_id )
-        add_task( store, {
-            ...task,
-            project_id: project_id ?? null,
-            project: task.project ?? undefined,
-            scheduled: task.scheduled ?? defaults.scheduled ?? null,
-        } )
+        const task = add_quick( store, text, { today, projects, labels }, defaults )
 
         // The saved draft stays until the commit lands (below), so don't let the clear-effect remove it
         last_text.current = ``

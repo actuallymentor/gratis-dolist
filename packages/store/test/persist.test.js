@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMergeableStore } from 'tinybase'
 import { add_task, create_dolist_store, get_tasks, import_json, update_task } from '../src/index.js'
-import { create_idb_persister } from '../src/persister.js'
+import { create_idb_persister } from '../src/idb.js'
 
 let counter = 0
 const open = []
@@ -129,7 +129,7 @@ describe( `IndexedDB failures`, () => {
             throw new DOMException( `full`, `QuotaExceededError` )
         } )
         add_task( store, { title: `Too big` } )
-        await expect( flush() ).rejects.toThrow( /1 save\(s\) to IndexedDB failed: full/ )
+        await expect( flush() ).rejects.toThrow( /1 save\(s\) failed: full/ )
         expect( heard ).toEqual( [ `QuotaExceededError` ] )
 
         // Reported once: the next healthy write flushes clean

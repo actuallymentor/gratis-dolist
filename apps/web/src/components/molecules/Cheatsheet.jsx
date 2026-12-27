@@ -1,28 +1,8 @@
 import { useEffect, useState } from 'react'
 import styled from 'styled-components'
+import { GRAMMAR_HELP, SEARCH_HELP } from '@dolist/app'
 import { ACTIONS, combo_of, format_combo } from '../../modules/keymap'
 import { use_app_store } from '../../stores/app'
-
-const ROWS = [
-    [ `fri`, `Scheduled date: today, tom(orrow), mon…sun, 12 nov, in 3 days, next week` ],
-    [ `by fri`, `Deadline (inclusive). before fri = the day before. by tom 16 = with a time` ],
-    [ `at 3pm`, `Time: at 18, at 09:30, at 1500, at 5 (= 17:00)` ],
-    [ `every week`, `Repeats from the scheduled date. every! = from completion` ],
-    [ `!1 … !4`, `Priority (p1 … p4 also work)` ],
-    [ `#home`, `Project (Enter twice creates a new one). #Work/Clients nests, #"Two words" for spaces` ],
-    [ `@errands`, `Label` ],
-    [ `"by the sea"`, `Quoted text stays in the title` ],
-]
-
-// Search and every view's filter read the same shorthand as a query
-const SEARCH = [
-    [ `#work by fri`, `In Work (or a subproject), deadline by Friday` ],
-    [ `tomorrow p2`, `Scheduled or due tomorrow, priority 2` ],
-    [ `@call p1 p2`, `Labelled call, priority 1 or 2` ],
-    [ `has:deadline`, `Has a deadline (also has:due, has:project, has:label, has:time)` ],
-    [ `!#work !recurring`, `! flips any term: outside Work, one-off only. !p1 or !!1 = not priority 1` ],
-    [ `(has:due p2) or (#work p3)`, `Combine with and / && and or / ||; mixing them needs ( ). !( … ) flips a group` ],
-]
 
 // Keys come from the (rebindable) keymap; Enter and Esc are fixed
 const keys_of = keymap => [
@@ -67,9 +47,9 @@ export default function Cheatsheet() {
     return <Sheet onClick={ () => set_open( false ) }>
         <div role="dialog" aria-label="Cheatsheet" onClick={ event => event.stopPropagation() }>
             <h2>Quick add</h2>
-            <dl>{ ROWS.map( ( [ term, text ] ) => [ <dt key={ term }>{ term }</dt>, <dd key={ `${ term }-d` }>{ text }</dd> ] ) }</dl>
+            <dl>{ GRAMMAR_HELP.map( ( [ term, text ] ) => [ <dt key={ term }>{ term }</dt>, <dd key={ `${ term }-d` }>{ text }</dd> ] ) }</dl>
             <h3>Search &amp; filter</h3>
-            <dl>{ SEARCH.map( ( [ term, text ] ) => [ <dt key={ term }>{ term }</dt>, <dd key={ `${ term }-d` }>{ text }</dd> ] ) }</dl>
+            <dl>{ SEARCH_HELP.map( ( [ term, text ] ) => [ <dt key={ term }>{ term }</dt>, <dd key={ `${ term }-d` }>{ text }</dd> ] ) }</dl>
             <h3>Keys</h3>
             <dl>{ keys_of( keymap ).map( ( [ term, text ] ) => [ <dt key={ text }>{ term }</dt>, <dd key={ `${ text }-d` }>{ text }</dd> ] ) }</dl>
         </div>

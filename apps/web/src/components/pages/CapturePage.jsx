@@ -8,7 +8,7 @@ import { use_store } from '@dolist/store/react'
 import RichText from '../atoms/RichText'
 import Page from '../atoms/Page'
 import QuickAdd from '../molecules/QuickAdd'
-import { shared_task } from '../../modules/share'
+import { shared_task } from '@dolist/app'
 import { flush } from '../../modules/dolist'
 import { adopt_orphan_draft, read_draft, write_draft } from '../../modules/drafts'
 

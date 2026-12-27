@@ -11,11 +11,8 @@ import TaskList from '../molecules/TaskList'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { use_project_scope } from '../../hooks/use_project_scope'
-import { filter_families, open_families, project_scope, project_tree, subtree_ids } from '../../modules/selectors'
-import { use_family_index } from '../../hooks/use_family_index'
+import { color_name, filter_families, hex_of, open_families, PALETTE, project_scope, project_tree, subtree_ids, use_family_index, use_project_scope } from '@dolist/app'
 import { flush } from '../../modules/dolist'
-import { PALETTE, color_name, hex_of } from '../../modules/colors'
 
 const Links = styled.nav`
     display: flex; flex-wrap: wrap; gap: .4rem; margin: -.75rem 0 1.25rem;

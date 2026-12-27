@@ -8,7 +8,7 @@ import TaskList from '../molecules/TaskList'
 import FilterBar from '../molecules/FilterBar'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_filter } from '../../hooks/use_filter'
-import { use_family_index } from '../../hooks/use_family_index'
+import { use_family_index } from '@dolist/app'
 
 /**
  * Search = the filter bar, always open, over every open task (subtasks too): `#work by fri`, `tomorrow p2`, `!has:deadline`;

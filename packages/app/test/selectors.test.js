@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { compile_search, family_index } from '@dolist/core'
-import { label_tasks, project_tree, triage_tasks, visible_tree } from '../src/modules/selectors.js'
+import { label_tasks, project_tree, triage_tasks, visible_tree } from '../src/selectors.js'
 
 const rows = [
     { id: `w`, name: `Work` },

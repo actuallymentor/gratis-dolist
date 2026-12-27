@@ -5,7 +5,7 @@ import { Fingerprint, Mail, UserPlus } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Page from '../atoms/Page'
 import { use_app_store } from '../../stores/app'
-import { create_passkey, email_sign_in, passkey_sign_in, passkeys_supported, requested_link_here, send_email_link } from '../../modules/account'
+import { create_passkey, email_sign_in, passkey_sign_in, passkeys_supported, requested_link_here, send_email_link } from '../../modules/sync'
 
 const Card = styled.section`
     display: grid; gap: 1rem; max-width: 26rem;

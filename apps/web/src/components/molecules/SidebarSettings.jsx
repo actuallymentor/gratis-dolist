@@ -3,7 +3,7 @@ import styled from 'styled-components'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import Modal from '../atoms/Modal'
 import { use_app_store } from '../../stores/app'
-import { normalize_layout } from '../../modules/sidebar'
+import { normalize_layout } from '@dolist/app'
 import { NAV_ITEMS } from './nav_items'
 
 const Body = styled.div`

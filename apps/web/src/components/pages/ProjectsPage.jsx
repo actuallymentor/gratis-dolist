@@ -6,8 +6,7 @@ import { ensure_project } from '@dolist/store'
 import { use_projects, use_store, use_tasks } from '@dolist/store/react'
 import Page from '../atoms/Page'
 import EmptyState from '../atoms/EmptyState'
-import { open_families, project_tree } from '../../modules/selectors'
-import { use_family_index } from '../../hooks/use_family_index'
+import { open_families, project_tree, use_family_index } from '@dolist/app'
 
 const Tree = styled.ul`
     list-style: none; padding: 0; margin: 0; display: grid; gap: .25rem;

@@ -3,7 +3,7 @@ import styled from 'styled-components'
 import { AlarmClock, CalendarDays, Check, Copy, Ellipsis, Flag, Hash, Link, Search, Trash2, X } from 'lucide-react'
 import { add_days, start_of_week } from '@dolist/core'
 import Popover from '../atoms/Popover'
-import { long_date, read_when, when_text } from '../../modules/when'
+import { long_date, PRIORITIES, read_when, split_names, when_text } from '@dolist/app'
 import { use_app_store } from '../../stores/app'
 
 /* ///////////////////////////////
@@ -143,8 +143,6 @@ export function DateField( { label, empty, deadline, date, time, today, on_save 
 // Priority and project menus
 // /////////////////////////////*/
 
-export const PRIORITIES = [ [ 1, `Urgent` ], [ 2, `High` ], [ 3, `Medium` ], [ 4, `Low` ] ]
-
 const Tinted = styled.span`
     display: inline-flex; align-items: center; gap: .45rem; font-weight: 600;
     color: ${ ( { $p } ) => `var(--p${ $p })` };
@@ -241,8 +239,6 @@ const Chips = styled.div`
     input { all: unset; flex: 1; min-width: 6rem; min-height: 28px; font-size: .94rem }
     input::placeholder { color: var(--faint) }
 `
-
-const split_names = text => text.split( `,` ).map( name => name.trim().replace( /^@/, `` ) ).filter( Boolean )
 
 /**
  * Label chips: × removes, typing adds (Enter or comma; existing names autocomplete). Escape clears the typed

@@ -1,0 +1,16 @@
+{
+  "name": "@dolist/app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "dependencies": {
+    "@dolist/core": "^0.0.0",
+    "@dolist/store": "^0.0.0"
+  }
+}

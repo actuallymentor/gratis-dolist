@@ -1,7 +1,7 @@
 const BASE = `https://api.todoist.com/api/v1`
 
 /**
- * Read-only Todoist export, straight from the browser (Todoist allows CORS).
+ * Read-only Todoist export, straight from the device (Todoist allows CORS).
  * The token goes only to api.todoist.com, is never stored, and never appears in errors (plan §4).
  * @returns {Promise<{ projects, sections, labels, tasks }>} raw Todoist shapes, for core's from_todoist
  */
@@ -31,13 +31,4 @@ export const fetch_todoist = async token => {
 
     const [ projects, sections, labels, tasks ] = await Promise.all( [ `/projects`, `/sections`, `/labels`, `/tasks` ].map( all ) )
     return { projects, sections, labels, tasks }
-}
-
-// Offer JSON (string or value) as a file download
-export const download_json = ( filename, data ) => {
-    const text = typeof data === `string` ? data : JSON.stringify( data, null, 2 )
-    const url = URL.createObjectURL( new Blob( [ text ], { type: `application/json` } ) )
-    const link = Object.assign( document.createElement( `a` ), { href: url, download: filename } )
-    link.click()
-    setTimeout( () => URL.revokeObjectURL( url ), 1_000 )
 }

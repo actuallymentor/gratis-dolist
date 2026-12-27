@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import styled from 'styled-components'
 import toast from 'react-hot-toast'
 import { ListFilter } from 'lucide-react'
-import { default_horizons_recipe, distribute, family_of, move_family, plain_text, sorter } from '@dolist/core'
-import { update_task } from '@dolist/store'
-import { use_store, use_tasks } from '@dolist/store/react'
+import { plain_text } from '@dolist/core'
+import { use_board } from '@dolist/app'
 import Page from '../atoms/Page'
 import FamilyCard, { FamilyIndex } from '../molecules/FamilyCard'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
@@ -13,17 +12,11 @@ import SortButton from '../molecules/SortButton'
 import { use_filter } from '../../hooks/use_filter'
 import { use_sort } from '../../hooks/use_sort'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { filter_families, open_families } from '../../modules/selectors'
-import { use_family_index } from '../../hooks/use_family_index'
-import { use_project_scope } from '../../hooks/use_project_scope'
 import { use_app_store } from '../../stores/app'
 import { combo_of } from '../../modules/keymap'
 
 // Cards rendered per lane before "Show more": keeps 10k-task boards light (plan §5)
 const PAGE = 50
-
-// Everything no rolling lane takes (undated, or further out than a quarter); dropping here clears the date
-const SOMEDAY = { id: `outside`, name: `Someday` }
 
 // Lanes share the full width; below ~5 × 15rem the board scrolls sideways (snapping per lane), phones stack
 const Board = styled.div`
@@ -130,100 +123,22 @@ const HorizonLane = ( { lane, narrow, lane_fns, children, ...props } ) => {
  */
 export default function HorizonsPage() {
 
-    const store = use_store()
-    const tasks = use_tasks()
-    const index = use_family_index()
     const { today, on_complete, on_open } = use_task_actions()
 
-    // The board's sort (synced) orders every lane; none = each lane's own order (Today by priority, the rest by date)
+    // The board's sort (synced) orders every lane; none = each lane's own order
     const [ sort, set_sort ] = use_sort( `horizons` )
-    const recipe = useMemo( () => ( { ...default_horizons_recipe(), sort } ), [ sort ] )
-    const ctx = useMemo( () => ( { today } ), [ today ] )
 
-    const { project_id } = useParams()
-    const { project, ids } = use_project_scope( project_id )
-    const in_scope = useMemo( () => project_id && !ids ? [] : tasks.filter( task => !ids || ids.has( task.project_id ) ), [ tasks, ids, project_id ] ) // gone project = empty board, never everything
-    const scoped = useMemo( () => open_families( index, in_scope ), [ index, in_scope ] )
-
-    // Shorthand filter narrows the board (members first, then family dates); lanes and moves are unchanged.
     // Saved + synced: the last filter set on any device applies to every Horizons board
     const filter = use_filter( ``, { save: `horizons` } )
-    const filtered = useMemo( () => filter_families( index, in_scope, filter.fn ), [ index, in_scope, filter.fn ] )
-    const entry_of = useMemo( () => new Map( filtered.map( entry => [ entry.task.id, entry ] ) ), [ filtered ] )
-
-    // The board card a task belongs to: itself, or its nearest ancestor on the board (a lane filter can show a subtask alone)
-    const card_of = useCallback( id => {
-        const seen = new Set()
-        for( let task = index.by_id.get( id ); task && !seen.has( task.id ); task = index.by_id.get( task.parent_id ) ) {
-            if( entry_of.has( task.id ) ) return entry_of.get( task.id )
-            seen.add( task.id )
-        }
-        return null
-    }, [ index, entry_of ] )
-
-    // The tasks a card covers on the board: its head and every open, in-scope subtask the board filter lets through,
-    // stopping where grouping stopped (an excluded task, or a subtask that heads its own card). `patch` = rows as they'll be
-    const scope_ids = useMemo( () => new Set( in_scope.map( ( { id } ) => id ) ), [ in_scope ] )
-    const members_of = useCallback( ( entries, patch = new Map() ) => {
-        const seen = new Set()
-        const members = []
-        const walk = task => {
-            if( seen.has( task.id ) ) return
-            seen.add( task.id )
-            members.push( { ...task, ...patch.get( task.id ) } )
-            ;( index.kids.get( task.id ) || [] ).forEach( kid => {
-                const row = { ...kid, ...patch.get( kid.id ) }
-                if( !kid.completed_at && !kid.deleted_at && scope_ids.has( kid.id ) && filter.fn( row ) && !entry_of.has( kid.id ) ) walk( kid )
-            } )
-        }
-        entries.forEach( ( { task } ) => walk( task ) )
-        return members
-    }, [ index, scope_ids, filter.fn, entry_of ] )
-
-    // A lane filter re-groups only its own cards' members (same member-then-family rules), kept in the lane's order
-    // (a picked sort judges what's shown: a subtask alone sorts by its own priority, not its hidden parent's).
-    // cards = how many of the lane's board cards still show something (the tally's "N of total")
-    const narrow = useCallback( ( entries, lane_fn ) => {
-        const order = new Map( entries.map( ( { task }, position ) => [ task.id, position ] ) )
-        const position = entry => order.get( card_of( entry.task.id )?.task.id ) ?? Infinity
-        const by_sort = sorter( sort )
-        const kept = filter_families( index, members_of( entries ), lane_fn )
-            .sort( ( a, b ) => sort ? by_sort( a.place, b.place ) : position( a ) - position( b ) )
-        return { entries: kept, cards: new Set( kept.map( position ) ).size }
-    }, [ index, members_of, card_of, sort ] )
-    const lane_fns = useRef( {} )
-
-    // Lanes read each family's date (entry.place), then hold the entries back
-    const { lanes, outside } = useMemo( () => distribute( filtered.map( ( { place } ) => place ), recipe, ctx ), [ filtered, recipe, ctx ] )
-    const board = useMemo( () => [ ...lanes, { ...SOMEDAY, tasks: outside } ].map( lane => ( { ...lane, tasks: lane.tasks.map( ( { id } ) => entry_of.get( id ) ) } ) ), [ lanes, outside, entry_of ] )
+    const { project_id } = useParams()
+    const { project, index, scoped, filtered, board, entry_of, entry_for, narrow, lane_fns, verdict_for, try_move } = use_board( { project_id, fn: filter.fn, sort, today, notify: toast } )
 
     const [ dragging_id, set_dragging ] = useState( null )
     const [ over, set_over ] = useState( null )
     const [ moving_id, set_moving ] = useState( null )
     const [ shown, set_shown ] = useState( {} )
 
-    const verdict_for = ( entry, lane ) => move_family( index, entry, lane.id, recipe, ctx )
-
-    // Moves what dated the card: the subtask(s) on its soonest date (named in the toast), else the task itself
-    const try_move = ( entry, lane ) => {
-        const result = verdict_for( entry, lane )
-        if( result.refused ) return toast( result.reason )
-        store.transaction( () => result.moves.forEach( ( { id, patch } ) => update_task( store, id, patch ) ) )
-        const [ first, ...rest ] = result.moves.filter( ( { id } ) => id !== entry.task.id )
-        // Judged on the rows as the move leaves them (a drop rewrites dates), through the same rules the lane renders with
-        const lane_fn = lane_fns.current[ lane.id ]
-        const patched = lane_fn && members_of( [ entry ], new Map( result.moves.map( ( { id, patch } ) => [ id, patch ] ) ) ).filter( filter.fn )
-        const hidden = lane_fn && !filter_families( index, patched, lane_fn ).length ? ` (hidden by its filter)` : ``
-        toast( first ? `Moved “${ plain_text( first.title ) }”${ rest.length ? ` + ${ rest.length } more` : `` } to ${ lane.name }${ hidden }` : `Moved to ${ lane.name }${ hidden }` )
-    }
-
-    // Drag and Move hold an id, read live at use: a sync landing mid-gesture can't aim a write at a stale subtask.
-    // A board card moves as a family; a subtask a lane filter shows alone moves itself (and what's below it), as seen
-    const entry_for = useCallback( id => {
-        if( entry_of.has( id ) ) return entry_of.get( id )
-        const task = index.by_id.get( id )
-        return task && card_of( id ) ? family_of( index, task ) : null
-    }, [ index, entry_of, card_of ] )
+    // Drag and Move hold an id, read live at use (see use_board)
     const dragging = dragging_id && entry_for( dragging_id )
     const moving = moving_id && entry_for( moving_id )
 

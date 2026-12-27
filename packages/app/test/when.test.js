@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { read_when, when_text } from '../src/modules/when.js'
+import { read_when, when_text } from '../src/when.js'
 
 const today = `2026-12-08`
 const now = `18:00`

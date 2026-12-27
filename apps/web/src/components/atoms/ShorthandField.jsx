@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { use_projects } from '@dolist/store/react'
-import { hex_of } from '../../modules/colors'
+import { hex_of, segments_of } from '@dolist/app'
 import styled from 'styled-components'
 
 // Font comes from the parent: the input and its highlight overlay inherit it, so they always line up
@@ -23,21 +23,6 @@ const Field = styled.div`
     .hl mark[data-type="paren"] { color: var(--muted) }
     .hl mark[data-type="error"] { color: var(--bad); text-decoration: underline wavy var(--bad); text-underline-offset: 3px }
 `
-
-// Split text into plain + highlighted segments for the overlay
-export const segments_of = ( text, spans ) => {
-    const sorted = [ ...spans ].filter( ( { type } ) => type !== `literal` ).sort( ( a, b ) => a.start - b.start )
-    const parts = []
-    let cursor = 0
-    for( const span of sorted ) {
-        if( span.start < cursor ) continue
-        if( span.start > cursor ) parts.push( { text: text.slice( cursor, span.start ) } )
-        parts.push( { text: text.slice( span.start, span.end ), span } )
-        cursor = span.end
-    }
-    if( cursor < text.length ) parts.push( { text: text.slice( cursor ) } )
-    return parts
-}
 
 /**
  * Single-line input that highlights the shorthand the grammar will interpret (and strip on save).

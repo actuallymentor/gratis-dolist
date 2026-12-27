@@ -5,7 +5,7 @@ import { ArrowRightLeft, CalendarDays, ChevronRight, Clock, CornerDownRight, Cor
 import { plain_text, resolve_date_label } from '@dolist/core'
 import Check from '../atoms/Check'
 import RichText from '../atoms/RichText'
-import { hex_of } from '../../modules/colors'
+import { hex_of } from '@dolist/app'
 
 const Card = styled.article`
     position: relative;

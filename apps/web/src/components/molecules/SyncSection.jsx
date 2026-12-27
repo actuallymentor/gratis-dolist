@@ -2,18 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Download, Fingerprint, LogIn, LogOut, Mail, Save, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { SYNC_STATUS } from '@dolist/app'
 import { use_app_store } from '../../stores/app'
-import { announce_account_change, api, end_sync, refresh_account, switch_device_account } from '../../modules/sync'
-import { create_passkey, email_sign_in, passkeys_supported, send_email_link } from '../../modules/account'
-
-const STATUS = {
-    off: `Not syncing`,
-    connecting: `Connecting…`,
-    synced: `Synced`,
-    offline: `Offline. Changes stay on this device and sync when you're back.`,
-    signed_out: `This device was signed out. Your tasks are still here.`,
-    other_account: `Not syncing: the tasks on this device belong to another account.`,
-}
+import { api, create_passkey, email_sign_in, passkeys_supported, refresh_account, send_email_link, sign_out, switch_device_account } from '../../modules/sync'
 
 const when = ms => new Date( ms ).toLocaleString( undefined, { dateStyle: `medium`, timeStyle: `short` } )
 const icon = { size: 16, strokeWidth: 1.5, 'aria-hidden': true }
@@ -102,14 +93,11 @@ export default function SyncSection() {
     const revoke = async device => {
         const self = device.id === account?.session_id
         try {
-            await api( self ? `/api/logout` : `/api/devices/${ device.id }`, { method: self ? `POST` : `DELETE` } )
             if( self ) {
-                end_sync()
-                announce_account_change()
-                await refresh_account()
-                use_app_store.getState().set_sync_status( `off` )
+                await sign_out()
                 return toast( `Signed out. Your tasks stay on this device.` )
             }
+            await api( `/api/devices/${ device.id }`, { method: `DELETE` } )
             toast( `Signed out “${ device.label }”` )
             load_lists()
         } catch ( error ) {
@@ -132,14 +120,14 @@ export default function SyncSection() {
     if( !signed_in ) return <div className="row">
         <span>
             Sync across devices
-            <small role="status">{ status === `signed_out` ? STATUS.signed_out : `Sign in with a passkey or an email link. Your tasks stay on this device either way.` }</small>
+            <small role="status">{ status === `signed_out` ? SYNC_STATUS.signed_out : `Sign in with a passkey or an email link. Your tasks stay on this device either way.` }</small>
         </span>
         <Link to="/signin"><LogIn { ...icon } /> Sign in</Link>
     </div>
 
     return <>
         <div className="row">
-            <span>Sync<small role="status" aria-label="Sync status">{ STATUS[ status ] ?? status }</small></span>
+            <span>Sync<small role="status" aria-label="Sync status">{ SYNC_STATUS[ status ] ?? status }</small></span>
             { status === `other_account` && <button onClick={ switch_account }>Use this account here</button> }
         </div>
 

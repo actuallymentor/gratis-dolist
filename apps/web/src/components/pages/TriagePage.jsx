@@ -8,11 +8,7 @@ import TaskList from '../molecules/TaskList'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_task_actions } from '../../hooks/use_task_actions'
 import { use_filter } from '../../hooks/use_filter'
-import { open_families, triage_tasks } from '../../modules/selectors'
-import { use_family_index } from '../../hooks/use_family_index'
-
-// Default: nothing dated yet (projects welcome). Was the "No date" + "No deadline" toggles; add !has:project for "No project"
-export const TRIAGE_QUERY = `!has:due !has:deadline`
+import { open_families, TRIAGE_QUERY, triage_tasks, use_family_index } from '@dolist/app'
 
 // Links from the old toggles (?no_date=1&no_project=0) become the matching query, once
 const LEGACY = [ [ `no_date`, `!has:due` ], [ `no_deadline`, `!has:deadline` ], [ `no_project`, `!has:project` ] ]

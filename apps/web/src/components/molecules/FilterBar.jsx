@@ -4,10 +4,9 @@ import { Info, ListFilter, SlidersHorizontal, X } from 'lucide-react'
 import { MAX_QUERY } from '@dolist/core'
 import { use_labels, use_projects } from '@dolist/store/react'
 import HeaderButton from '../atoms/HeaderButton'
-import ShorthandField, { segments_of } from '../atoms/ShorthandField'
+import ShorthandField from '../atoms/ShorthandField'
 import FilterHelp from './FilterHelp'
-import { project_tree } from '../../modules/selectors'
-import { cycle_mode, mode_of, replace_term, set_mode, suggestions, term_at } from '../../modules/filter_query'
+import { cycle_mode, mode_of, project_tree, replace_term, segments_of, set_mode, suggestions, term_at } from '@dolist/app'
 
 /* ---------------------------------------------------------------------------
    Header button: quiet, with a count of active terms

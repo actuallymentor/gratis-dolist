@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
+import { app_update } from './updates.js'
 import { Auth } from './auth.js'
 import { SESSION_HEADER, Sync } from './sync.js'
 
@@ -25,17 +26,26 @@ const sync_of = ( env, owner_id ) => env.SYNC.get( env.SYNC.idFromName( owner_id
 
 const app = new Hono()
 
-// CSRF: anything that changes state, and every WebSocket upgrade, must come from our own origin
+// Two kinds of client, never mixed. Browsers hold their session in the cookie. The phone apps hold a bearer token
+// and say so in headers no web page can send us cross-site (they'd need a CORS preflight, which we never answer).
+// A native request's cookies are ignored and it's never given one, so it carries no authority a page could borrow.
+app.use( `*`, async ( c, next ) => {
+    c.set( `native`, c.req.header( `x-dolist-client` ) === `native` || c.req.header( `authorization` ) !== undefined )
+    await next()
+} )
+
+// CSRF: anything a browser changes, and every WebSocket upgrade, must come from our own origin
 app.use( `*`, async ( c, next ) => {
     const changes_state = c.req.method !== `GET` || c.req.header( `upgrade` )?.toLowerCase() === `websocket`
-    if( changes_state && c.req.header( `origin` ) !== new URL( c.req.url ).origin ) return c.text( `Bad origin`, 403 )
+    if( changes_state && !c.get( `native` ) && c.req.header( `origin` ) !== new URL( c.req.url ).origin ) return c.text( `Bad origin`, 403 )
     c.header( `Cache-Control`, `no-store` )
     await next()
 } )
 
-// Resolves the session cookie; routes below that need an owner use `signed_in`
+// Resolves the session (cookie, or a phone's token); routes below that need an owner use `signed_in`
+const bearer_of = c => /^Bearer (\S+)$/i.exec( c.req.header( `authorization` ) ?? `` )?.[ 1 ]
 app.use( `*`, async ( c, next ) => {
-    const token = getCookie( c, cookie_name( c.req.url ) )
+    const token = c.get( `native` ) ? bearer_of( c ) : getCookie( c, cookie_name( c.req.url ) )
     c.set( `session`, token ? await auth_of( c ).check( token ) : null )
     await next()
 } )
@@ -58,8 +68,9 @@ app.get( `/api/session`, c => {
 const source_of = c => c.req.header( `cf-connecting-ip` ) ?? `unknown`
 const body_of = c => c.req.json().catch( () => ( {} ) )
 
-// Sets the session cookie for a successful sign-in
+// A successful sign-in: browsers get the session cookie, phones the token itself (they keep it in the keychain)
 const signed_in_as = ( c, { token, session_id, created } ) => {
+    if( c.get( `native` ) ) return c.json( { token, session_id, created: !!created } )
     setCookie( c, cookie_name( c.req.url ), token, cookie_options( c.req.url ) )
     return c.json( { session_id, created: !!created } )
 }
@@ -150,7 +161,7 @@ app.post( `/api/logout`, signed_in, async c => {
     const { session_id, owner_id } = c.get( `session` )
     await sync_of( c.env, owner_id ).revoke( session_id )
     await auth_of( c ).revoke( owner_id, session_id )
-    deleteCookie( c, cookie_name( c.req.url ), cookie_options( c.req.url ) )
+    if( !c.get( `native` ) ) deleteCookie( c, cookie_name( c.req.url ), cookie_options( c.req.url ) )
     return c.json( { ok: true } )
 } )
 
@@ -202,6 +213,9 @@ app.get( `/sync`, signed_in, async c => {
     headers.set( SESSION_HEADER, session_id )
     return sync_of( c.env, owner_id ).fetch( new Request( `https://sync/${ owner_id }`, { headers } ) )
 } )
+
+// The phone apps' over-the-air updates (updates.js)
+app.get( `/api/updates`, app_update )
 
 app.all( `/api/*`, c => c.json( { error: `Not found` }, 404 ) )
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shared_task } from '../src/modules/share.js'
+import { shared_task } from '../src/share.js'
 
 const share = query => shared_task( new URLSearchParams( query ) )
 

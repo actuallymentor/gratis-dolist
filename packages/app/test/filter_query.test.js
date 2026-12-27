@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cycle_mode, mode_of, replace_term, set_mode, suggestions, term_at } from '../src/modules/filter_query.js'
+import { cycle_mode, mode_of, replace_term, set_mode, suggestions, term_at } from '../src/filter_query.js'
 
 const projects = [ { path: `Work`, name: `Work` }, { path: `Work/Clients`, name: `Clients` }, { path: `Side gig`, name: `Side gig` } ]
 const labels = [ `call`, `errands` ]

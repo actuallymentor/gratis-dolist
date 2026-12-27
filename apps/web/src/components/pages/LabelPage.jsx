@@ -11,8 +11,7 @@ import TaskList from '../molecules/TaskList'
 import FilterBar, { FilterButton } from '../molecules/FilterBar'
 import { use_filter } from '../../hooks/use_filter'
 import { use_task_actions } from '../../hooks/use_task_actions'
-import { label_tasks } from '../../modules/selectors'
-import { use_family_index } from '../../hooks/use_family_index'
+import { label_tasks, use_family_index } from '@dolist/app'
 import { flush } from '../../modules/dolist'
 
 const Actions = styled.div`

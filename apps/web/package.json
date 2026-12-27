@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@dolist/app": "^0.0.0",
     "@dolist/core": "^0.0.0",
     "@simplewebauthn/browser": "^13.3.0",
     "lucide-react": "^1.79.0",
