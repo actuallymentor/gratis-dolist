@@ -54,6 +54,7 @@ module.exports = {
         `expo-sqlite`,
         [ `expo-secure-store`, { configureAndroidBackup: false } ],
         `expo-quick-actions`,
+        [ `@react-native-community/datetimepicker`, { android: { datePicker: { colorAccent: { light: `#376675`, dark: `#7dbfcc` } } } } ],
         [ `expo-font`, { fonts: [ `Nunito-Regular`, `Nunito-Medium`, `Nunito-SemiBold`, `Nunito-Bold`, `Nunito-Italic`, `Montserrat-Medium`, `Montserrat-SemiBold` ].map( name => `./assets/fonts/${ name }.ttf` ) } ],
         [ `expo-splash-screen`, { image: `./assets/splash.png`, imageWidth: 96, backgroundColor: `#376675`, dark: { image: `./assets/splash.png`, backgroundColor: `#002b36` } } ],
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Keyboard, Pressable, ScrollView, View } from 'react-native'
 import { CalendarDays, Clock, Flag, Hash, Plus, Repeat, Send, Tag, TriangleAlert } from 'lucide-react-native'
 import { plain_text } from '@dolist/core'
 import { add_quick, chip_text, parse_quick, unknown_of } from '@dolist/app'
@@ -56,6 +56,19 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
     const [ confirming, set_confirming ] = useState( false )
     const [ focused, set_focused ] = useState( false )
 
+    // A moment after appearing: Android ignores a request for the keyboard while the window, sheet or splash screen is
+    // still in the way. So ask again when it didn't come (a field that already has focus must lose it first)
+    useEffect( () => {
+        if( !autofocus ) return
+        const ask = () => {
+            if( Keyboard.isVisible() ) return
+            input.current?.blur()
+            input.current?.focus()
+        }
+        const timers = [ 350, 1000 ].map( delay => setTimeout( ask, delay ) )
+        return () => timers.forEach( clearTimeout )
+    }, [ autofocus ] )
+
     const parsed = useMemo( () => parse_quick( text, { today, projects, labels } ), [ text, today, projects, labels ] )
     const unknown = unknown_of( parsed )
     const chips = parsed.spans.filter( ( { type } ) => type !== `literal` )
@@ -110,7 +123,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
     return <View style={ [ styles.box, focused && styles.focused ] }>
         <View style={ styles.line }>
             <Plus size={ 19 } strokeWidth={ 1.5 } color={ c.faint } />
-            <ShorthandField ref={ input } value={ text } spans={ parsed.spans } placeholder={ placeholder } label="New task" autoFocus={ autofocus }
+            <ShorthandField ref={ input } value={ text } spans={ parsed.spans } placeholder={ placeholder } label="New task"
                 returnKeyType="done" submitBehavior="submit" onChangeText={ change } onSubmitEditing={ submit }
                 onSelectionChange={ ( { nativeEvent: { selection } } ) => {
                     caret.current = selection
@@ -130,7 +143,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
                 tone={ span.type === `deadline` ? `bad` : span.type === `priority` ? `p${ span.value }` : undefined }
             >{ span.unknown ? `New ` : `` }{ chip_text( span, today ) }</Chip> ) }
         </View> }
-        { confirming && <View style={ styles.chips }>
+        { confirming && <View style={ [ styles.chips, { flexWrap: `nowrap`, alignItems: `center` } ] }>
             <TriangleAlert size={ 14 } color={ c.muted } />
             <T tone="muted" size={ 14 } style={ { flexShrink: 1 } }>Done again to create { unknown.map( span => chip_text( span, today ) ).join( `, ` ) }</T>
         </View> }

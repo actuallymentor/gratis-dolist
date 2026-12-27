@@ -202,10 +202,9 @@ const RULES = [
 
     // A time right after the date belongs to the deadline: `by tom 16`, `by fri at 5pm`, `by fri 9:30`.
     // Bare hours (16, 0930) count only at the end or before more grammar, like `at 5` does ("by fri 3.50 cable", "at 5 shops" stay text)
-    { type: `deadline`, regex: new RegExp( `${ B }(?:by|before)\\s+(?:${ PREFIXED_DATE_SRC })(?:\\s+(?:at\\s+)?(?<deadline_time>${ EXPLICIT_TIME_SRC }|(?:${ BARE_HOUR_SRC })(?=\\s*(?:$|[,;!?)#@!](?!\\d)|\\.(?!\\d)|p[1-4]\\b|every\\b))))?${ E }`, `gi` ), read: ( match, { today, week_start } ) => {
+    { type: `deadline`, regex: new RegExp( `${ B }(?:by|before)\\s+(?:${ PREFIXED_DATE_SRC })(?:\\s+(?:at\\s+)?(${ EXPLICIT_TIME_SRC }|(?:${ BARE_HOUR_SRC })(?=\\s*(?:$|[,;!?)#@!](?!\\d)|\\.(?!\\d)|p[1-4]\\b|every\\b))))?${ E }`, `gi` ), read: ( match, { today, week_start } ) => {
         if( names_tom( match[ 0 ] ) ) return null
-        const [ phrase ] = match
-        const time_text = match.groups?.deadline_time
+        const [ phrase, time_text ] = match
         const time = time_text && resolve_time_phrase( time_text )
         const date = resolve_date_phrase( time_text ? phrase.slice( 0, phrase.lastIndexOf( time_text ) ).replace( /\s+at\s*$/i, `` ) : phrase, today, week_start )
         if( !date ) return null

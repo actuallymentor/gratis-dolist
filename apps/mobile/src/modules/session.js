@@ -45,10 +45,13 @@ export const api = async ( path, { method = `GET`, body } = {} ) => {
 
     if( !response.ok ) throw Object.assign( new Error( json.error || `Something went wrong (${ response.status })` ), { status: response.status } )
 
-    // Signed in: keep the token before anyone acts on it. Definitely signed out: the token we sent is dead
+    // Definitely signed out: the token we sent is dead
+    if( path === `/api/session` && !json.signed_in && token && token === get_token() ) await set_token( null )
+    if( !json.token ) return json
+
+    // Signed in: keep the token before anyone acts on it
     const { token: fresh, ...result } = json
-    if( fresh ) await set_token( fresh )
-    else if( path === `/api/session` && !json.signed_in && token && token === get_token() ) await set_token( null )
+    await set_token( fresh )
     return result
 }
 

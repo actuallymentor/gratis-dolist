@@ -5,13 +5,14 @@
 // Pure tokenizer: the UI renders tokens, plain_text() feeds labels, toasts and aria.
 // Only http(s) and mailto become links; anything else (javascript:, data:) stays text.
 
+// Groups go by position: the phone apps' engine (Hermes) has no named groups on a RegExp built from text
 const TOKEN_RX = new RegExp( [
-    String.raw`\[(?<label>[^\]\n]+)\]\((?<href>[^)\s]+)\)`,
-    String.raw`(?<url>\b(?:https?:\/\/|www\.)[^\s<>]+)`,
-    String.raw`\*\*(?<bold>[^*\n]+?)\*\*`,
-    String.raw`(?<![\w*])\*(?<italic>[^*\s][^*\n]*?)\*(?![\w*])`,
-    String.raw`(?<![\w_])_(?<underscore>[^_\s][^_\n]*?)_(?![\w_])`,
-    String.raw`\x60(?<code>[^\x60\n]+)\x60`,
+    String.raw`\[([^\]\n]+)\]\(([^)\s]+)\)`,
+    String.raw`(\b(?:https?:\/\/|www\.)[^\s<>]+)`,
+    String.raw`\*\*([^*\n]+?)\*\*`,
+    String.raw`(?<![\w*])\*([^*\s][^*\n]*?)\*(?![\w*])`,
+    String.raw`(?<![\w_])_([^_\s][^_\n]*?)_(?![\w_])`,
+    String.raw`\x60([^\x60\n]+)\x60`,
 ].join( `|` ), `g` )
 
 // Sentence punctuation after a bare URL belongs to the sentence; a `)` only if unbalanced
@@ -30,7 +31,7 @@ const safe_href = href => {
 }
 
 // Match groups → [ type, text, href? ]; null for an unsafe link (stays literal text)
-const token_of = ( { label, href, url, bold, italic, underscore, code }, raw ) => {
+const token_of = ( [ , label, href, url, bold, italic, underscore, code ], raw ) => {
     if( label ) return safe_href( href ) && [ `link`, label, safe_href( href ) ]
     if( url ) return [ `link`, raw, safe_href( raw ) ]
     if( bold ) return [ `bold`, bold ]
@@ -55,9 +56,9 @@ export const inline_markdown = ( source = `` ) => {
     let at = 0
     for( const match of source.matchAll( TOKEN_RX ) ) {
 
-        const { url } = match.groups
+        const url = match[ 3 ]
         const raw = url ? trim_url( url ) : match[ 0 ]
-        const token = token_of( match.groups, raw )
+        const token = token_of( match, raw )
 
         // Unsafe links fall through as literal text
         if( !token ) continue

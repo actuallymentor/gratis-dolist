@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { AccessibilityInfo, Animated, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import T from './T'
+import { use_keyboard } from '../../hooks/use_keyboard'
 import { themed, use_theme } from '../../modules/theme'
 
 const use_styles = themed( c => ( {
@@ -21,6 +22,7 @@ export default function Sheet( { label, title, on_close, children } ) {
 
     const styles = use_styles()
     const insets = useSafeAreaInsets()
+    const bottom = use_keyboard() ? 0 : insets.bottom // the keyboard already covers the system bar
     const rise = useRef( new Animated.Value( 0 ) ).current
     useEffect( () => {
         AccessibilityInfo.isReduceMotionEnabled().then( calm => Animated.timing( rise, { toValue: 1, duration: calm ? 0 : 220, useNativeDriver: true } ).start() )
@@ -33,7 +35,7 @@ export default function Sheet( { label, title, on_close, children } ) {
                 style={ [ styles.sheet, { opacity: rise, transform: [ { translateY: rise.interpolate( { inputRange: [ 0, 1 ], outputRange: [ 40, 0 ] } ) } ] } ] }
             >
                 <View style={ styles.grip } />
-                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ { paddingHorizontal: 14, paddingBottom: insets.bottom + 14 } }>
+                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ { paddingHorizontal: 14, paddingBottom: bottom + 14 } }>
                     { title && <T tone="muted" size={ 14 } style={ { paddingHorizontal: 12, paddingBottom: 6 } }>{ title }</T> }
                     { children }
                 </ScrollView>
@@ -53,7 +55,7 @@ export function SheetItem( { icon: Icon, tone = `fg`, icon_tone = `muted`, note,
         style={ ( { pressed } ) => [ styles.item, { paddingLeft: 12 + indent * 16 }, ( pressed || selected ) && styles.pressed ] }
     >
         { Icon && <Icon size={ 18 } strokeWidth={ 1.5 } color={ c[ tone === `fg` ? icon_tone : tone ] } /> }
-        <T tone={ disabled ? `faint` : tone } style={ { flexShrink: 1 } }>{ children }</T>
+        <T tone={ disabled ? `faint` : tone } style={ { flexShrink: note ? 0 : 1 } }>{ children }</T>
         { note && <T tone={ note_tone } size={ 13 } style={ { marginLeft: `auto`, flexShrink: 1, textAlign: `right` } }>{ note }</T> }
     </Pressable>
 }

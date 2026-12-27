@@ -17,6 +17,7 @@ import { flush } from '../../modules/dolist'
 import { read_draft, write_draft } from '../../modules/drafts'
 import { themed, use_theme } from '../../modules/theme'
 import { toast } from '../../modules/toast'
+import { use_app_store } from '../../stores/app'
 
 // A pending share is its own draft (survives navigation and a killed app) until added or discarded
 const SHARE = `share`
@@ -63,6 +64,7 @@ export default function CapturePage() {
     const styles = use_styles()
     const store = use_store()
     const focused = useIsFocused()
+    const welcomed = use_app_store( state => state.welcomed ) // the welcome screen lies over this one until then
     const [ added, set_added ] = useState( [] )
     const remember = title => set_added( list => [ title, ...list ].slice( 0, 5 ) )
 
@@ -125,7 +127,7 @@ export default function CapturePage() {
             </View> }
 
             { /* Remounted per visit, so the keyboard comes up every time this tab opens */ }
-            <QuickAdd key={ focused } autofocus={ focused && !share } placeholder="What's on your mind?" on_added={ remember } />
+            <QuickAdd key={ focused } autofocus={ focused && welcomed && !share } placeholder="What's on your mind?" on_added={ remember } />
 
             { added.length > 0 && <View style={ { gap: 7, marginTop: 18 } } accessibilityLabel="Just added">
                 { added.map( ( title, index ) => <View key={ `${ index }-${ title }` } style={ styles.added }><Check size={ 17 } strokeWidth={ 1.5 } color={ c.accent } /><T tone="muted" style={ { flexShrink: 1 } }><RichText text={ title } /></T></View> ) }

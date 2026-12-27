@@ -4,8 +4,9 @@ import { Stack, useRouter } from 'expo-router'
 import { useFonts } from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { DatabaseZap } from 'lucide-react-native'
+import { DatabaseZap, TriangleAlert } from 'lucide-react-native'
 import { StoreProvider } from '@dolist/store/react'
+import Button from '../src/components/atoms/Button'
 import EmptyState from '../src/components/atoms/EmptyState'
 import { BODY, Header } from '../src/components/molecules/Page'
 import QuickAddSheet from '../src/components/molecules/QuickAddSheet'
@@ -31,6 +32,20 @@ const WEB_FONTS = Platform.OS !== `web` ? {} : {
     'Nunito-Italic': require( `../assets/fonts/Nunito-Italic.ttf` ),
     'Montserrat-Medium': require( `../assets/fonts/Montserrat-Medium.ttf` ),
     'Montserrat-SemiBold': require( `../assets/fonts/Montserrat-SemiBold.ttf` ),
+}
+
+// A screen that failed to draw: tasks are safe on disk, so offer the way back in
+export function ErrorBoundary( { error, retry } ) {
+    const c = use_theme()
+    useEffect( () => {
+        console.error( error )
+        SplashScreen.hideAsync()
+    }, [ error ] )
+    return <View style={ { flex: 1, backgroundColor: c.page, paddingTop: 48 } }><View style={ BODY }>
+        <Header title="Something went wrong" />
+        <EmptyState icon={ TriangleAlert } title="This screen couldn't be shown">Your tasks are safe on this device. { error.message }</EmptyState>
+        <Button kind="primary" onPress={ retry }>Try again</Button>
+    </View></View>
 }
 
 export default function Root() {

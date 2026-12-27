@@ -14,7 +14,7 @@ describe( `path_of`, () => {
         [ `dolist://projects/abc`, `/projects/abc` ],
         [ `dolist://expo-sharing`, `/` ],
         [ `https://dolist.gratis.sh/capture`, `/` ],
-        [ ``, `/` ],
+        [ `dolist:///`, `/` ],
         [ `/labels`, `/labels` ],
     ] )( `%s → %s`, ( link, path ) => expect( path_of( link ) ).toBe( path ) )
 } )
