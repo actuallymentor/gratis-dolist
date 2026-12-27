@@ -7,7 +7,7 @@ const CODE = `
     if (intent?.action != android.content.Intent.ACTION_SEND) return
     val title = intent.getStringExtra(android.content.Intent.EXTRA_SUBJECT)?.trim().orEmpty()
     val text = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT)?.toString().orEmpty()
-    if (title.isEmpty() || text.contains(title)) return
+    if (title.isEmpty() || text.startsWith(title)) return
     intent.putExtra(android.content.Intent.EXTRA_TEXT, "$title\\n$text")
   }
 

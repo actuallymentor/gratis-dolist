@@ -58,8 +58,8 @@ const open_window = () => {
             nodeIntegration: false,
             spellcheck: true,
 
-            // Electron can't show Touch ID's passkey sheet, so on a Mac the page shouldn't offer passkeys: email code instead
-            ...is_mac && { disableBlinkFeatures: `WebAuth` },
+            // Only Windows brings its own passkey sheet; elsewhere the page shouldn't offer them: email code instead
+            ...process.platform !== `win32` && { disableBlinkFeatures: `WebAuth` },
         },
     } )
     if( maximized ) window.maximize()

@@ -10,6 +10,10 @@ import { fileURLToPath } from 'node:url'
 const [ dist ] = process.argv.slice( 2 )
 if( !dist ) throw new Error( `Usage: node scripts/ota.mjs <web dist folder>` )
 
+// Taken out before anything else runs: Expo, the bundler and their plugins are child processes, and it's not theirs to see
+const key = process.env.OTA_SIGNING_KEY
+delete process.env.OTA_SIGNING_KEY
+
 const root = fileURLToPath( new URL( `..`, import.meta.url ) )
 const expo = ( ...args ) => execFileSync( `npx`, [ `expo`, ...args ], { cwd: root, encoding: `utf8`, stdio: [ `ignore`, `pipe`, `inherit` ], maxBuffer: 64 << 20 } )
 const digest = ( algorithm, bytes, encoding ) => createHash( algorithm ).update( bytes ).digest( encoding )
@@ -21,8 +25,6 @@ const exported = mkdtempSync( join( tmpdir(), `dolist-ota-` ) )
 
 // The phones refuse an update whose signature doesn't match certs/updates.pem. Key: GH secret OTA_SIGNING_KEY,
 // .secrets/ota-signing.pem locally. Without it (a pull request) the export still works, unsigned; never on main
-const key = process.env.OTA_SIGNING_KEY
-delete process.env.OTA_SIGNING_KEY // the bundler and its plugins run as child processes: not theirs to see
 if( !key && process.env.GITHUB_REF === `refs/heads/main` ) throw new Error( `OTA_SIGNING_KEY is missing: phones would refuse this update` )
 const certificate = readFileSync( join( root, `certs/updates.pem` ) )
 const signature_of = body => {
@@ -46,7 +48,7 @@ try {
     // Files are named by content, so a phone (and a cache) never sees two versions of one URL
     const publish = ( path, type, extension, key ) => {
         const bytes = readFileSync( join( exported, path ) )
-        const name = digest( `sha256`, bytes, `hex` )
+        const name = `${ digest( `sha256`, bytes, `hex` ) }${ extension === `.bundle` ? `.js` : extension }` // the host derives the type from it
         copyFileSync( join( exported, path ), join( out, `assets`, name ) )
         return { hash: digest( `sha256`, bytes, `base64url` ), key: key ?? digest( `md5`, bytes, `hex` ), contentType: type, fileExtension: extension, url: `${ origin }/ota/assets/${ name }` }
     }

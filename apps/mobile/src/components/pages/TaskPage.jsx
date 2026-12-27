@@ -39,7 +39,7 @@ const use_styles = themed( c => ( {
 
 /**
  * Every field of one task, edited in place, saved per field on change or blur. Closing commits what's still being
- * typed, and pending edits hold back an app update.
+ * typed.
  */
 const TaskDetail = ( { task, from_id } ) => {
 
@@ -136,22 +136,20 @@ const TaskDetail = ( { task, from_id } ) => {
         if( !sub_text.trim() ) return
         const { task: parsed } = parse_quick_add( sub_text, { today, labels: label_names } )
         add_task( store, { ...parsed, title: parsed.title || sub_text.trim(), parent_id: task.id, project_id: task.project_id ?? null } )
-        set_sub_text( `` )
+        set_sub_state( `` )
+
+        // The saved draft goes only once the subtask is on disk, like quick add's
+        const draft = `sub-${ task.id }`
+        flush().then( () => read_draft( draft ) === sub_text && write_draft( draft, `` ), () => {} )
     }
 
     // Typed but not sent when the page closes: still a subtask, unless its task was just deleted
     add_sub_ref.current = () => !store.getCell( `tasks`, task.id, `deleted_at` ) && add_sub()
 
-    // A repeat stays open on its next date: ignore a double tap so it can't complete two occurrences
-    const completing = useRef( false )
+    // A repeat stays open, on its next date
     const complete = () => {
-        if( completing.current ) return
-        completing.current = true
-        setTimeout( () => {
-            completing.current = false
-        }, 800 )
         on_complete( task )
-        if( !is_recurring( task ) ) close()
+        if( !is_recurring( task ) && !task.completed_at ) close()
     }
 
     const run = action => () => {
@@ -189,7 +187,7 @@ const TaskDetail = ( { task, from_id } ) => {
         </T> }
 
         <View style={ styles.head }>
-            <Check priority={ task.priority } label={ `Complete ${ plain_text( task.title ) }` } on_press={ complete } style={ { marginTop: 13 } } />
+            <Check priority={ task.priority } done={ !!task.completed_at } label={ `${ task.completed_at ? `Reopen` : `Complete` } ${ plain_text( task.title ) }` } on_press={ complete } style={ { marginTop: 13 } } />
             <ShorthandField value={ title } spans={ title_highlights } label="Title" multiline submitBehavior="blurAndSubmit" returnKeyType="done" onChangeText={ set_title } onBlur={ save_title }
                 style={ { fontFamily: `Montserrat-Medium`, fontSize: 20, lineHeight: 28 } }
             />

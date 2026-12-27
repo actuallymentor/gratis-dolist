@@ -24,6 +24,7 @@ try {
 
     // The page gets no Node, and can't leave Dolist
     expect( await window.evaluate( () => typeof globalThis.require + typeof globalThis.process ) ).toBe( `undefinedundefined` )
+    expect( await window.evaluate( () => typeof PublicKeyCredential ) ).toBe( process.platform === `win32` ? `function` : `undefined` )
     await app.evaluate( ( { shell } ) => {
         shell.openExternal = async url => {
             globalThis.opened = url

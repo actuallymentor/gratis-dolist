@@ -10,12 +10,15 @@ export const read = key => {
     }
 }
 
+// Answers whether it's saved
 export const write = ( key, value ) => {
     try {
         if( value === null || value === `` ) Storage.removeItemSync( key )
         else Storage.setItemSync( key, value )
+        return true
     } catch ( error ) {
         console.warn( `device storage:`, error?.message )
+        return false
     }
 }
 

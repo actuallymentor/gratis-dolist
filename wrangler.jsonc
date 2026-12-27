@@ -10,7 +10,7 @@
     "directory": "./apps/web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": [ "/api/*", "/sync" ]
+    "run_worker_first": [ "/api/*", "/sync", "/ota/assets/*" ]
   },
 
   // Auth: the single owner's credentials. Sync: one TinyBase store per owner. Both SQLite-backed

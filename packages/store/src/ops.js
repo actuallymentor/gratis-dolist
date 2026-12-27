@@ -259,6 +259,7 @@ export const complete_task = ( store, id, { today, occurrence, skipped = false }
     if( !store.hasRow( `tasks`, id ) ) return null
     const row = store.getRow( `tasks`, id )
     const at = now_of( store )
+    if( row.completed_at ) return null // opened from Completed or a link: keeps when it was really done
 
     // One-off: open subtasks finish with it, sharing its stamp so Undo reopens exactly them
     if( !row.recur ) {

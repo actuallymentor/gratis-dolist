@@ -31,7 +31,7 @@ const use_styles = themed( c => ( {
 
 /**
  * The one capture line: live highlights, chips for what the grammar understood, and the keys a phone keyboard hides.
- * The draft survives the app being killed and holds back app updates while unsent.
+ * The draft survives the app being killed.
  * Unknown #project / @label are never created silently: Done once shows the offer, Done again creates.
  * @param {object} props
  * @param {object} [props.defaults] - project_id / scheduled for tasks added here

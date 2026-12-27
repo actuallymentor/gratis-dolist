@@ -111,6 +111,7 @@ test( `project, label and search filters are saved too`, async ( { page } ) => {
     await page.getByRole( `combobox`, { name: `Filter` } ).blur()
     await expect( card( page, `Sweep floor` ) ).toHaveCount( 0 )
     await expect( page ).not.toHaveURL( /q=/ )
+    await page.waitForTimeout( 500 ) // let the filter reach disk before the reload
 
     await page.reload()
     await expect( page.getByRole( `button`, { name: `Edit filter bike` } ) ).toBeVisible()

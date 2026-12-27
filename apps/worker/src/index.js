@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import { app_update } from './updates.js'
+import { app_update, update_file } from './updates.js'
 import { Auth } from './auth.js'
 import { SESSION_HEADER, Sync } from './sync.js'
 
@@ -220,6 +220,7 @@ app.get( `/sync`, signed_in, async c => {
 
 // The phone apps' over-the-air updates (updates.js)
 app.get( `/api/updates`, app_update )
+app.get( `/ota/assets/*`, update_file )
 
 app.all( `/api/*`, c => c.json( { error: `Not found` }, 404 ) )
 

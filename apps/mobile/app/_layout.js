@@ -15,6 +15,7 @@ import { use_shortcuts } from '../src/hooks/use_shortcuts'
 import { dolist } from '../src/modules/dolist'
 import { begin_sync, follow_device } from '../src/modules/session'
 import { use_theme } from '../src/modules/theme'
+import { needs_reinstall } from '../src/modules/updates'
 import { toast } from '../src/modules/toast'
 
 SplashScreen.preventAutoHideAsync()
@@ -49,6 +50,7 @@ export default function Root() {
         dolist.ready.then( () => {
             set_status( `ready` )
             begin_sync()
+            needs_reinstall().then( old => old && toast( `This Dolist is too old to update itself. See Settings, Update.`, { duration: 10_000 } ) )
         } ).catch( () => set_status( `failed` ) ).finally( () => SplashScreen.hideAsync() )
 
         // Every failed save surfaces; the message that was waiting on it fails too

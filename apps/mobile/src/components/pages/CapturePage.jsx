@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, ScrollView, View } from 'react-native'
 import { Link, useFocusEffect, useIsFocused } from 'expo-router'
-import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto'
+import { randomUUID } from 'expo-crypto'
 import { clearSharedPayloads, getSharedPayloads } from 'expo-sharing'
 import { Check, Share2 } from 'lucide-react-native'
-import { add_task, restore_task, update_task } from '@dolist/store'
+import { add_task, update_task } from '@dolist/store'
 import { use_store } from '@dolist/store/react'
 import { shared_task } from '@dolist/app'
 import Button from '../atoms/Button'
@@ -30,34 +30,35 @@ const read_shares = () => {
 }
 const write_shares = shares => write_draft( SHARES, shares.length ? JSON.stringify( shares ) : `` )
 
-// What another app just shared, taken once: { title, notes, source }, or null
+// What another app just shared, taken once: { id, title, notes }, or null. The id is its future task's: saving twice makes one task
 const take_share = () => {
     try {
-        const payloads = getSharedPayloads()
-        if( !payloads.length ) return null
+        const all = getSharedPayloads()
+        if( !all.length ) return null
         const params = new URLSearchParams()
 
         // A shared file's address isn't its text
-        if( payloads.every( ( { value } ) => value?.startsWith( `content://` ) ) ) {
+        const payloads = all.filter( ( { value } ) => value && !value.startsWith( `content://` ) )
+        if( !payloads.length ) {
             clearSharedPayloads()
             toast.error( `Dolist takes text and links, not files` )
             return null
         }
-        payloads.forEach( ( { value, shareType } ) => value && params.set( shareType === `url` ? `url` : `text`, value ) )
+        payloads.forEach( ( { value, shareType } ) => params.set( shareType === `url` ? `url` : `text`, value ) )
         const task = shared_task( params )
-        const share = task && { ...task, source: params.toString() }
+        const share = task && { id: randomUUID(), ...task }
 
         // On disk before the system forgets it: a kill right here loses nothing
-        if( share ) write_shares( [ ...read_shares(), share ] )
+        if( share && !write_shares( [ ...read_shares(), share ] ) ) {
+            toast.error( `Couldn't take in what you shared. Free up some space and open Dolist again.`, { id: `share-error` } )
+            return null
+        }
         clearSharedPayloads()
         return share
     } catch {
         return null // unreadable: the app must still open
     }
 }
-
-// One share, one task: the id comes from the share itself, so a retry lands on the same task
-const share_id = async source => `share-${ ( await digestStringAsync( CryptoDigestAlgorithm.SHA256, source ) ).slice( 0, 32 ) }`
 
 const use_styles = themed( c => ( {
     share: { gap: 10, padding: 14, marginBottom: 18, borderWidth: 1, borderColor: c.accent, borderRadius: c.radius, backgroundColor: c.surface },
@@ -85,7 +86,9 @@ export default function CapturePage() {
     const share = shares[ 0 ] ?? null
     const set_share = next => set_shares( ( [ , ...rest ] ) => next ? [ next, ...rest ] : rest )
     const [ saving, set_saving ] = useState( false )
-    useEffect( () => write_shares( shares ), [ shares ] )
+    useEffect( () => {
+        write_shares( shares )
+    }, [ shares ] )
 
     // It can arrive with the app already open here
     const receive = useCallback( () => {
@@ -102,24 +105,15 @@ export default function CapturePage() {
         const title = share.title.trim()
         if( !title || saving ) return
         set_saving( true )
-        const id = await share_id( share.source )
-        const fields = { title, notes: share.notes || null }
+        const { id, notes } = share
 
-        // This card's own earlier attempt (save failed): write the current edits into it.
-        // Added before and kept (maybe edited since): leave it. Deleted since: bring it back
-        const ours = share.attempt_id === id && store.hasRow( `tasks`, id )
-        const exists = !ours && store.hasRow( `tasks`, id )
-        const deleted = exists && !!store.getCell( `tasks`, id, `deleted_at` )
-        if( ours ) update_task( store, id, fields )
-        else if( deleted ) restore_task( store, id )
-        else if( !exists ) add_task( store, { id, ...fields, notes: fields.notes || undefined } )
-        set_share( { ...share, attempt_id: id } )
+        // There already = this card's own earlier try, whose save failed: write the current title into it
+        if( store.hasRow( `tasks`, id ) ) update_task( store, id, { title } )
+        else add_task( store, { id, title, notes: notes || undefined } )
         try {
             await flush()
             remember( title )
             set_share( null )
-            if( deleted ) toast( `Brought back from deleted` )
-            else if( exists ) toast( `Already in your tasks` )
         } catch {
             toast.error( `Couldn't save it on this device. Try again once storage frees up.` )
         } finally {
@@ -137,7 +131,7 @@ export default function CapturePage() {
                 { !!share.notes && <T tone="muted" size={ 14 } numberOfLines={ 6 }>{ share.notes }</T> }
                 <View style={ { flexDirection: `row`, flexWrap: `wrap`, gap: 8 } }>
                     <Button kind="primary" busy={ saving } onPress={ add_share }>Add shared task</Button>
-                    <Button onPress={ () => set_share( null ) }>Discard</Button>
+                    <Button disabled={ saving } onPress={ () => set_share( null ) }>Discard</Button>
                 </View>
             </View> }
 

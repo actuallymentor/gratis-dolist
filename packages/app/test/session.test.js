@@ -95,6 +95,15 @@ describe( `a rough start`, () => {
 
 describe( `switching accounts`, () => {
 
+    it( `takes the other open tabs along`, async () => {
+        const { session, storage, restart, flush } = device( { values: { 'dolist:owner': `ann` }, reply: signed_in( `bob` ) } )
+        storage.set( `dolist:db`, `dolist-bob` ) // what the tab that switched wrote
+        await session.follow_account()
+        expect( flush ).toHaveBeenCalled()
+        expect( restart ).toHaveBeenCalledOnce()
+        expect( start_sync ).not.toHaveBeenCalled()
+    } )
+
     it( `keeps drafts with their own account`, () => {
         expect( draft_prefix( { get: () => null } ) ).toBe( `dolist:draft:` )
         expect( draft_prefix( { get: () => `dolist-bob` } ) ).toBe( `dolist:draft@dolist-bob:` )

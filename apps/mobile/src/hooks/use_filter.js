@@ -14,11 +14,11 @@ const WRITE_DELAY = 300
  * A view's shorthand filter, kept in the synced pref `filter-<save>` (the same one the web app uses): it survives
  * restarts and follows the account, the last filter set anywhere wins.
  * @param {string} save - pref name (`triage`, `project-<id>`, `horizons-outside`…); fixed for the screen's lifetime
- * @param {{ fallback?: string, link?: string }} [options] - fallback = the view's default query; link = a ?q= the screen was opened with, adopted once
+ * @param {{ fallback?: string, link?: string, always_open?: boolean }} [options] - always_open = the bar never closes (Search); fallback = the view's default query; link = a ?q= the screen was opened with, adopted once
  * @returns {{ q: string, set_q: Function, commit: Function, fallback: string, differs: boolean, search: object, settled: object, fn: Function, open: boolean, set_open: Function }}
  *   search = compiled as typed (highlights); settled / fn = the same, deferred so typing never waits on the list; commit = write a pending edit now
  */
-export const use_filter = ( save, { fallback = ``, link } = {} ) => {
+export const use_filter = ( save, { fallback = ``, link, always_open = false } = {} ) => {
 
     const store = use_store()
     const key = `filter-${ save }`
@@ -55,8 +55,8 @@ export const use_filter = ( save, { fallback = ``, link } = {} ) => {
     const latest = useRef( commit )
     latest.current = commit
     useEffect( () => {
-        if( !open ) set_draft( null )
-    }, [ open, stored ] )
+        if( !open && !always_open ) set_draft( null )
+    }, [ open, always_open, stored ] )
 
     useEffect( () => {
         if( link ) set_q( link )
@@ -68,6 +68,7 @@ export const use_filter = ( save, { fallback = ``, link } = {} ) => {
         if( focused ) return
         latest.current()
         set_open( false )
+        set_draft( null )
     }, [ focused ] )
     useEffect( () => {
         const app = AppState.addEventListener( `change`, state => state === `background` && latest.current() )

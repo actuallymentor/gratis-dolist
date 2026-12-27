@@ -105,7 +105,7 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
 
         // Signed in as someone else now (another tab switched accounts): drop the old account's socket
         if( connection && account && account.user_id !== connected_user ) end_sync()
-        if( connection ) return
+        if( connection ) return // also one that a call alongside this one just opened
 
         // This device holds another account's tasks: never merge them in. Settings offers the switch.
         // Offline (account unknown): keep trying as the device's own account; the server decides once reachable
@@ -129,6 +129,7 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
                 end_sync()
                 if( code !== REVOKED && ui.get_account()?.signed_in ) return ui.set_sync_status( `other_account` )
                 signed_out()
+                refresh_account() // revoked elsewhere: the phone drops its dead token on the answer
             },
         } )
     }
@@ -137,6 +138,9 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
      * Another window changed the account, or this one can't be sure: follow the server.
      */
     const follow_account = async () => {
+
+        // Another tab switched to a different database: this one would keep adding to the old account's
+        if( current_db( storage ) !== db ) return dolist.flush().then( restart, () => {} ) // a failed save stays open, and says so
         const account = await refresh_account()
 
         // Unknown (request failed) keeps whatever runs; only a definite sign-out stops sync
@@ -156,6 +160,10 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
         const next = storage.get( owner_key( MAIN ) ) === account.user_id ? MAIN : `${ MAIN }-${ account.user_id }`
         storage.set( owner_key( next ), account.user_id )
         storage.set( DB_KEY, next )
+
+        // Not saved (full storage) = a restart would just open the old account again
+        if( current_db( storage ) !== next ) throw new Error( `Couldn't switch: this device's storage is full` )
+        announce()
         restart()
     }
 

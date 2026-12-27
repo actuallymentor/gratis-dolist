@@ -21,7 +21,7 @@ export default function SearchPage() {
     const index = use_family_index()
     const { q: link } = useLocalSearchParams()
     const { today, on_complete, on_open } = use_task_actions()
-    const filter = use_filter( `search`, { link } )
+    const filter = use_filter( `search`, { link, always_open: true } )
     const { settled, q } = filter
 
     // Completed ones live in Completed. Each match on its own: subtasks carry a breadcrumb to their parent

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useIsFocused, useRouter } from 'expo-router'
 import { Info, ChevronRight, Download, PanelBottom, RefreshCw, SunMoon, Upload } from 'lucide-react-native'
 import { from_todoist } from '@dolist/core'
 import { fetch_todoist } from '@dolist/app'
@@ -42,10 +42,17 @@ export default function SettingsPage() {
     // Everything unsent is on disk before the app restarts into the new version
     const [ updating, set_updating ] = useState( false )
     const [ update_note, set_update_note ] = useState( `Updates install by themselves. Use this if something looks stale.` )
+    const here = useRef( true )
+    here.current = useIsFocused()
     const update = async () => {
         set_updating( true )
         try {
-            if( await fetch_update() ) return await apply_update()
+            if( await fetch_update() ) {
+
+                // Moved on while it downloaded, maybe typing: the next start applies it
+                if( here.current ) return await apply_update()
+                return set_update_note( `Ready. It opens the next time you start Dolist.` )
+            }
             set_update_note( await needs_reinstall() ? `This version is too old to update itself. Install the new one from github.com/actuallymentor/gratis-dolist/releases. Your tasks stay.` : `You have the latest version.` )
         } catch {
             set_update_note( `Couldn't check. Try again once you're connected.` )

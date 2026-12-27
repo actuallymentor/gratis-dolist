@@ -13,14 +13,15 @@ export const dismiss = id => {
 }
 
 /**
- * Shows a short message, spoken by screen readers. The same id replaces its earlier toast.
+ * Shows a short message, spoken by screen readers. The same id replaces its earlier toast;
+ * newer ones push out older ones, never an error.
  * @param {string} message
  * @param {{ id?: string, undo?: Function, tone?: `error`, duration?: number }} [options] - undo = adds an Undo button
  */
 export const toast = ( message, { id = `toast-${ counter++ }`, undo, tone, duration = DURATION } = {} ) => {
     clearTimeout( timers.get( id ) )
     timers.set( id, setTimeout( () => dismiss( id ), duration ) )
-    use_app_store.setState( ( { toasts } ) => ( { toasts: [ { id, message, undo, tone }, ...toasts.filter( toast => toast.id !== id ) ].slice( 0, VISIBLE ) } ) )
+    use_app_store.setState( ( { toasts } ) => ( { toasts: [ { id, message, undo, tone }, ...toasts.filter( toast => toast.id !== id ) ].filter( ( { tone }, index ) => index < VISIBLE || tone === `error` ) } ) )
     AccessibilityInfo.announceForAccessibility( message )
 }
 toast.error = ( message, options ) => toast( message, { ...options, tone: `error` } )
