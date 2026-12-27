@@ -111,8 +111,8 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
     const [ focused, set_focused ] = useState( false )
 
     // Search opens with the last search selected. Only if there is one: Android selects at the next redraw,
-    // which in an empty field is your first letter, and the second one would replace it
-    const [ select_all ] = useState( () => always_open && !!q )
+    // which in an empty field is your first letter, and the second one would replace it. Coming back to fix a typo keeps it all
+    const [ select_all, set_select_all ] = useState( () => always_open && !!q )
 
     const term = caret === null ? null : term_at( q, caret )
     const options = term ? suggestions( term.text, { projects: tree, labels: label_names } ) : []
@@ -130,7 +130,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
         const position = pending_caret.current
         pending_caret.current = null
         input.current?.setSelection?.( position, position )
-    }, [ q ] )
+    } )
     const write_at = ( text, position ) => {
         pending_caret.current = position
         set_caret( position )
@@ -185,6 +185,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
                 onFocus={ () => set_focused( true ) }
                 onBlur={ () => {
                     set_focused( false )
+                    set_select_all( false )
                     set_caret( null )
                     commit()
                 } }

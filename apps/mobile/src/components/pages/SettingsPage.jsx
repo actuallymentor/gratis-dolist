@@ -57,7 +57,7 @@ export default function SettingsPage() {
             }
             set_update_note( await needs_reinstall() ? `This version is too old to update itself. Install the new one from github.com/actuallymentor/gratis-dolist/releases. Your tasks stay.` : `You have the latest version.` )
         } catch {
-            set_update_note( `Couldn't check. Try again once you're connected.` )
+            toast.error( `Couldn't update. Try again once you're connected.` )
         } finally {
             set_updating( false )
         }

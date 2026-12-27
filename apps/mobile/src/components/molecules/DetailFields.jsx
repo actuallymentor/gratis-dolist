@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, ScrollView, View } from 'react-native'
 import { AlarmClock, CalendarDays, Check, Flag, Hash, Tag, X } from 'lucide-react-native'
 import { add_days, start_of_week } from '@dolist/core'
 import { long_date, PRIORITIES, read_when, split_names, when_text } from '@dolist/app'
@@ -143,9 +143,6 @@ export function ProjectField( { project_id, tree, on_save } ) {
     </>
 }
 
-// Enough to pick from without burying the fields below
-const KNOWN_SHOWN = 12
-
 /**
  * Label chips: × removes, typing adds (Done or comma), known names show from the moment you're in the field. The text still being typed is
  * the caller's, so closing the task can commit it.
@@ -168,7 +165,11 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
 
     const [ focused, set_focused ] = useState( false )
     const typed = text.trim().replace( /^@/, `` ).toLowerCase()
-    const matches = focused || typed ? known.filter( name => !labels.includes( name ) && name.toLowerCase().includes( typed ) ).slice( 0, KNOWN_SHOWN ) : []
+    const matches = focused || typed ? known.filter( name => !labels.includes( name ) && name.toLowerCase().includes( typed ) ) : []
+
+    // Names that start with it first
+    const starts = name => name.toLowerCase().startsWith( typed )
+    matches.sort( ( a, b ) => starts( b ) - starts( a ) )
 
     return <View style={ styles.field }>
         <FieldLabel>Labels</FieldLabel>
@@ -186,8 +187,8 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
                 style={ { flexGrow: 1, minWidth: 90, minHeight: 44, borderWidth: 0, backgroundColor: `transparent`, paddingHorizontal: 2, fontSize: 15 } }
             />
         </View>
-        { matches.length > 0 && <View style={ styles.chips }>
+        { matches.length > 0 && <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={ { maxHeight: 132 } } contentContainerStyle={ styles.chips }>
             { matches.map( name => <Pressable key={ name } style={ styles.known } accessibilityRole="button" accessibilityLabel={ `Add label ${ name }` } onPress={ () => add( name ) }><T tone="accent_strong" size={ 15 }>{ name }</T></Pressable> ) }
-        </View> }
+        </ScrollView> }
     </View>
 }

@@ -12,7 +12,8 @@ export default function SaveFile( { file: { name, json }, on_close } ) {
     const run = action => async () => {
         on_close()
         try {
-            if( await action( name, json ) ) toast( `Saved ${ name }` )
+            const saved = await action( name, json )
+            if( saved ) toast( `Saved ${ saved }` )
         } catch ( error ) {
             toast.error( `Couldn't save it: ${ error.message }` )
         }

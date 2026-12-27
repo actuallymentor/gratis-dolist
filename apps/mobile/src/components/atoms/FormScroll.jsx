@@ -1,7 +1,8 @@
 import { useRef } from 'react'
 import { ScrollView, TextInput } from 'react-native'
 
-const ROOM = 12
+// Under the field: a row of suggestions
+const ROOM = 56
 
 /**
  * ScrollView for pages with fields low down: when the keyboard shrinks it, or the page grows while typing, the field

@@ -106,7 +106,15 @@ export default function SyncRows() {
         load_lists()
     } )
     const [ file, set_file ] = useState( null ) // a backup waiting for its destination
-    const save_backup = attempt( async name => set_file( { name: `dolist-backup-${ name.replaceAll( `:`, `-` ) }`, json: await api( `/api/snapshots/${ encodeURIComponent( name ) }` ) } ) )
+    const [ fetching, set_fetching ] = useState( null ) // its name: one at a time, so the sheet never swaps files
+    const save_backup = attempt( async name => {
+        set_fetching( name )
+        try {
+            set_file( { name: `dolist-backup-${ name.replaceAll( `:`, `-` ) }`, json: await api( `/api/snapshots/${ encodeURIComponent( name ) }` ) } )
+        } finally {
+            set_fetching( null )
+        }
+    } )
 
     // Started without a connection: the server hasn't said who we are yet, but this phone holds a session
     if( !account && get_token() ) return <Rows title="Sync"><Row title="Sync" note={ SYNC_STATUS[ status === `off` ? `offline` : status ] } /></Rows>
@@ -154,7 +162,7 @@ export default function SyncRows() {
             action={ <Button icon={ Save } onPress={ back_up }>Back up</Button> }
         />
         { backups.slice( 0, 5 ).map( ( { name, uploaded } ) => <Row key={ name } title={ when( Date.parse( uploaded ) ) }
-            action={ <Button icon={ Download } label={ `Save backup ${ when( Date.parse( uploaded ) ) }` } onPress={ () => save_backup( name ) }>Save</Button> }
+            action={ <Button icon={ Download } busy={ fetching === name } disabled={ !!fetching } label={ `Save backup ${ when( Date.parse( uploaded ) ) }` } onPress={ () => save_backup( name ) }>Save</Button> }
         /> ) }
     </Rows>{ file && <SaveFile file={ file } on_close={ () => set_file( null ) } /> }</>
 }

@@ -30,8 +30,12 @@ export default function ProjectsPage() {
 
     const create = () => {
         if( !draft.trim() ) return
-        ensure_project( store, draft )
+        const id = ensure_project( store, draft )
         set_draft( `` )
+
+        // Inside a folded project it would be out of sight: unfold down to it
+        const parent_of = child => store.getCell( `projects`, child, `parent_id` )
+        for( let parent = id && parent_of( id ), guard = 10; parent && guard; parent = parent_of( parent ), guard-- ) if( collapsed.has( parent ) ) toggle( parent )
     }
 
     // Cards per project (family heads, as the project page lists them), rolled up into every ancestor

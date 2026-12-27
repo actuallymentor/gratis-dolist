@@ -12,16 +12,24 @@ const text_of = json => typeof json === `string` ? json : JSON.stringify( json, 
  * Writes JSON into a folder the user picks.
  * @param {string} name - file name
  * @param {object|string} json
- * @returns {Promise<boolean>} false when they picked none
+ * @returns {Promise<string|null>} the name it got (Android numbers a second one), null when they picked none
  */
 export const save_json = async ( name, json ) => {
     const folder = await Directory.pickDirectoryAsync( DOCUMENTS ).catch( error => {
         if( /cancel/i.test( `${ error.code } ${ error.message }` ) ) return null
         throw error
     } )
-    if( !folder ) return false
-    await folder.createFile( name, `application/json` ).write( text_of( json ) )
-    return true
+    if( !folder ) return null
+
+    // Half a backup looks like a whole one: a failed write leaves nothing behind
+    const file = folder.createFile( name, `application/json` )
+    try {
+        await file.write( text_of( json ) )
+    } catch ( error ) {
+        file.delete()
+        throw error
+    }
+    return file.name || name
 }
 
 /**

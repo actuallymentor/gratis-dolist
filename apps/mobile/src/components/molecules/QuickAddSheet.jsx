@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router'
 import { plain_text } from '@dolist/core'
 import Sheet from '../atoms/Sheet'
@@ -13,7 +13,15 @@ export default function QuickAddSheet() {
 
     const open = use_app_store( state => state.quick_add_open )
     const set_open = use_app_store( state => state.set_quick_add_open )
-    const project_id = usePathname().match( /^\/(?:projects|horizons)\/([^/]+)/ )?.[ 1 ]
+    const path = usePathname()
+    const project_id = path.match( /^\/(?:projects|horizons)\/([^/]+)/ )?.[ 1 ]
+
+    // Leaving the page (a link, a share) closes it: a half-typed task never moves to another project. Its draft stays
+    const opened_on = useRef( path )
+    useEffect( () => {
+        if( opened_on.current !== path ) set_open( false )
+        opened_on.current = path
+    }, [ path, set_open ] )
 
     // `?add` on any link opens it, then leaves the address clean so coming back doesn't reopen it
     const router = useRouter()
