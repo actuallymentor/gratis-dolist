@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Pressable, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { ArrowRightLeft, CalendarDays, ChevronDown, ChevronRight, Clock, CornerDownRight, CornerLeftUp, Flag, Hash, Repeat, Tag } from 'lucide-react-native'
 import { plain_text, resolve_date_label } from '@dolist/core'
@@ -29,6 +29,10 @@ const Meta = ( { icon: Icon, tone = `muted`, icon_tone = tone, label, children }
     </View>
 }
 
+// To VoiceOver a button is one thing: the check, project and move buttons inside a card that is one can't be reached.
+// So on iOS the title is the button that opens the task, and the card itself only takes taps
+const IOS = Platform.OS === `ios`
+
 /**
  * One task: check, title (a tap opens it), quiet meta line.
  * Family props (all optional): parent = breadcrumb above the title; cause = subtask that dated this card;
@@ -48,7 +52,9 @@ function TaskCard( { task, today, on_complete, on_open, on_move, parent, cause, 
     const Fold = open ? ChevronDown : ChevronRight
     const has_meta = total_count > 0 || cause || scheduled || time || deadline || recur || project && !hide_project || labels.length > 0
 
-    return <Pressable onPress={ () => on_open( task ) } accessibilityLabel={ title } accessibilityHint="Opens the task" testID={ `task-${ task.id }` }
+    const spoken = { accessibilityLabel: title, accessibilityHint: `Opens the task` }
+
+    return <Pressable onPress={ () => on_open( task ) } accessible={ !IOS } { ...!IOS && spoken } testID={ `task-${ task.id }` }
         style={ ( { pressed } ) => [ styles.card, pressed && styles.pressed, flash && styles.flash ] }
     >
         <Check priority={ priority } label={ `Complete ${ title }` } on_press={ () => on_complete( task ) } style={ { marginTop: parent ? 21 : 1 } } />
@@ -58,7 +64,9 @@ function TaskCard( { task, today, on_complete, on_open, on_move, parent, cause, 
                 <CornerLeftUp size={ 12 } color={ c.faint } /><T tone="faint" size={ 12.5 } numberOfLines={ 1 } style={ { flexShrink: 1 } }>{ plain_text( parent.title ) }</T>
             </Pressable> }
 
-            <T weight={ 500 } style={ { lineHeight: 22 } }><RichText text={ task.title } /></T>
+            <View { ...IOS && { ...spoken, accessible: true, accessibilityRole: `button`, onAccessibilityTap: () => on_open( task ) } }>
+                <T weight={ 500 } style={ { lineHeight: 22 } }><RichText text={ task.title } /></T>
+            </View>
 
             { has_meta && <View style={ styles.meta }>
                 { total_count > done_count && <Pressable style={ styles.item } hitSlop={ 14 } onPress={ on_toggle } accessibilityRole="button" accessibilityState={ { expanded: !!open } }

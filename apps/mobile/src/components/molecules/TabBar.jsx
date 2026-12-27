@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native'
 import { usePathname, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { read_draft } from '../../modules/drafts'
 import { themed, use_theme } from '../../modules/theme'
 import { use_app_store } from '../../stores/app'
 import { NAV_ITEMS } from './nav_items'
@@ -30,12 +31,15 @@ export default function TabBar() {
         router.navigate( to )
     }
 
+    // Something shared still waits for an answer: Capture has it, and a box for new tasks too
+    const add = () => read_draft( `shares` ) ? go( `/` ) : open_quick_add( true )
+
     return <View style={ [ styles.bar, { paddingBottom: bottom } ] } accessibilityRole="tablist">
         { order.filter( key => NAV_ITEMS[ key ] && !hidden.includes( key ) ).map( key => {
             const { to, label, Icon } = NAV_ITEMS[ key ]
             const active = !!to && ( path === to || path.startsWith( `${ to }/` ) )
             return <Pressable key={ key } style={ styles.tab } accessibilityRole={ to ? `tab` : `button` } accessibilityLabel={ label } accessibilityState={ { selected: active } }
-                onPress={ () => to ? go( to ) : open_quick_add( true ) }
+                onPress={ () => to ? go( to ) : add() }
             >
                 { active && <View style={ styles.line } /> }
                 <Icon size={ 22 } strokeWidth={ to ? 1.5 : 2 } color={ active ? c.fg : to ? c.muted : c.accent_strong } />

@@ -137,6 +137,7 @@ const TaskDetail = ( { task, from_id } ) => {
         const { task: parsed } = parse_quick_add( sub_text, { today, labels: label_names } )
         add_task( store, { ...parsed, title: parsed.title || sub_text.trim(), parent_id: task.id, project_id: task.project_id ?? null } )
         set_sub_state( `` )
+        add_sub_ref.current = () => {} // closing before the redraw must not add it again
 
         // The saved draft goes only once the subtask is on disk, like quick add's
         const draft = `sub-${ task.id }`

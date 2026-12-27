@@ -95,7 +95,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
                 if( read_draft( draft ) === submitted ) write_draft( draft, `` )
                 on_added?.( task.title )
             } )
-            .catch( () => toast.error( `Couldn't save “${ plain_text( task.title ) }”. Your text is kept as a draft.` ) )
+            .catch( () => toast.error( `Couldn't save “${ plain_text( task.title ) }”.${ read_draft( draft ) === submitted ? ` Your text is kept as a draft.` : `` }` ) )
     }
 
     // Keys and the calendar insert at the caret, spaced off the word before it

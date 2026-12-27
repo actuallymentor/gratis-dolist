@@ -98,3 +98,6 @@
 - Over-the-air updates are signed: key `.secrets/ota-signing.pem` = GH secret OTA_SIGNING_KEY, certificate `apps/mobile/certs/updates.pem` built into the app. Another key = no installed app takes updates any more. Tested on the phone: forged refused, genuine applied.
 - e2e "project, label and search filters are saved too" fails ~1 in 25 under parallel load (reload beats the save; same on the code before the apps). Rerun it.
 - `agy`/`claude -p` councils: pass tools as one value, `"--allowedTools=Read,Grep,Glob"`.
+- **Never `svc wifi disable` on a phone reached over Wi-Fi adb**: it cuts the only connection and only a person at the phone can undo it (done once, 2026-12-27). Offline tests: `adb reverse --remove`, stop the local Worker, or the CI emulator.
+- Android gives a killed or Recents-reopened app its original share intent again, without `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` when it restores the screen: `savedInstanceState != null` is the signal (plugins/share_title.js). Test with `am kill` from the background, not `force-stop`.
+- iOS: a Pressable inside an accessible Pressable doesn't exist for VoiceOver or Maestro. Outer one `accessible={ false }`, see TaskCard.

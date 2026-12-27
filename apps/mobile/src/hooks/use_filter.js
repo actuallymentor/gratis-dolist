@@ -59,7 +59,7 @@ export const use_filter = ( save, { fallback = ``, link, always_open = false } =
     }, [ open, always_open, stored ] )
 
     useEffect( () => {
-        if( link ) set_q( link )
+        if( link !== undefined ) set_q( link ) // an empty one clears the filter
     }, [ link ] )
 
     // Leaving the screen or the app writes what was typed
