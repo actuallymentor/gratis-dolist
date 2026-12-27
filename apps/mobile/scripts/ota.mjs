@@ -1,7 +1,7 @@
 // Exports the phone apps' JS as an over-the-air update into a web build: node scripts/ota.mjs <web dist folder>
 // The Worker (apps/worker/src/updates.js) answers phones from these files.
 import { execFileSync } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, sign, verify } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -18,6 +18,18 @@ const config = JSON.parse( expo( `config`, `--type`, `public`, `--json` ) )
 const { runtimeVersion, extra: { origin } } = config
 const out = resolve( dist, `ota` )
 const exported = mkdtempSync( join( tmpdir(), `dolist-ota-` ) )
+
+// The phones refuse an update whose signature doesn't match certs/updates.pem. Key: GH secret OTA_SIGNING_KEY,
+// .secrets/ota-signing.pem locally. Without it (a pull request) the export still works, unsigned; never on main
+const key = process.env.OTA_SIGNING_KEY
+if( !key && process.env.GITHUB_REF === `refs/heads/main` ) throw new Error( `OTA_SIGNING_KEY is missing: phones would refuse this update` )
+const certificate = readFileSync( join( root, `certs/updates.pem` ) )
+const signature_of = body => {
+    if( !key ) return null
+    const signature = sign( `RSA-SHA256`, Buffer.from( body ), key )
+    if( !verify( `RSA-SHA256`, Buffer.from( body ), certificate, signature ) ) throw new Error( `OTA_SIGNING_KEY doesn't belong to certs/updates.pem` )
+    return `sig="${ signature.toString( `base64` ) }", keyid="main", alg="rsa-v1_5-sha256"`
+}
 
 const TYPES = { png: `image/png`, jpg: `image/jpeg`, ttf: `font/ttf`, otf: `font/otf`, json: `application/json` }
 
@@ -55,7 +67,10 @@ try {
             metadata: { content },
             extra: { expoClient: config },
         }
-        writeFileSync( join( out, runtimeVersion, `${ platform }.json` ), JSON.stringify( manifest ) )
+
+        // `body` goes out byte for byte: that's what the signature covers
+        const body = JSON.stringify( manifest )
+        writeFileSync( join( out, runtimeVersion, `${ platform }.json` ), JSON.stringify( { id: manifest.id, body, signature: signature_of( body ) } ) )
         console.log( `${ platform }: update for runtime ${ runtimeVersion }, ${ files.length } assets, content ${ content.slice( 0, 12 ) }` )
     }
 

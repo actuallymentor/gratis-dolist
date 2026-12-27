@@ -1,6 +1,18 @@
-import { start_sync } from '@dolist/store'
+import { REVOKED, start_sync } from '@dolist/store'
 
-const OWNER_KEY = `dolist:owner`
+// One local database per account: switching opens the other one, so nothing on this device is ever deleted or merged
+// across accounts. The first account keeps the original database
+const MAIN = `dolist`
+const DB_KEY = `dolist:db`
+const owner_key = db => db === MAIN ? `dolist:owner` : `dolist:owner:${ db }`
+
+/**
+ * The local database this device has open. Read once at start, by the store and by the session.
+ * @param {{ get: ( key: string ) => string|null }} storage
+ * @returns {string}
+ */
+export const current_db = storage => storage.get( DB_KEY ) || MAIN
+
 const REQUEST_KEY = `dolist:email-request`
 const LINK_TTL = 15 * 60_000
 
@@ -15,13 +27,16 @@ const LINK_TTL = 15 * 60_000
  * @param {{ get: ( key: string ) => string|null, set: ( key: string, value: string ) => void }} platform.storage - per device, never throws
  * @param {{ get_account: Function, set_account: Function, set_sync_status: Function, set_session_checked: Function }} platform.ui
  * @param {( offset_ms: number ) => void} platform.set_clock_offset - server time minus device time
+ * @param {() => void} platform.restart - reload the app, to open another database
  * @param {string} platform.sync_url - ws(s) endpoint
  * @param {( url: string ) => WebSocket} [platform.create_socket]
  * @param {() => string} platform.device_label - shown in the devices list
  * @param {{ create: Function, get: Function }} platform.passkeys - WebAuthn JSON in and out; null when the user cancelled
  * @param {() => void} [platform.announce] - tell this app's other windows that the account changed
  */
-export const create_session = ( { dolist, api, storage, ui, set_clock_offset, sync_url, create_socket, device_label, passkeys, announce = () => {} } ) => {
+export const create_session = ( { dolist, api, storage, ui, set_clock_offset, restart, sync_url, create_socket, device_label, passkeys, announce = () => {} } ) => {
+
+    const db = current_db( storage )
 
     /* ── Session ───────────────────────────────────────────────────────────── */
 
@@ -48,7 +63,7 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, sy
      * The account this device's local tasks belong to. Set by the first sync (tasks made before any sign-in
      * join that account); kept after sign-out. Another account never syncs into them (see `begin_sync`).
      */
-    const local_owner = () => storage.get( OWNER_KEY )
+    const local_owner = () => storage.get( owner_key( db ) )
 
     /* ── Sync ──────────────────────────────────────────────────────────────── */
 
@@ -59,7 +74,7 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, sy
     // A close we can't explain: ask the server whether we're still signed in (offline = keep trying)
     const should_retry = async () => {
         const account = await refresh_account()
-        return !account || account.signed_in
+        return !account || account.signed_in && account.user_id === connected_user
     }
 
     const signed_out = () => {
@@ -90,18 +105,20 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, sy
         const owner = local_owner()
         if( account && owner && owner !== account.user_id ) return ui.set_sync_status( `other_account` )
         if( !account && !owner ) return
-        if( !owner ) storage.set( OWNER_KEY, account.user_id )
+        if( !owner ) storage.set( owner_key( db ), account.user_id )
         connected_user = account?.user_id ?? owner
 
         connection = start_sync( dolist.store, {
-            url: sync_url,
+            // Whose tasks these are: the server refuses when the session turns out to be someone else's
+            url: `${ sync_url }?owner=${ encodeURIComponent( connected_user ) }`,
             create_socket,
             should_retry,
-            on_status: status => {
+            on_status: ( status, { code } = {} ) => {
                 if( status === `connecting` ) refresh_account()
                 if( status !== `stopped` ) return ui.set_sync_status( status )
-                signed_out()
                 end_sync()
+                if( code !== REVOKED && ui.get_account()?.signed_in ) return ui.set_sync_status( `other_account` )
+                signed_out()
             },
         } )
     }
@@ -119,17 +136,17 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, sy
     }
 
     /**
-     * Hands this device to the signed-in account: deletes the previous account's tasks here (they stay in
-     * that account), then syncs.
+     * Opens the signed-in account's own database here. The other account's tasks, also ones that never synced,
+     * wait in theirs until this device switches back.
      */
     const switch_device_account = async () => {
         const account = await refresh_account()
         if( !account?.signed_in ) return
-        dolist.store.transaction( () => dolist.store.delTables() )
         await dolist.flush()
-        storage.set( OWNER_KEY, account.user_id )
-        await begin_sync()
-        announce()
+        const next = storage.get( owner_key( MAIN ) ) === account.user_id ? MAIN : `${ MAIN }-${ account.user_id }`
+        storage.set( owner_key( next ), account.user_id )
+        storage.set( DB_KEY, next )
+        restart()
     }
 
     // Network events: drop the socket when it goes (offline edits stay local), reconnect without waiting out the backoff

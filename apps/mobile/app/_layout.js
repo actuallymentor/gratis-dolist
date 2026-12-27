@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Platform, View } from 'react-native'
+import { View } from 'react-native'
 import { Stack, useRouter } from 'expo-router'
-import { useFonts } from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { DatabaseZap, TriangleAlert } from 'lucide-react-native'
@@ -24,17 +23,6 @@ SplashScreen.preventAutoHideAsync()
 // Pages opened by a link still have the tabs underneath, so Back has somewhere to go
 export const unstable_settings = { initialRouteName: `(tabs)` }
 
-// Built into the app on phones; the browser preview loads them
-const WEB_FONTS = Platform.OS !== `web` ? {} : {
-    'Nunito-Regular': require( `../assets/fonts/Nunito-Regular.ttf` ),
-    'Nunito-Medium': require( `../assets/fonts/Nunito-Medium.ttf` ),
-    'Nunito-SemiBold': require( `../assets/fonts/Nunito-SemiBold.ttf` ),
-    'Nunito-Bold': require( `../assets/fonts/Nunito-Bold.ttf` ),
-    'Nunito-Italic': require( `../assets/fonts/Nunito-Italic.ttf` ),
-    'Montserrat-Medium': require( `../assets/fonts/Montserrat-Medium.ttf` ),
-    'Montserrat-SemiBold': require( `../assets/fonts/Montserrat-SemiBold.ttf` ),
-}
-
 // A screen that failed to draw: tasks are safe on disk, so offer the way back in
 export function ErrorBoundary( { error, retry } ) {
     const c = use_theme()
@@ -53,7 +41,6 @@ export default function Root() {
 
     const c = use_theme()
     const router = useRouter()
-    useFonts( WEB_FONTS )
 
     // `ready` rejects when local data can't be read: never run (and autosave) on an empty store then
     const [ status, set_status ] = useState( `loading` )
@@ -68,11 +55,13 @@ export default function Root() {
         const stops = [
             // Every failed save surfaces; the message that was waiting on it fails too
             dolist.on_save_error( () => toast.error( `Some changes couldn't be saved on this device. Free up some space and try again.`, { id: `save-error`, duration: 10_000 } ) ),
-            follow_device(),
             follow_updates(),
         ]
         return () => stops.forEach( stop => stop() )
     }, [] )
+
+    // Network and foreground can start sync too, so they wait for the store as well
+    useEffect( () => status === `ready` ? follow_device() : undefined, [ status ] )
     use_shortcuts( router, status === `ready` )
     use_shares( router )
 

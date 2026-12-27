@@ -101,7 +101,7 @@ export default function CapturePage() {
 
         // This card's own earlier attempt (save failed): write the current edits into it.
         // Added before and kept (maybe edited since): leave it. Deleted since: bring it back
-        const ours = share.attempt_id === id
+        const ours = share.attempt_id === id && store.hasRow( `tasks`, id )
         const exists = !ours && store.hasRow( `tasks`, id )
         const deleted = exists && !!store.getCell( `tasks`, id, `deleted_at` )
         if( ours ) update_task( store, id, fields )

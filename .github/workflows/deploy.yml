@@ -1,6 +1,6 @@
 name: Deploy
 
-# PRs: lint + test + build + e2e, no secrets.
+# PRs: lint + test + build + e2e, no deploy.
 # main: the same checks, then ship to https://dolist.gratis.sh
 on:
   pull_request:
@@ -39,6 +39,8 @@ jobs:
       - run: npm run runtime -w apps/mobile
       - run: npm run build
       - name: Export the phone apps' over-the-air update
+        env:
+          OTA_SIGNING_KEY: ${{ github.ref == 'refs/heads/main' && secrets.OTA_SIGNING_KEY || '' }}
         run: npm run build:ota
 
       - name: End-to-end (Chromium + WebKit)

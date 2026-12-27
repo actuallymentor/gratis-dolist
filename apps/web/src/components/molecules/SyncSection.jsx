@@ -55,11 +55,10 @@ export default function SyncSection() {
         }
     }
 
-    // Another account's tasks are here: they leave this device (still safe in that account), this one syncs in
+    // Another account's tasks are here: they stay in their own database, this account gets its own
     const switch_account = attempt( async () => {
-        if( !confirm( `Remove the other account's tasks from this device and sync this account instead? They stay in the other account.` ) ) return
+        if( !confirm( `Use this account here? The other account's tasks stay on this device, out of sight, and come back when you switch back.` ) ) return
         await switch_device_account()
-        toast( `Switched. Syncing this account.` )
     } )
 
     const add_passkey = attempt( async () => {

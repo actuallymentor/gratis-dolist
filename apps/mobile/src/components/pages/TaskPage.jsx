@@ -108,6 +108,7 @@ const TaskDetail = ( { task, from_id } ) => {
 
     // Closing, or leaving the app, commits text still being typed: Android may kill it any moment after that
     const commit = useRef( null )
+    const add_sub_ref = useRef( null )
     commit.current = () => {
         save_title()
         save_notes()
@@ -119,6 +120,7 @@ const TaskDetail = ( { task, from_id } ) => {
         return () => {
             app.remove()
             commit.current()
+            add_sub_ref.current()
         }
     }, [] )
     use_unsaved( title_dirty || notes_dirty || recur_dirty || label_input.trim() || sub_text.trim() )
@@ -129,6 +131,9 @@ const TaskDetail = ( { task, from_id } ) => {
         add_task( store, { ...parsed, parent_id: task.id, project_id: task.project_id ?? null } )
         set_sub_text( `` )
     }
+
+    // Typed but not sent when the page closes: still a subtask, unless its task was just deleted
+    add_sub_ref.current = () => !store.getCell( `tasks`, task.id, `deleted_at` ) && add_sub()
 
     // A repeat stays open on its next date: ignore a double tap so it can't complete two occurrences
     const completing = useRef( false )

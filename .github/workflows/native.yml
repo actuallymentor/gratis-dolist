@@ -46,26 +46,29 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
         working-directory: apps/mobile
 
-      # The key only exists in this step
-      - name: Build, signed with Dolist's key
+      # Dolist's key only exists in this step, and only on main: branches get the debug key (plugins/release_signing.js)
+      - name: Build
         working-directory: apps/mobile/android
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          DOLIST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          DOLIST_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
-          export DOLIST_KEYSTORE="$RUNNER_TEMP/dolist.keystore"
-          trap 'rm -f "$DOLIST_KEYSTORE"' EXIT
-          echo "$KEYSTORE_BASE64" | base64 -d > "$DOLIST_KEYSTORE"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export DOLIST_KEYSTORE="$RUNNER_TEMP/dolist.keystore"
+            trap 'rm -f "$DOLIST_KEYSTORE"' EXIT
+            echo "$KEYSTORE_BASE64" | base64 -d > "$DOLIST_KEYSTORE"
+          fi
           ./gradlew assembleRelease --console=plain --no-daemon
 
       # A build signed by any other key can't update installed apps, nor use passkeys: never let one out
       - name: Check the signature
+        if: github.ref == 'refs/heads/main'
         run: |
           APK=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           SIGNER=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -1)
           EXPECTED=$(node -p "require( './apps/web/public/.well-known/assetlinks.json' )[ 0 ].target.sha256_cert_fingerprints[ 0 ].replaceAll( ':', '' ).toLowerCase()")
           test -n "$SIGNER" && test "$SIGNER" = "$EXPECTED"
-          mkdir -p out && cp "$APK" out/Dolist-android.apk
+      - run: mkdir -p out && cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk out/Dolist-android.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: app-android
@@ -120,7 +123,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-26, target: mac, files: "Dolist-mac-*.dmg" }
+          - { runner: macos-15, target: mac, files: "Dolist-mac-*.dmg" }
           - { runner: windows-latest, target: win, files: "Dolist-win-*.exe" }
           - { runner: ubuntu-latest, target: linux, files: "Dolist-linux-*.AppImage" }
     runs-on: ${{ matrix.runner }}
@@ -153,9 +156,11 @@ jobs:
           name: shot-${{ matrix.target }}
           path: apps/desktop/dist/smoke.png
 
+  # Publishes what got built, also when GitHub has no Mac free (it happens); rerunning the failed jobs adds the rest.
+  # Only builds that passed their smoke test are uploaded
   release:
     needs: [ android, desktop ]
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -179,4 +184,5 @@ jobs:
           - **Linux**: `Dolist-linux-x86_64.AppImage`
           - **iPhone, iPad**: add dolist.gratis.sh to the Home Screen
           NOTES
+          gh release view "apps-v$APP_VERSION" > /dev/null 2>&1 && exec gh release upload "apps-v$APP_VERSION" out/* --clobber
           gh release create "apps-v$APP_VERSION" out/* --target "$GITHUB_SHA" --title "Dolist apps $APP_VERSION" --notes-file notes.md --latest

@@ -185,6 +185,7 @@ export default function TaskDetail( { task, on_close } ) {
 
     // Latest committers, for close/unmount without stale closures
     const commit_ref = useRef( null )
+    const add_sub_ref = useRef( null )
     commit_ref.current = () => {
         save_title()
         save_notes()
@@ -204,17 +205,21 @@ export default function TaskDetail( { task, on_close } ) {
         return () => {
             window.removeEventListener( `keydown`, on_key )
             commit_ref.current?.()
+            add_sub_ref.current?.()
             mark_unsaved( id, false )
         }
     }, [ on_close, id, mark_unsaved ] )
 
     const add_sub = event => {
-        event.preventDefault()
+        event?.preventDefault()
         if( !sub_text.trim() ) return
         const { task: parsed } = parse_quick_add( sub_text, { today, labels: labels.map( ( { name } ) => name ) } )
         add_task( store, { ...parsed, parent_id: task.id, project_id: task.project_id ?? null } )
         set_sub_text( `` )
     }
+
+    // Typed but not sent when the panel closes: still a subtask, unless its task was just deleted
+    add_sub_ref.current = () => !store.getCell( `tasks`, task.id, `deleted_at` ) && add_sub()
 
     const remove = async () => {
         delete_task( store, task.id )

@@ -27,7 +27,6 @@ Installed apps update themselves.
 ```sh
 npm install
 npm run dev                         # web
-npm run web -w apps/mobile          # mobile app, previewed in a browser
 npm run android -w apps/mobile      # on a phone or emulator (Android SDK, JDK 21)
 npm start -w apps/desktop
 npm test && npm run lint && npm run build && npm run e2e

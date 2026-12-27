@@ -58,13 +58,10 @@ export default function SyncRows() {
         }
     }
 
-    // Another account's tasks are here: they leave this device (still safe in that account), this one syncs in
-    const switch_account = () => Alert.alert( `Use this account here?`, `The other account's tasks leave this device. They stay in the other account.`, [
+    // Another account's tasks are here: they stay in their own database, this account gets its own
+    const switch_account = () => Alert.alert( `Use this account here?`, `The other account's tasks stay on this device, out of sight, and come back when you switch back.`, [
         { text: `Cancel`, style: `cancel` },
-        { text: `Switch`, style: `destructive`, onPress: attempt( async () => {
-            await switch_device_account()
-            toast( `Switched. Syncing this account.` )
-        } ) },
+        { text: `Switch`, onPress: attempt( switch_device_account ) },
     ] )
 
     const add_passkey = attempt( async () => {

@@ -15,14 +15,21 @@ module.exports = {
     orientation: `default`,
     userInterfaceStyle: `automatic`,
     icon: `./assets/icon.png`,
-    platforms: [ `ios`, `android`, `web` ],
+    platforms: [ `ios`, `android` ],
 
     // Which native code this JS needs. Over-the-air updates only reach installs with the same number:
     // raise it (runtime.json) whenever native code changes; scripts/runtime.mjs checks that in CI
     runtimeVersion: version,
 
     // Our own Worker serves updates (apps/worker/src/updates.js). Downloads in the background, applies on the next start
-    updates: { url: `${ origin }/api/updates`, checkAutomatically: `ON_LOAD`, fallbackToCacheTimeout: 0 },
+    // Signed (scripts/ota.mjs): a phone only runs code made with the key behind this certificate, whatever our server says
+    updates: {
+        url: `${ origin }/api/updates`,
+        checkAutomatically: `ON_LOAD`,
+        fallbackToCacheTimeout: 0,
+        codeSigningCertificate: `./certs/updates.pem`,
+        codeSigningMetadata: { keyid: `main`, alg: `rsa-v1_5-sha256` },
+    },
     extra: { origin },
 
     ios: {
@@ -45,8 +52,6 @@ module.exports = {
             data: LINKS.map( pathPrefix => ( { scheme: `https`, host: hostname, pathPrefix } ) ),
         } ],
     },
-
-    web: { bundler: `metro`, output: `single` },
 
     plugins: [
         `./plugins/release_signing.js`,

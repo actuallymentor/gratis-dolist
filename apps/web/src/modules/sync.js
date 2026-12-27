@@ -1,6 +1,7 @@
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser'
 import { create_session } from '@dolist/app'
 import { dolist, set_clock_offset } from './dolist'
+import { storage } from './storage'
 import { use_app_store } from '../stores/app'
 
 /**
@@ -44,22 +45,6 @@ export const device_label = () => {
     return os ? `${ browser } on ${ os }` : browser
 }
 
-// Private mode: values last for this page only
-const storage = {
-    get: key => {
-        try {
-            return localStorage.getItem( key )
-        } catch {
-            return null
-        }
-    },
-    set: ( key, value ) => {
-        try {
-            localStorage.setItem( key, value )
-        } catch { /* nothing to do: the caller treats storage as best effort */ }
-    },
-}
-
 // The user closing the browser's passkey sheet isn't an error worth a toast
 const cancelled = error => error?.name === `NotAllowedError` || error instanceof WebAuthnError && error.code === `ERROR_CEREMONY_ABORTED`
 const ceremony = start => async options => {
@@ -85,6 +70,7 @@ const session = create_session( {
     ui: { get_account: () => use_app_store.getState().account, set_account, set_sync_status, set_session_checked },
     sync_url: `${ location.protocol === `https:` ? `wss` : `ws` }://${ location.host }/sync`,
     passkeys: { create: ceremony( startRegistration ), get: ceremony( startAuthentication ) },
+    restart: () => location.reload(),
     announce: () => account_channel?.postMessage( `changed` ),
 } )
 account_channel?.addEventListener( `message`, session.follow_account )

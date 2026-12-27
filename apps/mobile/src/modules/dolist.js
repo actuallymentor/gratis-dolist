@@ -1,4 +1,5 @@
 import { openDatabaseAsync } from 'expo-sqlite'
+import { current_db } from '@dolist/app'
 import { create_dolist_store } from '@dolist/store'
 import { sqlite_persister } from '@dolist/store/sqlite'
 import { read, write } from './device'
@@ -16,6 +17,7 @@ export const set_clock_offset = offset => {
  * every "Added", "Completed" or cleared draft waits for it, so a toast means "on disk".
  */
 export const dolist = create_dolist_store( {
+    name: current_db( { get: read } ),
     tabs: false,
     create_persister: sqlite_persister( name => openDatabaseAsync( name ) ),
     get_now: () => Date.now() + clock_offset,

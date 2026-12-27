@@ -7,12 +7,23 @@ const OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE
 
 // iOS keeps keychain items when an app is deleted: a fresh install starts signed out
 const INSTALLED = `dolist:installed`
-if( !read( INSTALLED ) ) {
+const fresh = !read( INSTALLED )
+if( fresh ) {
     SecureStore.deleteItemAsync( KEY, OPTIONS ).catch( () => {} )
     write( INSTALLED, `1` )
 }
 
-let token = read( INSTALLED ) ? SecureStore.getItem( KEY, OPTIONS ) : null
+
+// A keystore that can't be read means signed out, never an app that won't start: the tasks don't need it
+const saved_token = () => {
+    try {
+        return SecureStore.getItem( KEY, OPTIONS )
+    } catch {
+        return null
+    }
+}
+
+let token = fresh ? null : saved_token()
 export const get_token = () => token
 
 export const set_token = async next => {

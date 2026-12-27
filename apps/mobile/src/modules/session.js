@@ -1,4 +1,5 @@
 import { AppState, Platform } from 'react-native'
+import { reloadAppAsync } from 'expo'
 import Constants from 'expo-constants'
 import { addNetworkStateListener } from 'expo-network'
 import * as Passkeys from 'react-native-passkeys'
@@ -13,7 +14,8 @@ import { get_token, set_token } from './token'
 
 export const ORIGIN = Constants.expoConfig?.extra?.origin ?? `https://dolist.gratis.sh`
 
-const TIMEOUT = 15_000
+// Reads give up fast; writes like sign-in get longer: a lost reply uses up the emailed code
+const timeout_of = method => method === `GET` ? 15_000 : 30_000
 
 /**
  * JSON call to our Worker. The token a sign-in returns is kept here and never handed on.
@@ -25,7 +27,7 @@ export const api = async ( path, { method = `GET`, body } = {} ) => {
 
     const token = get_token()
     const abort = new AbortController()
-    const timer = setTimeout( () => abort.abort(), TIMEOUT )
+    const timer = setTimeout( () => abort.abort(), timeout_of( method ) )
     let response = null
     let json = null
     try {
@@ -36,7 +38,12 @@ export const api = async ( path, { method = `GET`, body } = {} ) => {
             headers: { 'x-dolist-client': `native`, ...token && { authorization: `Bearer ${ token }` }, ...body && { 'content-type': `application/json` } },
             body: body && JSON.stringify( body ),
         } )
-        json = await response.json().catch( () => ( {} ) )
+
+        // A success whose body didn't arrive whole is a failure: read as {} it would sign this phone out
+        json = await response.json().catch( error => {
+            if( response.ok ) throw error
+            return {}
+        } )
     } catch {
         throw new Error( `Couldn't reach Dolist. Check your connection.` )
     } finally {
@@ -55,7 +62,7 @@ export const api = async ( path, { method = `GET`, body } = {} ) => {
     return result
 }
 
-const device_label = () => `Dolist on ${ Platform.select( { ios: Platform.isPad ? `iPad` : `iPhone`, android: `Android`, default: `web` } ) }`
+const device_label = () => `Dolist on ${ Platform.select( { ios: Platform.isPad ? `iPad` : `iPhone`, default: `Android` } ) }`
 
 // Android only for now: on iOS a passkey needs the app's associated domain, so a signed build (.notes/HUMAN.md)
 export const passkeys_supported = () => Platform.OS === `android` && Passkeys.isSupported()
@@ -76,6 +83,7 @@ const session = create_session( {
     api,
     device_label,
     set_clock_offset,
+    restart: () => reloadAppAsync(),
     storage: { get: read, set: write },
     ui: { get_account: () => use_app_store.getState().account, set_account, set_sync_status, set_session_checked },
     sync_url: `${ ORIGIN.replace( /^http/, `ws` ) }/sync`,

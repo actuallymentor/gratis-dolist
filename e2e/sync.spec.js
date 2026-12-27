@@ -168,6 +168,8 @@ test( `another account never receives the tasks already on this device`, async (
     await a.page.goto( `/settings` )
     await a.page.getByRole( `button`, { name: `Sign out`, exact: true } ).click()
     await expect( a.page.getByText( `Signed out. Your tasks stay on this device.` ) ).toBeVisible()
+    await a.page.goto( `/triage` )
+    await add( a.page, `Never synced anywhere` )
     await request_link( a.page, second )
     await a.page.goto( ( await mail( a.page, second ) ).link )
     await a.page.getByRole( `button`, { name: `Not now` } ).click()
@@ -179,7 +181,7 @@ test( `another account never receives the tasks already on this device`, async (
     await b.page.waitForTimeout( 1_000 )
     await expect( b.page.getByRole( `button`, { name: `Belongs to the first account` } ) ).toHaveCount( 0 )
 
-    // Handing the device over removes the first account's tasks here and syncs the second
+    // Handing the device over puts the first account's tasks out of sight and syncs the second
     await add( b.page, `Second account task` )
     a.page.once( `dialog`, dialog => dialog.accept() )
     await a.page.getByRole( `button`, { name: `Use this account here` } ).click()
@@ -193,6 +195,20 @@ test( `another account never receives the tasks already on this device`, async (
     await sign_in_by_link( c.page, first )
     await c.page.goto( `/triage` )
     await expect( c.page.getByRole( `button`, { name: `Belongs to the first account` } ) ).toBeVisible()
+
+    // Switching back brings everything back, also what never reached a server
+    await a.page.goto( `/settings` )
+    await a.page.getByRole( `button`, { name: `Sign out`, exact: true } ).click()
+    await expect( a.page.getByText( `Signed out. Your tasks stay on this device.` ) ).toBeVisible()
+    await request_link( a.page, first )
+    await a.page.goto( ( await mail( a.page, first ) ).link )
+    await a.page.getByRole( `button`, { name: `Not now` } ).click()
+    a.page.once( `dialog`, dialog => dialog.accept() )
+    await a.page.getByRole( `button`, { name: `Use this account here` } ).click()
+    await expect( status( a.page ) ).toHaveText( `Synced` )
+    await a.page.goto( `/triage` )
+    await expect( a.page.getByRole( `button`, { name: `Never synced anywhere` } ) ).toBeVisible()
+    await expect( a.page.getByRole( `button`, { name: `Second account task` } ) ).toHaveCount( 0 )
 } )
 
 test( `a passkey creates an account, and signs back in after signing out`, async ( { browser, browserName } ) => {

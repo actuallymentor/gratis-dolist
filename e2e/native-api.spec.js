@@ -23,8 +23,8 @@ const sign_in = async ( call, email, headers = NATIVE ) => {
     return call( `/api/login/email`, { method: `POST`, headers, data: { email, code, label: `Dolist on Android` } } )
 }
 
-const socket = headers => new Promise( resolve => {
-    const ws = new WebSocket( `${ URL_BASE.replace( `http`, `ws` ) }/sync`, { headers } )
+const socket = ( headers, query = `` ) => new Promise( resolve => {
+    const ws = new WebSocket( `${ URL_BASE.replace( `http`, `ws` ) }/sync${ query }`, { headers } )
     ws.on( `open`, () => resolve( ws ) )
     ws.on( `error`, () => resolve( null ) )
 } )
@@ -79,6 +79,19 @@ test( `a browser never sees a token, and a cookie never works as a native reques
     // And no page elsewhere gets to send those headers: the preflight is refused
     const preflight = await call( `/api/login/email`, { method: `OPTIONS`, headers: { origin: `https://evil.example`, 'access-control-request-headers': `x-dolist-client` } } )
     expect( preflight.headers()[ `access-control-allow-origin` ] ).toBeUndefined()
+} )
+
+test( `tasks that belong to another account are refused before anything syncs`, async ( { request } ) => {
+
+    const { cookie, call } = await tenant( request )
+    const { token } = await ( await sign_in( call, `owner@example.com` ) ).json()
+    const headers = { ...NATIVE, authorization: `Bearer ${ token }` }
+    const { user_id } = await ( await call( `/api/session`, { headers } ) ).json()
+
+    const ws = await socket( { cookie, ...headers }, `?owner=${ encodeURIComponent( user_id ) }` )
+    expect( ws ).not.toBeNull()
+    ws.close()
+    expect( await socket( { cookie, ...headers }, `?owner=someone-else` ) ).toBeNull()
 } )
 
 test( `no app update to offer is a 204, not the web page`, async ( { request } ) => {

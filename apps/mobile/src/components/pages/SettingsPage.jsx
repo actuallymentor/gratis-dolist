@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { ChevronRight, Download, PanelBottom, RefreshCw, SunMoon, Upload } from 'lucide-react-native'
+import { Info, ChevronRight, Download, PanelBottom, RefreshCw, SunMoon, Upload } from 'lucide-react-native'
 import { from_todoist } from '@dolist/core'
 import { fetch_todoist } from '@dolist/app'
 import { export_json, import_json, import_todoist } from '@dolist/store'
 import { use_store } from '@dolist/store/react'
 import FormScroll from '../atoms/FormScroll'
+import GrammarHelp from '../molecules/GrammarHelp'
 import Button from '../atoms/Button'
 import Input from '../atoms/Input'
 import Row, { Rows } from '../atoms/Row'
@@ -114,12 +115,17 @@ export default function SettingsPage() {
                 </Row>
             </Rows>
 
+            <Rows title="Help">
+                <Row title="Shorthand" note="Dates, repeats, priorities, projects and labels in one line." action={ <Button icon={ Info } label="Shorthand help" onPress={ () => set_sheet( `help` ) }>Show</Button> } />
+            </Rows>
+
             <T tone="faint" size={ 13 }>Build { build_name() }</T>
         </FormScroll>
 
         { sheet === `theme` && <Sheet label="Theme" title="Theme" on_close={ () => set_sheet( null ) }>
             { Object.entries( THEMES ).map( ( [ value, label ] ) => <SheetItem key={ value } selected={ value === theme } on_press={ () => change_theme( value ) }>{ label }</SheetItem> ) }
         </Sheet> }
+        { sheet === `help` && <GrammarHelp on_close={ () => set_sheet( null ) } /> }
         { sheet === `tabs` && <TabSettings on_close={ () => set_sheet( null ) } /> }
     </Page>
 }

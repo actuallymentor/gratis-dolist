@@ -1,9 +1,9 @@
 // Over-the-air updates for the phone apps, expo-updates protocol v1 (https://docs.expo.dev/technical-specs/expo-updates-1/).
 // CI exports the app's JS next to the web app (scripts/ota.mjs), so one deploy updates web, desktop and phones together:
-//   /ota/<runtime version>/<platform>.json  the current manifest for installs with that native code
+//   /ota/<runtime version>/<platform>.json  { id, body, signature }: the current manifest for installs with that native code
 //   /ota/assets/<hash>                      its files, content-addressed
 
-const RUNTIME = /^[\w.-]{1,64}$/
+const RUNTIME = /^\d{1,9}$/
 const PLATFORMS = [ `ios`, `android` ]
 
 const PROTOCOL = { 'expo-protocol-version': `1`, 'expo-sfv-version': `0`, 'cache-control': `private, max-age=0` }
@@ -24,7 +24,7 @@ export const app_update = async c => {
     const file = await c.env.ASSETS.fetch( new URL( `/ota/${ runtime }/${ platform }.json`, c.req.url ) )
     if( !file.ok || !file.headers.get( `content-type` )?.includes( `json` ) ) return no_update()
 
-    const manifest = await file.json()
-    if( manifest.id === c.req.header( `expo-current-update-id` )?.toLowerCase() ) return no_update()
-    return new Response( JSON.stringify( manifest ), { headers: { ...PROTOCOL, 'content-type': `application/expo+json` } } )
+    const { id, body, signature } = await file.json()
+    if( id === c.req.header( `expo-current-update-id` )?.toLowerCase() ) return no_update()
+    return new Response( body, { headers: { ...PROTOCOL, 'content-type': `application/expo+json`, ...signature && { 'expo-signature': signature } } } )
 }

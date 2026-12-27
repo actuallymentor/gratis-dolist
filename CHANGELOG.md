@@ -8,7 +8,17 @@
 - passkey sign-in in the Android app; Dolist links open in the app
 - the Android app updates itself over the air with every web release
 - Mac, Windows and Linux desktop apps: Dolist in its own window, always the latest version, also offline
+- shorthand help in the phone app's Settings
 - iOS app, for now only built and tested in the simulator (installing it needs an Apple developer team)
+
+### Changed
+- "Use this account here" no longer deletes anything: every account keeps its own tasks on the device, and they come back when you switch back
+
+### Fixed
+- switching accounts could delete tasks that had never synced, and wipe matching tasks and saved filters in the account you switched to
+- with a flaky connection, one account's tasks could sync into another account signed in on the same device
+- a subtask typed but not sent is kept when you close the task
+- big boards sort much faster on phones
 
 ## 2026-12-22
 

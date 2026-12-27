@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Platform, TextInput } from 'react-native'
+import { TextInput } from 'react-native'
 import { use_projects } from '@dolist/store/react'
 import { hex_of, segments_of } from '@dolist/app'
 import T from './T'
@@ -36,9 +36,6 @@ export default function ShorthandField( { ref, value, spans, label, style, ...pr
         ref, autoComplete: `off`, accessibilityLabel: label, placeholderTextColor: c.faint, selectionColor: c.accent, cursorColor: c.accent_strong, ...props, onSubmitEditing: submit,
         style: [ { flex: 1, minHeight: 44, paddingVertical: 8, paddingHorizontal: 0, color: c.fg, fontFamily: `Nunito-Medium`, fontSize: 16 }, style ],
     }
-
-    // The browser preview's inputs can't hold styled text: plain there
-    if( Platform.OS === `web` ) return <TextInput { ...field } value={ value } />
 
     return <TextInput { ...field }>
         { value ? segments_of( value, spans ).map( ( { text, span }, index ) => <T key={ index } tone="inherit" style={ span ? look( span ) : { color: c.fg } }>{ text }</T> ) : null }

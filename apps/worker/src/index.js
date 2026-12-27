@@ -209,6 +209,10 @@ app.get( `/api/snapshots/:name`, signed_in, async c => {
 app.get( `/sync`, signed_in, async c => {
     if( c.req.header( `upgrade` )?.toLowerCase() !== `websocket` ) return c.text( `Upgrade required`, 426 )
     const { session_id, owner_id } = c.get( `session` )
+
+    // A client that couldn't check its session first may hold another account's tasks: never merge them in
+    const owner = c.req.query( `owner` )
+    if( owner && owner !== owner_id ) return c.text( `These tasks belong to another account`, 409 )
     const headers = new Headers( c.req.raw.headers )
     headers.set( SESSION_HEADER, session_id )
     return sync_of( c.env, owner_id ).fetch( new Request( `https://sync/${ owner_id }`, { headers } ) )

@@ -34,11 +34,15 @@ const take_share = () => {
     try {
         const payloads = getSharedPayloads()
         if( !payloads.length ) return null
-        clearSharedPayloads()
         const params = new URLSearchParams()
         payloads.forEach( ( { value, shareType } ) => value && params.set( shareType === `url` ? `url` : `text`, value ) )
         const task = shared_task( params )
-        return task && { ...task, source: params.toString() }
+        const share = task && { ...task, source: params.toString() }
+
+        // On disk before the system forgets it: a kill right here loses nothing
+        if( share ) write_draft( SHARE, JSON.stringify( share ) )
+        clearSharedPayloads()
+        return share
     } catch {
         return null // no share support here (browser preview)
     }
@@ -92,7 +96,7 @@ export default function CapturePage() {
 
         // This card's own earlier attempt (save failed): write the current edits into it.
         // Added before and kept (maybe edited since): leave it. Deleted since: bring it back
-        const ours = share.attempt_id === id
+        const ours = share.attempt_id === id && store.hasRow( `tasks`, id )
         const exists = !ours && store.hasRow( `tasks`, id )
         const deleted = exists && !!store.getCell( `tasks`, id, `deleted_at` )
         if( ours ) update_task( store, id, fields )

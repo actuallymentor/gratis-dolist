@@ -25,7 +25,7 @@
     "publish": null,
     "mac": {
       "category": "public.app-category.productivity",
-      "target": [ { "target": "dmg", "arch": [ "arm64", "x64" ] }, { "target": "zip", "arch": [ "arm64", "x64" ] } ],
+      "target": [ { "target": "dmg", "arch": [ "arm64", "x64" ] } ],
       "identity": "-",
       "hardenedRuntime": false
     },

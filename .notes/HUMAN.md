@@ -49,7 +49,8 @@
 - Calls made: uncolored projects show a faint ring in the sidebar (keeps names aligned); toasts count errors outside the 3-limit; one saved Horizons filter shared by every project board.
 
 ## 2026-12-27 Native apps: decisions waiting for you
-- **Apple team** for `sh.gratis.dolist` (rec: 2GQT3SY42B, already on the Mac). Unblocks: iPhone installs, TestFlight, passkeys, links and "share to Dolist" on iOS (extension is off in app.config.js, passkeys off in modules/session.js, no apple-app-site-association yet), Mac notarization.
+- **Apple signing: owner said "Don't sign apple yet" (2026-12-27).** Register no app id, profile or certificate and sign nothing for iPhone or Mac until they say so. iOS = simulator build in CI. When they do: pick the team for `sh.gratis.dolist` (suggested: 2GQT3SY42B). It unblocks iPhone installs, TestFlight, passkeys, links and "share to Dolist" on iOS (extension is off in app.config.js, passkeys off in modules/session.js, no apple-app-site-association yet) and Mac notarization.
 - **Windows signing** (rec: Azure Trusted Signing). Unsigned .exe is blocked by Smart App Control; until then: Edge → Apps → Install.
-- **Back up `.secrets/`** (Android release key + password). It exists only in this clone and as GH secrets (write-only). Lost = installed apps can't update.
+- **Back up `.secrets/`** (Android release key + password, update-signing key). It exists only in this clone and as GH secrets (write-only). Lost = installed apps can't update.
 - Store listings (Play, App Store) not started.
+- Desktop apps never update their own shell (Electron 45.8.2): the site inside stays current, but browser security fixes need a new installer. Rebuild now and then; an updater needs signing first.

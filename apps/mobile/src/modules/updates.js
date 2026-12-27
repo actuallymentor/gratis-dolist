@@ -50,8 +50,7 @@ export const follow_updates = () => {
         away_since = 0
         if( update_ready && was_away && !unsaved.size ) return apply_update().catch( () => {} )
         if( Date.now() - checked < CHECK_EVERY ) return
-        checked = Date.now()
-        await fetch_update().catch( () => {} ) // offline: the next return tries again
+        await fetch_update().then( () => checked = Date.now(), () => {} ) // offline: the next return tries again
     } )
     return () => app.remove()
 }
