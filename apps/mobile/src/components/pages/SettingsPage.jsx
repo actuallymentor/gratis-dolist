@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { ChevronRight, Download, PanelBottom, RefreshCw, SunMoon, Upload } from 'lucide-react-native'
 import { from_todoist } from '@dolist/core'
 import { fetch_todoist } from '@dolist/app'
 import { export_json, import_json, import_todoist } from '@dolist/store'
 import { use_store } from '@dolist/store/react'
+import FormScroll from '../atoms/FormScroll'
 import Button from '../atoms/Button'
 import Input from '../atoms/Input'
 import Row, { Rows } from '../atoms/Row'
@@ -89,7 +90,7 @@ export default function SettingsPage() {
     const open = to => <Button icon={ ChevronRight } onPress={ () => router.push( to ) }>Open</Button>
 
     return <Page>
-        <ScrollView contentContainerStyle={ BODY } keyboardShouldPersistTaps="handled">
+        <FormScroll contentContainerStyle={ BODY }>
             <Header title="Settings" />
 
             <Rows>
@@ -114,7 +115,7 @@ export default function SettingsPage() {
             </Rows>
 
             <T tone="faint" size={ 13 }>Build { build_name() }</T>
-        </ScrollView>
+        </FormScroll>
 
         { sheet === `theme` && <Sheet label="Theme" title="Theme" on_close={ () => set_sheet( null ) }>
             { Object.entries( THEMES ).map( ( [ value, label ] ) => <SheetItem key={ value } selected={ value === theme } on_press={ () => change_theme( value ) }>{ label }</SheetItem> ) }

@@ -47,3 +47,9 @@
 - Babysit artifact 4b64e4bcc7e4aed9c3400f85d187f423; user pasted picks: tinted chip · color in sidebar + #project highlight · grey until picked · project link → task list · parent link opens parent + flash · toasts top-right (phones top) · newest 3 · has:parent in Triage + Search · Triage filter parity with Horizons filter (no project scope) · extra: subtask count.
 - Page was drawn from a stale branch (28 commits behind main); main already had filter bar/families. Lesson: fetch origin first.
 - Calls made: uncolored projects show a faint ring in the sidebar (keeps names aligned); toasts count errors outside the 3-limit; one saved Horizons filter shared by every project board.
+
+## 2026-12-27 Native apps: decisions waiting for you
+- **Apple team** for `sh.gratis.dolist` (rec: 2GQT3SY42B, already on the Mac). Unblocks: iPhone installs, TestFlight, passkeys, links and "share to Dolist" on iOS (extension is off in app.config.js, passkeys off in modules/session.js, no apple-app-site-association yet), Mac notarization.
+- **Windows signing** (rec: Azure Trusted Signing). Unsigned .exe is blocked by Smart App Control; until then: Edge → Apps → Install.
+- **Back up `.secrets/`** (Android release key + password). It exists only in this clone and as GH secrets (write-only). Lost = installed apps can't update.
+- Store listings (Play, App Store) not started.

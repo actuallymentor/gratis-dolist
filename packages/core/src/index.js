@@ -4,7 +4,7 @@
 export {
     add_days, add_months, diff_days, weekday_of, is_iso,
     start_of_week, end_of_week, start_of_month, end_of_month, end_of_quarter,
-    today_iso, wall_clock, resolve_date_label,
+    today_iso, wall_clock, compare_plain, resolve_date_label,
 } from './dates.js'
 
 export { parse_quick_add, resolve_date_phrase, resolve_time_phrase } from './grammar.js'

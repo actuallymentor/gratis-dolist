@@ -33,13 +33,14 @@ Local-first task app: **capture is instant, views are editable recipes**. Web = 
 gratis-dolist/                       npm workspaces, one lockfile
 ├── packages/
 │   ├── core/      pure JS: model, grammar, dates, recurrence, filters, recipes. Clock/tz/locale injected
+│   ├── app/       app logic every client shares (session, board, quick add), no UI
 │   └── store/     TinyBase schema, persisters, sync client, migrations. Platform exports (web / native)
 ├── apps/
 │   ├── web/       Vite + React PWA (main surface)
 │   ├── worker/    Worker `dolist`: assets + /api (Hono) + /sync (DO per user) + auth
 │   ├── intake/    Worker `dolist-intake`: email() only, append-only service binding to worker
-│   ├── mobile/    Expo SDK 58 (iOS + Android) + widgets + App Intents
-│   └── desktop/   Tauri 2: capture-only window + global hotkey
+│   ├── mobile/    Expo SDK 58 (iOS + Android), over-the-air updates from our own Worker
+│   └── desktop/   Electron: the live web app in its own window (Mac, Windows, Linux)
 └── .github/workflows/
 ```
 
@@ -53,7 +54,7 @@ gratis-dolist/                       npm workspaces, one lockfile
 | Recurrence | Own parser → `{freq, interval, byday, bymonthday, anchor}` + occurrence model (§2.3) | rrule-temporal only if iCal import ever matters |
 | Widgets / intents | **Spike official `expo-widgets` + `expo-app-intents` (SDK 58) first**; custom Swift / Glance targets only for proven gaps | `@bacons/apple-targets`, `react-native-android-widget` |
 | Share | `expo-sharing` receive (text, URL) | `expo-share-intent` |
-| Desktop | Tauri 2, capture-only UI, native global shortcut, enumerated capabilities | Electron |
+| Desktop | Electron around the live site: full app, one browser engine everywhere, updates with every web deploy (built 2026-12-27) | Tauri 2 if size ever matters |
 | Email-in | Separate intake Worker, `postal-mime`, text only | — |
 
 **URL state**: use-query-params per your tooling default; revisit only if it fights react-router's search params.

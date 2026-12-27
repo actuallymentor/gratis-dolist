@@ -4,7 +4,7 @@
 // recipe = { id, name, cascade, lanes: [ { id, name, query, sort?: `date`|`priority`|`deadline`, drop?: `auto`|`none`|{ set } } ], sort? }
 // recipe.sort (any key of SORTS) overrides every lane's own order, undated tasks included
 
-import { add_days, diff_days, resolve_date_label } from './dates.js'
+import { add_days, compare_plain, diff_days, resolve_date_label } from './dates.js'
 import { compile_filter, range_end } from './filters.js'
 import { plain_text } from './markdown.js'
 
@@ -64,15 +64,15 @@ const shown_title = task => {
 }
 
 // Empty values go last: undated, no deadline, no priority, no project
-const by_date = ( a, b ) => soonest_of( a ).localeCompare( soonest_of( b ) ) || rank_of( a ) - rank_of( b )
-const by_field = field => ( a, b ) => ( a[ field ] || `9999` ).localeCompare( b[ field ] || `9999` )
+const by_date = ( a, b ) => compare_plain( soonest_of( a ), soonest_of( b ) ) || rank_of( a ) - rank_of( b )
+const by_field = field => ( a, b ) => compare_plain( a[ field ] || `9999`, b[ field ] || `9999` )
 
 const by_scheduled = by_field( `scheduled` )
 const by_deadline = by_field( `deadline` )
 
 // A family's times belong to the members that set its dates (`place.times`), a lone task's are its own
 const times_of = ( { times, time, deadline_time } ) => times || { scheduled: time, deadline: deadline_time }
-const by_time = field => ( a, b ) => ( times_of( a )[ field ] || `99` ).localeCompare( times_of( b )[ field ] || `99` )
+const by_time = field => ( a, b ) => compare_plain( times_of( a )[ field ] || `99`, times_of( b )[ field ] || `99` )
 const by_scheduled_time = by_time( `scheduled` )
 const by_deadline_time = by_time( `deadline` )
 
@@ -80,8 +80,8 @@ const SORTS = {
     date: by_date,
     due: ( a, b ) => by_scheduled( a, b ) || by_scheduled_time( a, b ) || by_date( a, b ),
     deadline: ( a, b ) => by_deadline( a, b ) || by_deadline_time( a, b ) || by_date( a, b ),
-    priority: ( a, b ) => rank_of( a ) - rank_of( b ) || soonest_of( a ).localeCompare( soonest_of( b ) ),
-    project: ( a, b ) => !a.project - !b.project || by_name( a.project || ``, b.project || `` ) || ( a.project_id || `` ).localeCompare( b.project_id || `` ) || by_date( a, b ),
+    priority: ( a, b ) => rank_of( a ) - rank_of( b ) || compare_plain( soonest_of( a ), soonest_of( b ) ),
+    project: ( a, b ) => !a.project - !b.project || by_name( a.project || ``, b.project || `` ) || compare_plain( a.project_id || ``, b.project_id || `` ) || by_date( a, b ),
     title: ( a, b ) => by_name( shown_title( a ), shown_title( b ) ),
     newest: ( a, b ) => ( b.created_at || 0 ) - ( a.created_at || 0 ),
     oldest: ( a, b ) => ( a.created_at || Number.MAX_SAFE_INTEGER ) - ( b.created_at || Number.MAX_SAFE_INTEGER ),
@@ -92,7 +92,7 @@ const SORTS = {
  * @param {`date`|`due`|`deadline`|`priority`|`project`|`title`|`newest`|`oldest`} sort - date = soonest of due and deadline; unknown = date
  * @returns {( a: object, b: object ) => number} for tasks (a family's `place`)
  */
-export const sorter = sort => ( a, b ) => ( SORTS[ sort ] || SORTS.date )( a, b ) || `${ a.id ?? `` }`.localeCompare( `${ b.id ?? `` }` )
+export const sorter = sort => ( a, b ) => ( SORTS[ sort ] || SORTS.date )( a, b ) || compare_plain( `${ a.id ?? `` }`, `${ b.id ?? `` }` )
 
 const is_live = ( { completed_at, deleted_at } ) => !completed_at && !deleted_at
 

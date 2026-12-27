@@ -3,6 +3,7 @@ import { Platform, TextInput } from 'react-native'
 import { use_projects } from '@dolist/store/react'
 import { hex_of, segments_of } from '@dolist/app'
 import T from './T'
+import { use_submit } from '../../hooks/use_submit'
 import { soft, use_theme } from '../../modules/theme'
 
 /**
@@ -16,6 +17,7 @@ import { soft, use_theme } from '../../modules/theme'
 export default function ShorthandField( { ref, value, spans, label, style, ...props } ) {
 
     const c = use_theme()
+    const submit = use_submit( { value, ...props } )
     const projects = use_projects()
     const color_of = useMemo( () => new Map( projects.filter( ( { color } ) => hex_of( color ) ).map( ( { id, color } ) => [ id, hex_of( color ) ] ) ), [ projects ] )
 
@@ -31,7 +33,7 @@ export default function ShorthandField( { ref, value, spans, label, style, ...pr
     }
 
     const field = {
-        ref, autoComplete: `off`, accessibilityLabel: label, placeholderTextColor: c.faint, selectionColor: c.accent, cursorColor: c.accent_strong, ...props,
+        ref, autoComplete: `off`, accessibilityLabel: label, placeholderTextColor: c.faint, selectionColor: c.accent, cursorColor: c.accent_strong, ...props, onSubmitEditing: submit,
         style: [ { flex: 1, minHeight: 44, paddingVertical: 8, paddingHorizontal: 0, color: c.fg, fontFamily: `Nunito-Medium`, fontSize: 16 }, style ],
     }
 

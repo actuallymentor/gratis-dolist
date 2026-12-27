@@ -9,6 +9,7 @@
 //   done / total - direct subtasks completed / all (not deleted)
 //   parent - live parent row when the task shows without it (breadcrumb), else null
 
+import { compare_plain } from './dates.js'
 import { move } from './recipes.js'
 
 const is_open = ( { completed_at, deleted_at } ) => !completed_at && !deleted_at
@@ -78,7 +79,7 @@ export const family_of = ( index, task, { crumb = true } = {} ) => {
     const own = soonest_of( task )
     const cause = members
         .filter( ( { task } ) => soonest_of( task ) && ( !own || soonest_of( task ) < own ) )
-        .sort( ( a, b ) => soonest_of( a.task ).localeCompare( soonest_of( b.task ) ) || b.depth - a.depth )[ 0 ]?.task || null
+        .sort( ( a, b ) => compare_plain( soonest_of( a.task ), soonest_of( b.task ) ) || b.depth - a.depth )[ 0 ]?.task || null
 
     // Each date's time comes from the members on that date, never from another day's
     const scheduled = earliest( all.map( ( { scheduled } ) => scheduled ) )
@@ -139,7 +140,7 @@ export const group_families = ( index, members ) => {
             at = in_set( at.parent_id )
         }
         const loop = at ? chain.slice( chain.indexOf( at.id ) ) : chain
-        const head = by_id.get( [ ...loop ].sort( ( x, y ) => `${ x }`.localeCompare( `${ y }` ) )[ 0 ] )
+        const head = by_id.get( [ ...loop ].sort( ( x, y ) => compare_plain( `${ x }`, `${ y }` ) )[ 0 ] )
         heads.push( head )
         cover( head.id )
     } )
@@ -156,7 +157,7 @@ export const group_families = ( index, members ) => {
 export const open_children = ( index, id ) => ( index.kids.get( id ) || [] )
     .filter( is_open )
     .map( task => family_of( index, task, { crumb: false } ) )
-    .sort( ( a, b ) => ( soonest_of( a.place ) || `9999` ).localeCompare( soonest_of( b.place ) || `9999` ) || ( a.task.created_at || 0 ) - ( b.task.created_at || 0 ) )
+    .sort( ( a, b ) => compare_plain( soonest_of( a.place ) || `9999`, soonest_of( b.place ) || `9999` ) || ( a.task.created_at || 0 ) - ( b.task.created_at || 0 ) )
 
 /**
  * Dropping a family on a lane moves what set its date: every member on the family's soonest date
@@ -203,7 +204,7 @@ export const move_family = ( index, entry, lane_id, recipe, ctx ) => {
     if( check.refused ) return check
     if( Object.keys( check.patch ).length ) {
         const [ holder ] = after.filter( task => !moves.some( ( { id } ) => id === task.id ) && soonest_of( task ) )
-            .sort( ( x, y ) => soonest_of( x ).localeCompare( soonest_of( y ) ) )
+            .sort( ( x, y ) => compare_plain( soonest_of( x ), soonest_of( y ) ) )
         return { refused: true, reason: `“${ holder?.title ?? entry.task.title }” keeps it earlier` }
     }
 

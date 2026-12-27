@@ -1,4 +1,4 @@
-import { flat_entry, group_families } from '@dolist/core'
+import { compare_plain, flat_entry, group_families } from '@dolist/core'
 import { project_parents, project_subtree } from '@dolist/store'
 
 // Open = not completed, not deleted (subtasks included: grouped views fold them into their parent's card)
@@ -6,7 +6,7 @@ const is_open = ( { completed_at, deleted_at } ) => !completed_at && !deleted_at
 
 const by_soonest = ( a, b ) => {
     const soonest = ( { scheduled, deadline } ) => [ scheduled, deadline ].filter( Boolean ).sort()[ 0 ] || `9999`
-    return soonest( a ).localeCompare( soonest( b ) ) || ( a.priority || 5 ) - ( b.priority || 5 ) || ( a.created_at || 0 ) - ( b.created_at || 0 )
+    return compare_plain( soonest( a ), soonest( b ) ) || ( a.priority || 5 ) - ( b.priority || 5 ) || ( a.created_at || 0 ) - ( b.created_at || 0 )
 }
 
 // Open tasks grouped into families (Horizons input; lanes read entry.place)

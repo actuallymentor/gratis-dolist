@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Fingerprint, Mail, UserPlus } from 'lucide-react-native'
+import FormScroll from '../atoms/FormScroll'
 import Button from '../atoms/Button'
 import Input from '../atoms/Input'
 import T from '../atoms/T'
@@ -63,16 +64,16 @@ export default function SignInPage() {
 
     const or = words => <T tone="muted" size={ 14 } style={ { textAlign: `center` } }>{ words }</T>
 
-    if( offer_passkey ) return <Page><ScrollView contentContainerStyle={ BODY }>
+    if( offer_passkey ) return <Page><FormScroll contentContainerStyle={ BODY }>
         <Header title="Signed in" />
         <View style={ { gap: 12 } }>
             <T>Add a passkey so next time you sign in with your fingerprint, face or device PIN. No email needed.</T>
             <Button kind="primary" icon={ Fingerprint } busy={ busy === `add` } onPress={ add_passkey }>Add a passkey</Button>
             <Button onPress={ () => finish( `Signed in. Syncing.` ) }>Not now</Button>
         </View>
-    </ScrollView></Page>
+    </FormScroll></Page>
 
-    return <Page><ScrollView contentContainerStyle={ BODY } keyboardShouldPersistTaps="handled">
+    return <Page><FormScroll contentContainerStyle={ BODY }>
         <Header title="Sign in" subtitle="or create an account" back="/settings" />
         <View style={ { gap: 12 } }>
             <T>An account syncs your tasks across devices. Without one, everything still works on this device.</T>
@@ -105,5 +106,5 @@ export default function SignInPage() {
             </> }
             <T tone="muted" size={ 15 }>An email code also creates your account if you don't have one.</T>
         </View>
-    </ScrollView></Page>
+    </FormScroll></Page>
 }

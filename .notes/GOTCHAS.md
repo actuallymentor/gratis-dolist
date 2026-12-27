@@ -74,3 +74,23 @@
 - Project colors are stored as Todoist color names (`berry_red`…) or `#hex`; resolve with `modules/colors.js` `hex_of`. Tasks carry `project_color` from the view.
 - A `Popover` stays in the DOM while closed: sibling selectors (`& + &`) and `[role="menu"]` checks see it. Match `:popover-open` / `:not([popover])`.
 - `place.times` holds the family dates' own times (sorts); `place.time` stays the head task's (filters).
+
+## Native apps (apps/mobile, apps/desktop)
+- **Hermes ≠ V8.** No named groups on `new RegExp( string )` (`match.groups` undefined, silently), no `Intl.RelativeTimeFormat` (polyfilled). Shared packages: positional groups only. After touching core parsing, run the unit tests *on the phone*: bundle them with esbuild + a tiny vitest shim as the app's entry, read logcat (2026-12-27: Node green, 13 failed on the phone, "by fri 16:00" lost its deadline). 2 known harmless failures: `nl` locale, a comma in "Sun, 29 Nov".
+- React is pinned to exactly RN's renderer version repo-wide (root `overrides`); bump both together with Expo.
+- Native change → `node apps/mobile/scripts/runtime.mjs --bump` (old installs can't run the new JS) or `--keep`; the Deploy check fails otherwise. `--bump` strands installed apps until they install a new build.
+- `apps/mobile/{android,ios}` are generated (`expo prebuild`); native settings go in app.config.js / plugins.
+- Android release key: `.secrets/` (gitignored) + GH secrets ANDROID_KEYSTORE_BASE64 / _PASSWORD. Its SHA-256 is in assetlinks.json **and** `APP_ORIGINS` (wrangler.jsonc). Never regenerate: installed apps could no longer update.
+- Test build against a local Worker: `DOLIST_ORIGIN=http://localhost:8787` at prebuild + gradle, `adb reverse tcp:8787 tcp:<port>`; `wrangler dev --var ORIGIN:… --var E2E:1`, codes from `/api/e2e/outbox`.
+- `api()` replies can be arrays: never destructure-and-rest them.
+- OnePlus: `pm clear` is blocked (uninstall instead), Maestro can't install its driver. `uiautomator dump` takes ~2 s: toasts may be gone.
+- Android ignores keyboard requests while the splash or a sheet is opening: QuickAdd asks twice.
+- expo-router: a `<Redirect>` at the root mounts the tabs twice; Capture is therefore the index route. A plain launch arrives as `dolist:///`.
+- `babysit windows run 'type …'` drops backslashes; use forward slashes.
+- Gradle doesn't notice edits in `packages/`: a local release build silently ships the old bundle. Delete `apps/mobile/android/app/build/generated/assets/react/release/index.android.bundle` first (CI builds clean). Cost me one false measurement.
+- `localeCompare` is ~150× slower on Hermes than `<`. Dates and ids: `compare_plain` (core/dates.js); names only: localeCompare. 10k tasks, first Horizons visit: ~5 s → ~1.6 s.
+- Done can arrive before React has drawn the last letter: text fields go through `use_submit` (atoms Input / ShorthandField), never raw `onSubmitEditing` on a TextInput.
+- Android's keyboard height leaves out the system button bar: use `use_keyboard()`. Pages with low fields use `FormScroll`, or the field hides behind the keyboard.
+- Known, left alone: with a *physical* keyboard Gboard puts the submitted word back in front of the next one (subtasks); `adb shell input text` acts as one, so tap on-screen keys to test. Switching theme while the app is open leaves the 3-button system bar in the old color until the next start.
+- The OnePlus blacks out screenshots while a password field has focus.
+- GitHub sometimes has no macOS machine: jobs end "cancelled" after 15 min with no steps. Rerun: `gh run rerun <id> --failed`.

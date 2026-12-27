@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-27
+
+### Added
+- Android app (installable APK) with everything the web app does: capture with live highlighting, Triage, Horizons with lanes, filters and sort, projects, labels, search, task details, sync, backups, import and export. Works fully offline
+- share text or links from any Android app into Dolist; long-press the icon for Add task and Triage
+- passkey sign-in in the Android app; Dolist links open in the app
+- the Android app updates itself over the air with every web release
+- Mac, Windows and Linux desktop apps: Dolist in its own window, always the latest version, also offline
+- iOS app, for now only built and tested in the simulator (installing it needs an Apple developer team)
+
 ## 2026-12-22
 
 ### Added

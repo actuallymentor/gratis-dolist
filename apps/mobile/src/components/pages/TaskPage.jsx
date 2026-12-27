@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, ScrollView, Share, TextInput, View } from 'react-native'
+import { AppState, Share, TextInput, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Copy, CornerLeftUp, Ellipsis, Link, ListTodo, Plus, Trash2, X } from 'lucide-react-native'
 import { is_recurring, parse_quick_add, plain_text } from '@dolist/core'
 import { add_task, delete_task, get_task, restore_task, set_labels, update_task } from '@dolist/store'
 import { use_labels, use_projects, use_store, use_tasks } from '@dolist/store/react'
 import { duplicate_fields, project_tree, read_recur, read_title, recur_text, split_names } from '@dolist/app'
+import FormScroll from '../atoms/FormScroll'
 import Check from '../atoms/Check'
 import EmptyState from '../atoms/EmptyState'
 import IconButton from '../atoms/IconButton'
@@ -164,7 +165,7 @@ const TaskDetail = ( { task, from_id } ) => {
         if( saved ) toast( `Deleted “${ plain_text( task.title ) }”`, { undo: () => restore_task( store, task.id ) } )
     }
 
-    return <ScrollView contentContainerStyle={ BODY } keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+    return <FormScroll contentContainerStyle={ BODY } keyboardDismissMode="interactive">
 
         <View style={ styles.tools }>
             <IconButton icon={ Ellipsis } label="More actions" size={ 22 } onPress={ () => set_menu( true ) } />
@@ -222,7 +223,7 @@ const TaskDetail = ( { task, from_id } ) => {
             <SheetRule />
             <SheetItem icon={ Trash2 } tone="bad" on_press={ run( remove ) }>Delete task</SheetItem>
         </Sheet> }
-    </ScrollView>
+    </FormScroll>
 }
 
 /**
