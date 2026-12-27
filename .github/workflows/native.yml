@@ -1,0 +1,182 @@
+name: Apps
+
+# Android, iOS (simulator), Mac, Windows and Linux builds. Only when something native changed: everything else reaches
+# installed apps over the air with the web deploy (deploy.yml). On main the installers go to a GitHub release
+on:
+  push:
+    paths:
+      - apps/mobile/runtime.json
+      - apps/mobile/app.config.js
+      - apps/mobile/plugins/**
+      - apps/mobile/e2e/**
+      - apps/desktop/**
+      - .github/workflows/native.yml
+  workflow_dispatch:
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: 1.0.${{ github.run_number }}
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      - run: npm run runtime -w apps/mobile
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+
+      # The key only exists in this step
+      - name: Build, signed with Dolist's key
+        working-directory: apps/mobile/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          DOLIST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export DOLIST_KEYSTORE="$RUNNER_TEMP/dolist.keystore"
+          trap 'rm -f "$DOLIST_KEYSTORE"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$DOLIST_KEYSTORE"
+          ./gradlew assembleRelease --console=plain --no-daemon
+
+      # A build signed by any other key can't update installed apps, nor use passkeys: never let one out
+      - name: Check the signature
+        run: |
+          APK=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          SIGNER=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -1)
+          EXPECTED=$(node -p "require( './apps/web/public/.well-known/assetlinks.json' )[ 0 ].target.sha256_cert_fingerprints[ 0 ].replaceAll( ':', '' ).toLowerCase()")
+          test -n "$SIGNER" && test "$SIGNER" = "$EXPECTED"
+          mkdir -p out && cp "$APK" out/Dolist-android.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-android
+          path: out/
+
+  # Runs the real app in the iPhone simulator. An installable build needs an Apple team (.notes/HUMAN.md)
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      - run: npx expo prebuild --platform ios --no-install && cd ios && pod install
+        working-directory: apps/mobile
+      - name: Build for the simulator
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Dolist.xcworkspace -scheme Dolist -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build 2>&1 | tee xcodebuild.log | grep -E "error:|BUILD"
+      - name: Use it in the simulator
+        run: |
+          curl -fsSL -o maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  maestro.zip" | shasum -a 256 -c
+          unzip -q maestro.zip -d "$RUNNER_TEMP"
+          PHONE=$(xcrun simctl list devices available | grep -oE 'iPhone 1[6-9][^(]*\([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" apps/mobile/ios/build/Build/Products/Release-iphonesimulator/Dolist.app
+          mkdir -p shots
+          MAESTRO_CLI_NO_ANALYTICS=1 "$RUNNER_TEMP/maestro/bin/maestro" --device "$PHONE" test --debug-output shots/debug apps/mobile/e2e/smoke.yaml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: ios-simulator
+          path: |
+            shots/
+            *.png
+            apps/mobile/ios/xcodebuild.log
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, target: mac, files: "Dolist-mac-*.dmg" }
+          - { runner: windows-latest, target: win, files: "Dolist-win-*.exe" }
+          - { runner: ubuntu-latest, target: linux, files: "Dolist-linux-*.AppImage" }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder --${{ matrix.target }} --publish never -c.extraMetadata.version=$APP_VERSION
+        shell: bash
+        working-directory: apps/desktop
+
+      # Open what was just built and use it
+      - if: matrix.target == 'linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node apps/desktop/e2e/smoke.mjs
+      - if: matrix.target != 'linux'
+        run: node apps/desktop/e2e/smoke.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-${{ matrix.target }}
+          path: apps/desktop/dist/${{ matrix.files }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: shot-${{ matrix.target }}
+          path: apps/desktop/dist/smoke.png
+
+  release:
+    needs: [ android, desktop ]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: app-*
+          merge-multiple: true
+          path: out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Install once: after that, everything but the shell updates over the air.
+
+          - **Android**: `Dolist-android.apk`
+          - **Mac**: `Dolist-mac-arm64.dmg` (Apple silicon) or `Dolist-mac-x64.dmg`. Not notarized yet: on first start, System Settings → Privacy & Security → Open Anyway
+          - **Windows**: `Dolist-win-setup.exe`. Not signed yet: PCs with Smart App Control block it; there, install from Edge (dolist.gratis.sh → ⋯ → Apps → Install)
+          - **Linux**: `Dolist-linux-x86_64.AppImage`
+          - **iPhone, iPad**: add dolist.gratis.sh to the Home Screen
+          NOTES
+          gh release create "apps-v$APP_VERSION" out/* --target "$GITHUB_SHA" --title "Dolist apps $APP_VERSION" --notes-file notes.md --latest

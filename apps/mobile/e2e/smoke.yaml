@@ -1,0 +1,44 @@
+# The app in a real simulator or phone, as a new user: maestro test apps/mobile/e2e/smoke.yaml
+appId: sh.gratis.dolist
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Continue without login
+    timeout: 60000
+- takeScreenshot: 1-welcome
+- tapOn: Continue without login
+
+# Deadline time and Markdown: both once broke on the phones' engine only
+- tapOn: New task
+- inputText: Pay rent by tomorrow 16:00 p1
+- takeScreenshot: 2-capture
+- pressKey: Enter
+- assertVisible: Pay rent
+- inputText: Read [docs](https://expo.dev) today
+- pressKey: Enter
+- assertVisible: Read docs
+- hideKeyboard:
+    optional: true
+- tapOn: Horizons
+- assertVisible: "Complete Pay rent"
+- assertVisible: ".*16:00.*"
+- takeScreenshot: 3-horizons
+- tapOn:
+    text: Pay rent
+- assertVisible: Subtasks
+- takeScreenshot: 4-task
+- tapOn: Close
+
+# On disk: still there after the app is killed
+- stopApp
+- launchApp
+- hideKeyboard:
+    optional: true
+- tapOn: Horizons
+- assertVisible: "Complete Pay rent"
+- tapOn: "Complete Pay rent"
+- assertVisible: Undo
+- takeScreenshot: 5-completed
+- tapOn: Settings
+- takeScreenshot: 6-settings

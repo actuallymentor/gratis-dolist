@@ -56,7 +56,7 @@ export const inline_markdown = ( source = `` ) => {
     let at = 0
     for( const match of source.matchAll( TOKEN_RX ) ) {
 
-        const url = match[ 3 ]
+        const [ , , , url ] = match
         const raw = url ? trim_url( url ) : match[ 0 ]
         const token = token_of( match, raw )
 

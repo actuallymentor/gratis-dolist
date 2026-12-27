@@ -1,0 +1,36 @@
+{
+  "name": "@dolist/desktop",
+  "productName": "Dolist",
+  "version": "1.0.0",
+  "description": "Calm, fast task capture and planning",
+  "author": "Dolist",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "sh.gratis.dolist",
+    "productName": "Dolist",
+    "electronVersion": "45.8.2",
+    "files": [ "main.js", "links.js", "offline.html" ],
+    "artifactName": "Dolist-${os}-${arch}.${ext}",
+    "npmRebuild": false,
+    "publish": null,
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [ { "target": "dmg", "arch": [ "arm64", "x64" ] }, { "target": "zip", "arch": [ "arm64", "x64" ] } ],
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": { "target": [ { "target": "nsis", "arch": [ "x64", "arm64" ] } ] },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Dolist-win-setup.${ext}" },
+    "linux": { "executableName": "dolist", "category": "Office", "target": [ { "target": "AppImage", "arch": [ "x64" ] } ] }
+  }
+}

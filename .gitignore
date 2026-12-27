@@ -170,3 +170,6 @@ expo-env.d.ts
 .secrets/
 *.keystore
 *.jks
+
+# Desktop builds
+apps/desktop/dist/

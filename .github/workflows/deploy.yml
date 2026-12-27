@@ -16,6 +16,10 @@ concurrency:
 permissions:
   contents: read
 
+# The desktop shell is built in native.yml; its 100+ MB Electron isn't needed here
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -30,7 +34,12 @@ jobs:
       - run: npm ci
       - run: npm run lint:check
       - run: npm test
+
+      # Installed phone apps must be able to run the update this deploy sends them
+      - run: npm run runtime -w apps/mobile
       - run: npm run build
+      - name: Export the phone apps' over-the-air update
+        run: npm run build:ota
 
       - name: End-to-end (Chromium + WebKit)
         run: |
@@ -41,6 +50,7 @@ jobs:
         with:
           name: web-dist
           path: apps/web/dist
+          include-hidden-files: true # .well-known: the phone apps' links and passkeys
           retention-days: 7
 
   deploy:

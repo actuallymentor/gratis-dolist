@@ -9,6 +9,7 @@ import Row, { Rows } from '../atoms/Row'
 import { share_json } from '../../modules/files'
 import { api, create_passkey, email_sign_in, passkeys_supported, refresh_account, send_email_link, sign_out, switch_device_account } from '../../modules/session'
 import { toast } from '../../modules/toast'
+import { get_token } from '../../modules/token'
 import { use_app_store } from '../../stores/app'
 
 const when = value => new Date( value ).toLocaleString( undefined, { day: `numeric`, month: `short`, year: `numeric`, hour: `2-digit`, minute: `2-digit` } )
@@ -108,6 +109,9 @@ export default function SyncRows() {
         load_lists()
     } )
     const share_backup = attempt( async name => share_json( `dolist-backup-${ name.replaceAll( `:`, `-` ) }`, await api( `/api/snapshots/${ encodeURIComponent( name ) }` ) ) )
+
+    // Started without a connection: the server hasn't said who we are yet, but this phone holds a session
+    if( !account && get_token() ) return <Rows title="Sync"><Row title="Sync" note={ SYNC_STATUS[ status === `off` ? `offline` : status ] } /></Rows>
 
     if( !signed_in ) return <Rows title="Sync">
         <Row title="Sync across devices" note={ status === `signed_out` ? SYNC_STATUS.signed_out : `Sign in to see your tasks everywhere. They stay on this device either way.` }

@@ -11,6 +11,7 @@ import EmptyState from '../src/components/atoms/EmptyState'
 import { BODY, Header } from '../src/components/molecules/Page'
 import QuickAddSheet from '../src/components/molecules/QuickAddSheet'
 import Welcome from '../src/components/molecules/Welcome'
+import { use_shares } from '../src/hooks/use_shares'
 import { use_shortcuts } from '../src/hooks/use_shortcuts'
 import { dolist } from '../src/modules/dolist'
 import { begin_sync, follow_device } from '../src/modules/session'
@@ -73,6 +74,7 @@ export default function Root() {
         return () => stops.forEach( stop => stop() )
     }, [] )
     use_shortcuts( router, status === `ready` )
+    use_shares( router )
 
     if( status === `loading` ) return null
     if( status === `failed` ) return <View style={ { flex: 1, backgroundColor: c.page, paddingTop: 48 } }><View style={ BODY }>
