@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
+    "build:ota": "npm run ota -w apps/mobile",
     "test": "vitest run",
     "lint": "eslint --fix apps packages",
     "lint:check": "eslint apps packages",
@@ -26,5 +27,9 @@
     "globals": "^15.15.0",
     "vitest": "^5.1.1",
     "wrangler": "^4.168.0"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }

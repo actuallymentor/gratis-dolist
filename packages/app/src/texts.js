@@ -67,3 +67,16 @@ export const SYNC_STATUS = {
     signed_out: `This device was signed out. Your tasks are still here.`,
     other_account: `Not syncing: the tasks on this device belong to another account.`,
 }
+
+// GUI rows: each writes one has:/recurring term (Any = absent)
+export const FILTER_ROWS = [
+    [ `has:due`, `Date`, [ `Has`, `Lacks` ] ],
+    [ `has:deadline`, `Deadline`, [ `Has`, `Lacks` ] ],
+    [ `has:project`, `Project`, [ `Has`, `Lacks` ] ],
+    [ `has:label`, `Labels`, [ `Has`, `Lacks` ] ],
+    [ `recurring`, `Repeats`, [ `Yes`, `No` ] ],
+    [ `has:parent`, `Subtask`, [ `Yes`, `No` ] ],
+]
+
+// Keys above the phone keyboard: # and @ are deep in iOS's layers
+export const FILTER_KEYS = [ `!`, `#`, `@`, `has:` ]

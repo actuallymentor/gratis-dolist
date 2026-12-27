@@ -51,7 +51,7 @@ export default defineConfig( {
                 navigateFallback: `/index.html`,
 
                 // The sync + API endpoints must always hit the network (plan §4)
-                navigateFallbackDenylist: [ /^\/api/, /^\/sync/ ],
+                navigateFallbackDenylist: [ /^\/api/, /^\/sync/, /^\/ota/, /^\/\.well-known/ ],
                 globPatterns: [ `**/*.{js,css,html,svg,png,woff2}` ],
             },
         } ),

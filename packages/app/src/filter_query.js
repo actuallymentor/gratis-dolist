@@ -1,3 +1,5 @@
+import { compile_search } from '@dolist/core'
+
 // Filter query text helpers: the filter bar's GUI and autocomplete only ever rewrite the query string.
 // The string stays the single source of truth (and the URL's ?q=).
 
@@ -113,4 +115,19 @@ export const suggestions = ( partial, { projects = [], labels = [], limit = 8 } 
     return found
         .slice( 0, limit )
         .map( ( [ term, hint, negated_hint ] ) => ( { insert: negated ? `!${ term }` : term, hint: negated ? negated_hint : hint } ) )
+}
+
+/**
+ * A view's query, compiled. A parser throw must never blank the view (queries come from links and other devices): it falls back to "no filter".
+ * @param {string} query
+ * @param {{ today: string, projects: object[], labels: string[] }} ctx
+ * @returns {ReturnType<typeof compile_search>}
+ */
+export const compile_filter = ( query, ctx ) => {
+    try {
+        return compile_search( query, ctx )
+    } catch ( error ) {
+        console.error( `Filter query failed to compile`, error )
+        return { spans: [ { type: `ignored`, start: 0, end: query.length, unknown: true } ], words: [], terms: 0, empty: true, fn: () => true }
+    }
 }

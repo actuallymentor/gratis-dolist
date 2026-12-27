@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "sh.gratis.dolist",
+      "sha256_cert_fingerprints": [
+        "65:ED:76:E3:E2:3D:C9:E8:0B:1D:DB:A9:6C:BE:FE:3D:51:9C:E7:0D:0D:54:40:F4:66:9F:56:3E:6D:4E:EC:AB"
+      ]
+    }
+  }
+]

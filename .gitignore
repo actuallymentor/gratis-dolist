@@ -161,3 +161,12 @@ node_modules/
 fixtures/private/
 test-results/
 playwright-report/
+
+# Expo: native projects are generated (npx expo prebuild), signing keys live in CI secrets
+apps/mobile/android/
+apps/mobile/ios/
+.expo/
+expo-env.d.ts
+.secrets/
+*.keystore
+*.jks

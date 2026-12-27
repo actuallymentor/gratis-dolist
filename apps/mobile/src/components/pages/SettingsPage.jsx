@@ -1,0 +1,124 @@
+import { useState } from 'react'
+import { ScrollView, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { ChevronRight, Download, PanelBottom, RefreshCw, SunMoon, Upload } from 'lucide-react-native'
+import { from_todoist } from '@dolist/core'
+import { fetch_todoist } from '@dolist/app'
+import { export_json, import_json, import_todoist } from '@dolist/store'
+import { use_store } from '@dolist/store/react'
+import Button from '../atoms/Button'
+import Input from '../atoms/Input'
+import Row, { Rows } from '../atoms/Row'
+import Sheet, { SheetItem } from '../atoms/Sheet'
+import T from '../atoms/T'
+import Page, { BODY, Header } from '../molecules/Page'
+import SyncRows from '../molecules/SyncRows'
+import TabSettings from '../molecules/TabSettings'
+import { flush } from '../../modules/dolist'
+import { pick_json, share_json } from '../../modules/files'
+import { apply_theme, read_theme } from '../../modules/theme'
+import { toast } from '../../modules/toast'
+import { apply_update, build_name, fetch_update } from '../../modules/updates'
+
+const THEMES = { system: `Match system`, light: `Light`, dark: `Dark` }
+
+export default function SettingsPage() {
+
+    const router = useRouter()
+    const store = use_store()
+    const [ sheet, set_sheet ] = useState( null ) // `theme` | `tabs`
+    const [ theme, set_theme ] = useState( read_theme )
+    const [ token, set_token ] = useState( `` )
+    const [ importing, set_importing ] = useState( false )
+
+    const change_theme = value => {
+        set_theme( value )
+        apply_theme( value )
+        set_sheet( null )
+    }
+
+    // Everything unsent is on disk before the app restarts into the new version
+    const [ updating, set_updating ] = useState( false )
+    const [ update_note, set_update_note ] = useState( `Updates install by themselves. Use this if something looks stale.` )
+    const update = async () => {
+        set_updating( true )
+        try {
+            if( await fetch_update() ) return await apply_update()
+            set_update_note( `You have the latest version.` )
+        } catch {
+            set_update_note( `Couldn't check. Try again once you're connected.` )
+        } finally {
+            set_updating( false )
+        }
+    }
+
+    const export_data = () => share_json( `dolist-${ new Date().toISOString().slice( 0, 10 ) }.json`, export_json( store ) ).catch( error => toast.error( `Export failed: ${ error.message }` ) )
+
+    const import_file = async () => {
+        try {
+            const json = await pick_json()
+            if( !json ) return
+
+            // Accept both our own export and a raw Todoist export (scripts/todoist-export.mjs)
+            if( json.app !== `dolist` && json.tasks && json.projects ) await import_todoist( store, from_todoist( json ) )
+            else await import_json( store, json )
+            await flush()
+            toast( `Imported` )
+        } catch ( error ) {
+            toast.error( `Import failed: ${ error.message }` )
+        }
+    }
+
+    // Token is used once and dropped; nothing about it is persisted or logged
+    const import_from_todoist = async () => {
+        if( !token.trim() || importing ) return
+        set_importing( true )
+        try {
+            const raw = await fetch_todoist( token.trim() )
+            const result = await import_todoist( store, from_todoist( raw ) )
+            await flush()
+            toast( `Imported ${ result?.tasks ?? raw.tasks.length } tasks from Todoist` )
+        } catch ( error ) {
+            toast.error( error.message )
+        } finally {
+            set_token( `` )
+            set_importing( false )
+        }
+    }
+
+    const open = to => <Button icon={ ChevronRight } onPress={ () => router.push( to ) }>Open</Button>
+
+    return <Page>
+        <ScrollView contentContainerStyle={ BODY } keyboardShouldPersistTaps="handled">
+            <Header title="Settings" />
+
+            <Rows>
+                <Row title="Theme" note={ THEMES[ theme ] } action={ <Button icon={ SunMoon } label="Change theme" onPress={ () => set_sheet( `theme` ) }>Change</Button> } />
+                <Row title="Tab bar" note="Show, hide and reorder its items." action={ <Button icon={ PanelBottom } onPress={ () => set_sheet( `tabs` ) }>Customize</Button> } />
+                <Row title="Update app" note={ update_note } action={ <Button icon={ RefreshCw } busy={ updating } onPress={ update }>Update</Button> } />
+            </Rows>
+
+            <SyncRows />
+
+            <Rows title="Your data">
+                <Row title="Completed tasks" note="History, with reopen." action={ open( `/completed` ) } />
+                <Row title="Labels" note="Every label and its tasks." action={ open( `/labels` ) } />
+                <Row title="Export" note="Everything, as one JSON file." action={ <Button icon={ Download } onPress={ export_data }>Export</Button> } />
+                <Row title="Import file" note="A Dolist export or a Todoist export. Merges, never deletes." action={ <Button icon={ Upload } onPress={ import_file }>Choose</Button> } />
+                <Row title="Import from Todoist" note="Paste your API token (Todoist → Settings → Integrations → Developer). Used once, never stored.">
+                    <View style={ { flexDirection: `row`, gap: 8, alignItems: `center` } }>
+                        <Input value={ token } label="Todoist API token" placeholder="API token" secureTextEntry autoCapitalize="none" autoCorrect={ false } onChangeText={ set_token } style={ { flex: 1 } } />
+                        <Button busy={ importing } disabled={ !token.trim() } onPress={ import_from_todoist }>Import</Button>
+                    </View>
+                </Row>
+            </Rows>
+
+            <T tone="faint" size={ 13 }>Build { build_name() }</T>
+        </ScrollView>
+
+        { sheet === `theme` && <Sheet label="Theme" title="Theme" on_close={ () => set_sheet( null ) }>
+            { Object.entries( THEMES ).map( ( [ value, label ] ) => <SheetItem key={ value } selected={ value === theme } on_press={ () => change_theme( value ) }>{ label }</SheetItem> ) }
+        </Sheet> }
+        { sheet === `tabs` && <TabSettings on_close={ () => set_sheet( null ) } /> }
+    </Page>
+}

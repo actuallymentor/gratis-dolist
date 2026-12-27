@@ -6,7 +6,7 @@ import { use_labels, use_projects } from '@dolist/store/react'
 import HeaderButton from '../atoms/HeaderButton'
 import ShorthandField from '../atoms/ShorthandField'
 import FilterHelp from './FilterHelp'
-import { cycle_mode, mode_of, project_tree, replace_term, segments_of, set_mode, suggestions, term_at } from '@dolist/app'
+import { cycle_mode, FILTER_KEYS, FILTER_ROWS, mode_of, project_tree, replace_term, segments_of, set_mode, suggestions, term_at } from '@dolist/app'
 
 /* ---------------------------------------------------------------------------
    Header button: quiet, with a count of active terms
@@ -100,24 +100,11 @@ const Panel = styled.div`
     @container ( max-width: 24rem ) { .row { grid-template-columns: 1fr; gap: .25rem; padding-bottom: .35rem } } /* inside a narrow container (a Horizons lane) */
 `
 
-// GUI rows: each writes one has:/recurring term (Any = absent)
-const ROWS = [
-    [ `has:due`, `Date`, [ `Has`, `Lacks` ] ],
-    [ `has:deadline`, `Deadline`, [ `Has`, `Lacks` ] ],
-    [ `has:project`, `Project`, [ `Has`, `Lacks` ] ],
-    [ `has:label`, `Labels`, [ `Has`, `Lacks` ] ],
-    [ `recurring`, `Repeats`, [ `Yes`, `No` ] ],
-    [ `has:parent`, `Subtask`, [ `Yes`, `No` ] ],
-]
-
-// Keys above the phone keyboard: # and @ are deep in iOS's layers
-const KEYS = [ `!`, `#`, `@`, `has:` ]
-
 // The controls add and remove plain terms: next to operators or groups that could change the meaning, so they step aside
 const Gui = ( { q, set_q, combined } ) => combined ? <Panel aria-label="Filter controls">
     <p className="hint">This query uses and / or / ( ). Edit it as text; the controls only build plain term lists.</p>
 </Panel> : <Panel aria-label="Filter controls">
-    { ROWS.map( ( [ base, label, [ has, lacks ] ] ) => <div className="row" key={ base }>
+    { FILTER_ROWS.map( ( [ base, label, [ has, lacks ] ] ) => <div className="row" key={ base }>
         <span>{ label }</span>
         <div className="seg" role="group" aria-label={ label }>
             { [ [ `any`, `Any` ], [ `has`, has ], [ `lacks`, lacks ] ].map( ( [ mode, text ] ) => <button key={ mode } type="button" data-mode={ mode }
@@ -316,7 +303,7 @@ export default function FilterBar( { filter, shown, total, always_open = false, 
                 </List> }
             </Bar>
             <Keys aria-label="Insert">
-                { KEYS.map( key => <button key={ key } type="button" onMouseDown={ event => event.preventDefault() } onClick={ () => insert( key ) }>{ key }</button> ) }
+                { FILTER_KEYS.map( key => <button key={ key } type="button" onMouseDown={ event => event.preventDefault() } onClick={ () => insert( key ) }>{ key }</button> ) }
             </Keys>
             { search.errors[ 0 ] && <p className="error" role="status">{ search.errors[ 0 ].message }</p> }
             { gui && <Gui q={ q } set_q={ apply } combined={ search.spans.some( ( { type } ) => [ `op`, `paren`, `error` ].includes( type ) ) } /> }

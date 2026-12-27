@@ -29,8 +29,11 @@
 
   // ORIGIN: the public origin (passkey relying party + email links; wrangler dev rewrites request URLs,
   // so it's never derived). The e2e tenant switch only ever comes from `wrangler dev --var`
+  // APP_ORIGINS: phone apps that may use this site's passkeys (space separated). Android's names the release key:
+  // base64url of its certificate's SHA-256, the same key as in apps/web/public/.well-known/assetlinks.json
   "vars": {
     "ORIGIN": "https://dolist.gratis.sh",
+    "APP_ORIGINS": "android:apk-key-hash:Ze124-I9yegLHdupbL7-PVGc5w0NVED0Zp9WPm1O7Ks",
     "EMAIL_FROM": "dolist@gratis.sh"
   },
 

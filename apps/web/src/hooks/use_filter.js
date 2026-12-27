@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { StringParam, useQueryParam, withDefault } from 'use-query-params'
-import { compile_search } from '@dolist/core'
+import { compile_filter } from '@dolist/app'
 import { get_pref, set_pref } from '@dolist/store'
 import { flush as flush_to_disk } from '../modules/dolist'
 import { use_labels, use_pref, use_projects, use_store } from '@dolist/store/react'
@@ -10,16 +10,6 @@ import { use_app_store } from '../stores/app'
 
 // URL writes wait for a typing pause: each one is a router navigation (and Safari throttles replaceState)
 const URL_DELAY = 300
-
-// A parser throw must never blank the view (the query sits in a shareable URL): fall back to "no filter"
-const safe_compile = ( query, ctx ) => {
-    try {
-        return compile_search( query, ctx )
-    } catch ( error ) {
-        console.error( `Filter query failed to compile`, error )
-        return { spans: [ { type: `ignored`, start: 0, end: query.length, unknown: true } ], words: [], terms: 0, empty: true, fn: () => true }
-    }
-}
 
 /**
  * A saved view's query: the synced `filter-<view>` pref (latest write on any device wins), else the view's default.
@@ -145,10 +135,10 @@ export const use_filter = ( fallback = ``, { save, link = true, local = false } 
     }
 
     const ctx = useMemo( () => ( { today, projects, labels: labels.map( ( { name } ) => name ) } ), [ today, projects, labels ] )
-    const search = useMemo( () => safe_compile( q, ctx ), [ q, ctx ] )
+    const search = useMemo( () => compile_filter( q, ctx ), [ q, ctx ] )
     // Lists filter on a deferred copy: one stable fn per settled query, so typing never waits on 10k rows
     const deferred = useDeferredValue( q )
-    const settled = useMemo( () => safe_compile( deferred, ctx ), [ deferred, ctx ] )
+    const settled = useMemo( () => compile_filter( deferred, ctx ), [ deferred, ctx ] )
 
     // Expanded state is global (F key works from anywhere) but each view starts calm; local filters keep their own
     const page_open = use_app_store( state => state.filter_open )
