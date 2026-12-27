@@ -24,12 +24,14 @@ export default function TabBar() {
     const path = usePathname()
     const { bottom } = useSafeAreaInsets()
     const { order, hidden } = use_app_store( state => state.tabs )
+    const visit_search = use_app_store( state => state.visit_search )
     const open_quick_add = use_app_store( state => state.set_quick_add_open )
 
     // Pages pushed on top (a project, a label) go away first, so a tab always lands on its own page
     const go = to => {
         if( router.canDismiss() ) router.dismissAll()
         router.navigate( to )
+        if( to === `/search` ) visit_search()
     }
 
     // Something shared still waits for an answer: Capture has it, and a box for new tasks too.

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useIsFocused, useRouter } from 'expo-router'
 import { Download, Fingerprint, LogIn, LogOut, Mail, Save, Trash2 } from 'lucide-react-native'
 import { SYNC_STATUS } from '@dolist/app'
 import Button from '../atoms/Button'
@@ -106,11 +106,14 @@ export default function SyncRows() {
         load_lists()
     } )
     const [ file, set_file ] = useState( null ) // a backup waiting for its destination
+    const here = useRef( true ) // moved on while it downloaded: no sheet over another page
+    here.current = useIsFocused()
     const [ fetching, set_fetching ] = useState( null ) // its name: one at a time, so the sheet never swaps files
     const save_backup = attempt( async name => {
         set_fetching( name )
         try {
-            set_file( { name: `dolist-backup-${ name.replaceAll( `:`, `-` ) }`, json: await api( `/api/snapshots/${ encodeURIComponent( name ) }` ) } )
+            const json = await api( `/api/snapshots/${ encodeURIComponent( name ) }` )
+            if( here.current ) set_file( { name: `dolist-backup-${ name.replaceAll( `:`, `-` ) }`, json } )
         } finally {
             set_fetching( null )
         }

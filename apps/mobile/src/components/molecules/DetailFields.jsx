@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { AlarmClock, CalendarDays, Check, Flag, Hash, Tag, X } from 'lucide-react-native'
 import { add_days, start_of_week } from '@dolist/core'
@@ -169,6 +169,7 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
         add( value.slice( 0, cut ), value.slice( cut + 1 ).trimStart() )
     }
 
+    const input = useRef( null )
     const [ focused, set_focused ] = useState( false )
     const typed = text.trim().replace( /^@/, `` ).toLowerCase()
     const matches = focused || typed ? known.filter( name => !labels.includes( name ) && name.toLowerCase().includes( typed ) ) : []
@@ -185,8 +186,8 @@ export function LabelsField( { labels, known, text, set_text, on_save } ) {
                 <T size={ 15 }>{ name }</T>
                 <Pressable style={ styles.remove } hitSlop={ 6 } accessibilityRole="button" accessibilityLabel={ `Remove label ${ name }` } onPress={ () => on_save( labels.filter( other => other !== name ) ) }><X size={ 15 } strokeWidth={ 1.5 } color={ c.muted } /></Pressable>
             </View> ) }
-            <Input value={ text } label="Add label" placeholder={ labels.length ? `Add` : `Add labels` } autoCapitalize="none" returnKeyType="done" submitBehavior="submit"
-                onChangeText={ change } onSubmitEditing={ () => add() } onFocus={ () => set_focused( true ) } onBlur={ () => {
+            <Input ref={ input } value={ text } label="Add label" placeholder={ labels.length ? `Add` : `Add labels` } autoCapitalize="none" returnKeyType="done" submitBehavior="submit"
+                onChangeText={ change } onSubmitEditing={ () => text.trim() ? add() : input.current?.blur() } onFocus={ () => set_focused( true ) } onBlur={ () => {
                     set_focused( false )
                     add()
                 } }

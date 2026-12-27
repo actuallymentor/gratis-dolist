@@ -12,6 +12,7 @@ const WELCOMED_KEY = `dolist:welcomed`
  * UI-only state shared across screens. Task data never lives here.
  * - account: server session ( null = not checked yet ); sync_status: off | connecting | synced | offline | signed_out | other_account
  * - tabs: { order, hidden } of the tab bar, per device; toasts: newest first; quick_add_open: the add sheet is showing
+ * - search_visits: taps on the Search tab, each starts a new search
  * - welcomed: the first-launch screen was answered
  */
 export const use_app_store = create( set => ( {
@@ -21,12 +22,14 @@ export const use_app_store = create( set => ( {
     tabs: normalize_layout( read_json( TABS_KEY, default_tabs() ) ),
     toasts: [],
     quick_add_open: false,
+    search_visits: 0,
     welcomed: !!read( WELCOMED_KEY ),
 
     set_account: account => set( { account } ),
     set_sync_status: sync_status => set( { sync_status } ),
     set_session_checked: session_checked => set( { session_checked } ),
     set_quick_add_open: quick_add_open => set( { quick_add_open } ),
+    visit_search: () => set( ( { search_visits } ) => ( { search_visits: search_visits + 1 } ) ),
     set_welcomed: () => {
         write( WELCOMED_KEY, `1` )
         set( { welcomed: true } )

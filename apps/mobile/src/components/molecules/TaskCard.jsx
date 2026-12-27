@@ -53,9 +53,10 @@ function TaskCard( { task, today, on_complete, on_open, on_move, parent, cause, 
     const Fold = open ? ChevronDown : ChevronRight
     const has_meta = total_count > 0 || cause || scheduled || time || deadline || recur || project && !hide_project || labels.length > 0
 
+    const hold = on_move && ( () => on_move( task ) ) // the chips take touches of their own, so they need it too
     const spoken = { accessibilityLabel: title, accessibilityHint: `Opens the task` }
 
-    return <Pressable onPress={ () => on_open( task ) } onLongPress={ on_move && ( () => on_move( task ) ) } accessible={ !IOS } { ...!IOS && spoken } testID={ `task-${ task.id }` }
+    return <Pressable onPress={ () => on_open( task ) } onLongPress={ hold } accessible={ !IOS } { ...!IOS && spoken } testID={ `task-${ task.id }` }
         style={ ( { pressed } ) => [ styles.card, pressed && styles.pressed, flash && styles.flash ] }
     >
         <Check priority={ priority } label={ `Complete ${ title }` } on_press={ () => on_complete( task ) } style={ { marginTop: parent ? 21 : 1 } } />
@@ -70,7 +71,7 @@ function TaskCard( { task, today, on_complete, on_open, on_move, parent, cause, 
             </View>
 
             { has_meta && <View style={ styles.meta }>
-                { total_count > done_count && <Pressable style={ styles.item } hitSlop={ 14 } onPress={ on_toggle } accessibilityRole="button" accessibilityState={ { expanded: !!open } }
+                { total_count > done_count && <Pressable style={ styles.item } hitSlop={ 14 } onPress={ on_toggle } onLongPress={ hold } accessibilityRole="button" accessibilityState={ { expanded: !!open } }
                     accessibilityLabel={ `${ open ? `Hide` : `Show` } subtasks of ${ title }, ${ done_count } of ${ total_count } done` }
                 >
                     <T tone="muted" size={ 13 }>{ done_count }/{ total_count }</T><Fold size={ 13 } color={ c.muted } />
@@ -81,7 +82,7 @@ function TaskCard( { task, today, on_complete, on_open, on_move, parent, cause, 
                 { time && <Meta icon={ Clock }>{ time }</Meta> }
                 { deadline && <Meta icon={ Flag } icon_tone="bad" label={ `Deadline ${ resolve_date_label( deadline, today ) } ${ deadline_time || `` }` }>{ resolve_date_label( deadline, today ) }{ deadline_time && ` ${ deadline_time }` }</Meta> }
                 { recur && <Meta icon={ Repeat } label="Repeats" /> }
-                { project && !hide_project && <Pressable hitSlop={ 8 } accessibilityRole="link" accessibilityLabel={ `Open project ${ project }` } onPress={ () => router.push( `/projects/${ project_id }` ) }
+                { project && !hide_project && <Pressable hitSlop={ 8 } accessibilityRole="link" accessibilityLabel={ `Open project ${ project }` } onPress={ () => router.push( `/projects/${ project_id }` ) } onLongPress={ hold }
                     style={ [ styles.item, tint && styles.tinted, tint && { backgroundColor: soft( tint, .16 ) } ] }
                 >
                     <Hash size={ 13 } color={ tint || c.muted } /><T tone={ tint ? `fg` : `muted` } size={ 13 } style={ { flexShrink: 1 } }>{ project }</T>

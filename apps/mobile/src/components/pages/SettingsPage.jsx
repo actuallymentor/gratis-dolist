@@ -50,8 +50,10 @@ export default function SettingsPage() {
     const update_ready = use_update_ready()
     const update = async () => {
         set_updating( true )
+        let ready = update_ready
         try {
-            if( update_ready || await fetch_update() ) {
+            ready ||= await fetch_update()
+            if( ready ) {
 
                 // Moved on while it downloaded, maybe typing: the next start applies it
                 if( here.current ) await apply_update()
@@ -59,7 +61,7 @@ export default function SettingsPage() {
             }
             set_update_note( await needs_reinstall() ? `This version is too old to update itself. Install the new one from github.com/actuallymentor/gratis-dolist/releases. Your tasks stay.` : `You have the latest version.` )
         } catch {
-            toast.error( update_ready ? `Couldn't restart into the new version. It opens the next time you start Dolist.` : `Couldn't update. Try again once you're connected.` )
+            toast.error( ready ? `Couldn't restart into the new version. It opens the next time you start Dolist.` : `Couldn't update. Try again once you're connected.` )
         } finally {
             set_updating( false )
         }
