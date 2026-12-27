@@ -74,7 +74,8 @@ jobs:
           EXPECTED=$(node -p "require( './apps/web/public/.well-known/assetlinks.json' )[ 0 ].target.sha256_cert_fingerprints[ 0 ].replaceAll( ':', '' ).toLowerCase()")
           test -n "$SIGNER" && test "$SIGNER" = "$EXPECTED"
 
-      # The very APK people install, as a new user without a connection (which also keeps it from updating to what's live)
+      # The very APK people install, as a new user without a connection (which also keeps it from updating to what's live).
+      # On a slow machine the emulator's own home screen can hang; Android's popup about that would cover the app
       - name: Use it in an emulator
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -84,6 +85,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           script: |
+            adb shell settings put global hide_error_dialogs 1
             adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell svc wifi disable && adb shell svc data disable
             bash apps/mobile/e2e/smoke.sh
