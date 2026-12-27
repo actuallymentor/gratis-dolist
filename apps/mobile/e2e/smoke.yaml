@@ -18,23 +18,33 @@ appId: sh.gratis.dolist
 - inputText: Read [docs](https://expo.dev) today
 - pressKey: Enter
 - assertVisible: Read docs
-- hideKeyboard:
-    optional: true
+- runFlow: # the keyboard covers the tabs. Only then: on Android hiding it is Back, which would leave the app
+    when:
+      notVisible: Horizons
+    commands:
+      - hideKeyboard
 - tapOn: Horizons
 - assertVisible: "Complete Pay rent"
 - assertVisible: ".*16:00.*"
 - takeScreenshot: 3-horizons
 - tapOn:
     text: Pay rent
-- assertVisible: Subtasks
+- assertVisible: Scheduled
 - takeScreenshot: 4-task
 - tapOn: Close
 
 # On disk: still there after the app is killed
 - stopApp
 - launchApp
-- hideKeyboard:
-    optional: true
+- extendedWaitUntil:
+    visible: New task
+    timeout: 30000
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      notVisible: Horizons
+    commands:
+      - hideKeyboard
 - tapOn: Horizons
 - assertVisible: "Complete Pay rent"
 - tapOn: "Complete Pay rent"
