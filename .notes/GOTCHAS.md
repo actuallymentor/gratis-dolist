@@ -101,6 +101,7 @@
 - `agy`/`claude -p` councils: pass tools as one value, `"--allowedTools=Read,Grep,Glob"`.
 - **Never `svc wifi disable` on a phone reached over Wi-Fi adb**: it cuts the only connection and only a person at the phone can undo it (done once, 2026-12-27). Offline tests: `adb reverse --remove`, stop the local Worker, or the CI emulator.
 - Android gives a killed or Recents-reopened app its original share intent again, without `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` when it restores the screen: `savedInstanceState != null` is the signal (plugins/share_title.js). Test with `am kill` from the background, not `force-stop`.
+- The new intent of such an app comes before its activity is ready: Expo drops it silently (`onNewIntent`), also when the widget already started React Native. plugins/share_title.js keeps it and hands it over later; smoke.sh covers links and shares.
 - iOS: a Pressable inside an accessible Pressable doesn't exist for VoiceOver or Maestro. Outer one `accessible={ false }`, see TaskCard.
 - Maestro `hideKeyboard` on Android is Back: with the keyboard already closed it leaves the app. Wrap it in `runFlow: when: notVisible: Horizons`.
 - GitHub often has no Mac free (job cancelled after 15 min, "not acquired by Runner"): `gh run rerun <id> --failed`. A new push to the same branch cancels a run that did get one.

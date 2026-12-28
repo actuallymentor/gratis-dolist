@@ -1,0 +1,7 @@
+# Runs after smoke.sh opened a link to Triage while Dolist wasn't running
+appId: sh.gratis.dolist
+---
+- extendedWaitUntil:
+    visible: Nothing to triage # every task so far has a date
+    timeout: 20000
+- takeScreenshot: 9-link

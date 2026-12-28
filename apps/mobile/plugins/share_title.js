@@ -3,7 +3,9 @@ const { withMainActivity } = require( 'expo/config-plugins' )
 // Android apps share a page as its link (EXTRA_TEXT) with the page's title beside it (EXTRA_SUBJECT), which expo-sharing
 // doesn't read. Put the title on the first line before it looks: that's how our share reader takes a title.
 // And Android hands an app that it killed, or that's reopened from Recents, the share it once started with: dealt with
-// already, so drop it
+// already, so drop it.
+// A link or share that opens such a killed app comes before this screen listens, and would be lost: keep it where starting
+// JS looks for a link, and hand it over once the screen is there
 const CODE = `
   private fun prepareShare(intent: android.content.Intent?, restored: Boolean = false) {
     if (intent?.action != android.content.Intent.ACTION_SEND) return
@@ -17,9 +19,18 @@ const CODE = `
     intent.putExtra(android.content.Intent.EXTRA_TEXT, "$title\\n$text")
   }
 
+  private var early: android.content.Intent? = null
+
   override fun onNewIntent(intent: android.content.Intent) {
     prepareShare(intent)
-    super.onNewIntent(intent)
+    setIntent(intent)
+    if (reactDelegate == null) early = intent else super.onNewIntent(intent)
+  }
+
+  override fun onContentChanged() {
+    super.onContentChanged()
+    early?.let { super.onNewIntent(it) }
+    early = null
   }
 `
 

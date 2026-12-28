@@ -1,0 +1,8 @@
+# Runs after smoke.sh shared "Leaflet" into Dolist while it wasn't running
+appId: sh.gratis.dolist
+---
+- extendedWaitUntil:
+    visible: Add shared task
+    timeout: 20000
+- assertVisible: Leaflet
+- takeScreenshot: 10-share
