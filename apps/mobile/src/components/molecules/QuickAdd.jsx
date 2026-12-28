@@ -107,6 +107,9 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
         const before = text.slice( 0, start )
         const spaced = `${ before && !before.endsWith( ` ` ) ? ` ` : `` }${ token }`
         after_insert.current = start + spaced.length
+
+        // Android keeps the cursor behind the inserted text by itself, but only a cursor, not a selection
+        if( Platform.OS === `android` && start !== end ) input.current?.setSelection?.( end, end )
         change( `${ before }${ spaced }${ text.slice( end ) }` )
     }
     useEffect( () => {
@@ -115,7 +118,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
         after_insert.current = null
         input.current?.focus()
 
-        // Android keeps the cursor behind the inserted text by itself; told to, it moves before the text is in
+        // Not on Android: it would move before the text is in
         if( Platform.OS !== `android` ) input.current?.setSelection?.( position, position )
     }, [ text ] )
 

@@ -74,6 +74,7 @@ class AddActivity : ReactActivity() {
     early.typeface = Typeface.createFromAsset(assets, "fonts/Nunito-Medium.ttf")
     early.doAfterTextChanged {
       done_early = false
+      colors = emptyList() // an edit can drop them
       pass_on()
     }
     early.setOnEditorActionListener { _, action, key ->
@@ -100,7 +101,9 @@ class AddActivity : ReactActivity() {
       true
     }
     app.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
-      if (focused === real && focused != null) starter.visibility = View.GONE
+      if (focused !== real || focused == null) return@addOnGlobalFocusChangeListener
+      starter.visibility = View.GONE
+      focused.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
   }
 
@@ -118,6 +121,7 @@ class AddActivity : ReactActivity() {
   // The real sheet is there: show it, with only the plain field left above it
   private fun uncover(field: ReactEditText) {
     real = field
+    field.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // screen readers get one field, not two
     starter.background = null
     starter.isClickable = false
     val box = findViewById<View>(R.id.add_box)
@@ -133,12 +137,11 @@ class AddActivity : ReactActivity() {
     early.setTextColor(getColor(R.color.add_text))
     early.setHintTextColor(getColor(R.color.add_faint))
 
-    // An unsent draft goes first, and is never sent unseen
+    // An unsent draft goes first. That's an edit, so an early Done is off: nothing is sent unseen
     val draft = field.text?.toString().orEmpty()
     if (draft.isNotEmpty()) early.text.insert(0, if (draft.endsWith(" ") || early.text.isEmpty()) draft else "$draft ")
-    val send = done_early && draft.isEmpty()
     pass_on()
-    if (send) field.post { field.onEditorAction(EditorInfo.IME_ACTION_DONE) }
+    if (done_early) field.post { if (done_early) field.onEditorAction(EditorInfo.IME_ACTION_DONE) }
   }
 
   private fun pass_on() {
@@ -156,7 +159,12 @@ class AddActivity : ReactActivity() {
     early.translationY += y - my_y
 
     val text = field.text ?: return
-    if (text.toString() != early.text.toString()) return
+    if (text.toString() != early.text.toString()) {
+
+      // The app emptied its field: the task is added, and must not come back with the next letter
+      if (text.isEmpty()) early.text.clear()
+      return
+    }
     val wanted = text.getSpans(0, text.length, CharacterStyle::class.java).mapNotNull { span ->
       val at = text.getSpanStart(span) to text.getSpanEnd(span)
       when (span) {
