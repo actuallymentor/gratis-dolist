@@ -56,7 +56,7 @@ module.exports = {
 
     plugins: [
         `./plugins/release_signing.js`,
-        `./plugins/share_title.js`,
+        `./plugins/intents.js`,
         `./plugins/add_widget.js`,
         `expo-router`,
         `expo-sqlite`,
