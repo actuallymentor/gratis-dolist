@@ -9,6 +9,7 @@ const SHORTCUTS = [
 
 /**
  * Sets the home-screen shortcuts and opens the page of the one that was used.
+ * On Android they arrive as links (plugins/intents.js): opening them here is for iOS, and for APKs up to 1.0.16.
  * @param {object} router
  * @param {boolean} ready - pages can be opened
  */

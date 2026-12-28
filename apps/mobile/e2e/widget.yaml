@@ -12,12 +12,9 @@ appId: sh.gratis.dolist
     notVisible: New task
     timeout: 10000
 - takeScreenshot: 8-widget-done
-- launchApp:
-    stopApp: false
-- runFlow:
-    when:
-      notVisible: Horizons
-    commands:
-      - hideKeyboard
-- tapOn: Horizons
-- assertVisible: "Complete Buy milk"
+# Not by its icon: that brings up the keyboard, and hiding one that isn't up yet is Back, which leaves the app.
+# React Native already runs (for the widget) and Dolist's own screen doesn't: a link was once lost here
+- openLink: dolist://app/horizons
+- extendedWaitUntil:
+    visible: "Complete Buy milk"
+    timeout: 20000
