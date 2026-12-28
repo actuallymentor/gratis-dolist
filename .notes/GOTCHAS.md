@@ -93,6 +93,7 @@
 - Android's keyboard height leaves out the system button bar: use `use_keyboard()`. Pages with low fields use `FormScroll`, or the field hides behind the keyboard.
 - Known, left alone: with a *physical* keyboard Gboard puts the submitted word back in front of the next one (subtasks); `adb shell input text` acts as one, so tap on-screen keys to test. Switching theme while the app is open leaves the 3-button system bar in the old color until the next start.
 - The OnePlus blacks out screenshots while a password field has focus.
+- OnePlus over Wi-Fi adb: if `babysit adb` says no recorded devices, `adb connect` to its earlier address on port 5555 works. Fixed-position taps on a keyboard that's still sliding in hit its ⚙ and open its settings: wait 0.7 s.
 - GitHub sometimes has no macOS machine: jobs end "cancelled" after 15 min with no steps. Rerun: `gh run rerun <id> --failed`.
 - One local database per account (`dolist`, `dolist-<user_id>`; `current_db` in packages/app/session.js). Never `delTables()` to switch: its deletions sync into the next account. The socket names its owner (`/sync?owner=`), the Worker answers 409 to someone else's.
 - Over-the-air updates are signed: key `.secrets/ota-signing.pem` = GH secret OTA_SIGNING_KEY, certificate `apps/mobile/certs/updates.pem` built into the app. Another key = no installed app takes updates any more. Tested on the phone: forged refused, genuine applied.
