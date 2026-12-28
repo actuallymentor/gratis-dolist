@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The calendar's library gives it a light theme only -->
+<resources>
+  <style name="DatePickerDialogTheme" parent="Theme.AppCompat.Dialog">
+    <item name="colorAccent">@color/datePicker_colorAccent</item>
+  </style>
+</resources>

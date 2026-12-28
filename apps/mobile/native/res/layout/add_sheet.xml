@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The starter's sizes are those of Sheet.jsx and QuickAdd.jsx, so the real sheet appears in its place unseen -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="match_parent">
+  <View android:id="@+id/add_backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#551a1a2e" android:importantForAccessibility="no" />
+  <FrameLayout android:id="@+id/add_content" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:id="@+id/add_app" android:layout_width="match_parent" android:layout_height="match_parent" />
+    <LinearLayout android:id="@+id/add_starter" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom|center_horizontal"
+      android:orientation="vertical" android:clickable="true" android:background="@drawable/add_panel">
+      <View android:id="@+id/add_grip" android:layout_width="36dp" android:layout_height="4dp" android:layout_marginTop="10dp" android:layout_marginBottom="8dp" android:layout_gravity="center_horizontal" android:background="@drawable/add_grip" />
+      <LinearLayout android:id="@+id/add_box" android:layout_width="match_parent" android:layout_height="110dp" android:layout_marginHorizontal="14dp" android:layout_marginBottom="14dp"
+        android:paddingStart="13dp" android:paddingEnd="7dp" android:paddingTop="6dp" android:orientation="horizontal" android:background="@drawable/add_box">
+        <ImageView android:id="@+id/add_mark" android:layout_width="19dp" android:layout_height="44dp" android:src="@drawable/add_plus_faint" android:importantForAccessibility="no" />
+        <EditText android:id="@+id/add_early" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:layout_marginStart="9dp"
+          android:padding="0dp" android:background="@null" android:gravity="center_vertical" android:textSize="16sp" android:textColor="@color/add_text"
+          android:hint="@string/add_hint" android:textColorHint="@color/add_faint" android:importantForAutofill="no"
+          android:inputType="textCapSentences" android:imeOptions="actionDone|flagNoFullscreen" android:maxLines="1" />
+      </LinearLayout>
+    </LinearLayout>
+  </FrameLayout>
+</FrameLayout>

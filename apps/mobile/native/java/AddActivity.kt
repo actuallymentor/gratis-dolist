@@ -1,0 +1,184 @@
+package sh.gratis.dolist
+
+import android.graphics.Typeface
+import android.os.Bundle
+import android.os.SystemClock
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.style.BackgroundColorSpan
+import android.text.style.CharacterStyle
+import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
+import androidx.core.widget.doAfterTextChanged
+
+import com.facebook.react.ReactActivity
+import com.facebook.react.ReactActivityDelegate
+import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
+import com.facebook.react.defaults.DefaultReactActivityDelegate
+import com.facebook.react.views.textinput.ReactEditText
+
+import expo.modules.ReactActivityDelegateWrapper
+
+/**
+ * The widget's add sheet, over whatever is on screen. Its content is the app's own (src/components/pages/AddScreen.jsx).
+ * That takes a second to load when Dolist wasn't running, so a plain look-alike opens at once, keyboard up.
+ *
+ * Its field stays the one you type in, also once the real sheet is there: moving the keyboard to another field loses the
+ * letters pressed meanwhile. So it lies over the real field, passes on every change and takes over its colors. Only when
+ * the app itself asks for the focus (its # and @ buttons) the real field takes over.
+ */
+class AddActivity : ReactActivity() {
+
+  private lateinit var app: FrameLayout
+  private lateinit var starter: View
+  private lateinit var early: EditText
+  private var real: ReactEditText? = null
+  private var colors = emptyList<Color>()
+  private var done_early = false
+  private var opened = 0L
+
+  override fun getMainComponentName(): String = "add"
+
+  override fun createReactActivityDelegate(): ReactActivityDelegate =
+    ReactActivityDelegateWrapper(this, BuildConfig.IS_NEW_ARCHITECTURE_ENABLED, object : DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled) {})
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+
+    // The starter comes first: React Native fills its place in setContentView below, now or in a moment
+    val sheet = layoutInflater.inflate(R.layout.add_sheet, null)
+    app = sheet.findViewById(R.id.add_app)
+    starter = sheet.findViewById(R.id.add_starter)
+    early = sheet.findViewById(R.id.add_early)
+    opened = SystemClock.uptimeMillis()
+    super.onCreate(null)
+    super.setContentView(sheet)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+
+    // Sheet.jsx's widest, for tablets and landscape
+    val widest = (560 * resources.displayMetrics.density).toInt()
+    starter.layoutParams = starter.layoutParams.apply { if (resources.displayMetrics.widthPixels > widest) width = widest }
+
+    early.typeface = Typeface.createFromAsset(assets, "fonts/Nunito-Medium.ttf")
+    early.doAfterTextChanged { pass_on() }
+    early.setOnEditorActionListener { _, action, _ ->
+      if (action == EditorInfo.IME_ACTION_DONE) real?.onEditorAction(action) ?: run { done_early = true }
+      true
+    }
+    early.requestFocus()
+    sheet.findViewById<View>(R.id.add_backdrop).setOnClickListener { finish() }
+    sheet.findViewById<View>(R.id.add_backdrop).apply { alpha = 0f }.animate().alpha(1f).setDuration(RISE)
+    starter.apply { translationY = 40 * resources.displayMetrics.density }.animate().translationY(0f).setDuration(RISE)
+
+    // Everything stands on the keyboard. Without one, the panel runs on under the system bar
+    ViewCompat.setOnApplyWindowInsetsListener(sheet.findViewById(R.id.add_content)) { content, insets ->
+      val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+      content.setPadding(0, 0, 0, keyboard)
+      starter.setPadding(0, 0, 0, if (keyboard > 0) 0 else insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom)
+      insets
+    }
+
+    // Before each frame: React Native places its views without telling the layout listeners
+    app.viewTreeObserver.addOnPreDrawListener {
+      if (starter.visibility == View.VISIBLE) (real ?: find_field(app)?.also(::uncover))?.let(::follow)
+      true
+    }
+    app.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
+      if (focused === real && focused != null) starter.visibility = View.GONE
+    }
+  }
+
+  // React Native's own view goes under the starter instead of replacing it
+  override fun setContentView(view: View) {
+    app.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+  }
+
+  private fun find_field(view: View): ReactEditText? = when (view) {
+    is ReactEditText -> view.takeIf { it.height > 0 }
+    is ViewGroup -> view.children.firstNotNullOfOrNull(::find_field)
+    else -> null
+  }
+
+  // The real sheet is there: show it, with only the plain field left above it
+  private fun uncover(field: ReactEditText) {
+    real = field
+    starter.background = null
+    starter.isClickable = false
+    findViewById<View>(R.id.add_box).background = null
+    findViewById<View>(R.id.add_grip).visibility = View.INVISIBLE
+    findViewById<View>(R.id.add_mark).visibility = View.INVISIBLE
+
+    // Colors again: the app's own light or dark setting only counts once it runs
+    early.setBackgroundColor(getColor(R.color.add_surface))
+    early.setTextColor(getColor(R.color.add_text))
+    early.setHintTextColor(getColor(R.color.add_faint))
+
+    // An unsent draft goes first
+    val draft = field.text?.toString().orEmpty()
+    if (draft.isNotEmpty()) early.text.insert(0, if (draft.endsWith(" ") || early.text.isEmpty()) draft else "$draft ")
+    pass_on()
+    if (done_early) field.post { field.onEditorAction(EditorInfo.IME_ACTION_DONE) }
+  }
+
+  private fun pass_on() {
+    val text = real?.text ?: return
+    if (text.toString() != early.text.toString()) text.replace(0, text.length, early.text.toString())
+  }
+
+  // Exactly over the real field, which moves up as chips appear, and in its colors
+  private fun follow(field: ReactEditText) {
+    if (early.width != field.width || early.height != field.height)
+      early.layoutParams = early.layoutParams.apply { width = field.width; height = field.height; (this as LinearLayout.LayoutParams).weight = 0f }
+    val (x, y) = IntArray(2).also(field::getLocationInWindow)
+    val (my_x, my_y) = IntArray(2).also(early::getLocationInWindow)
+    early.translationX += x - my_x
+    early.translationY += y - my_y
+
+    val text = field.text ?: return
+    if (text.toString() != early.text.toString()) return
+    val wanted = text.getSpans(0, text.length, CharacterStyle::class.java).mapNotNull { span ->
+      val at = text.getSpanStart(span) to text.getSpanEnd(span)
+      when (span) {
+        is ForegroundColorSpan -> Color(at, ink = span.foregroundColor)
+        is BackgroundColorSpan -> Color(at, paper = span.backgroundColor)
+        is UnderlineSpan -> Color(at, line = true)
+        else -> null
+      }
+    }
+    if (wanted == colors) return
+    early.text.getSpans(0, early.length(), Copied::class.java).forEach(early.text::removeSpan)
+    wanted.forEach { early.text.setSpan(Copied(it), it.at.first, it.at.second, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+    colors = wanted
+  }
+
+  private data class Color(val at: Pair<Int, Int>, val ink: Int? = null, val paper: Int? = null, val line: Boolean = false)
+  private class Copied(val color: Color) : CharacterStyle() {
+    override fun updateDrawState(paint: TextPaint) {
+      color.ink?.let { paint.color = it }
+      color.paper?.let { paint.bgColor = it }
+      if (color.line) paint.isUnderlineText = true
+    }
+  }
+
+  // The second tap of a double tap on the widget would land beside the sheet and close it
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+    SystemClock.uptimeMillis() - opened < DOUBLE_TAP || super.dispatchTouchEvent(event)
+
+  // Back to the home screen in one go, not into Dolist
+  override fun invokeDefaultOnBackPressed() = finish()
+
+  private companion object {
+    const val RISE = 180L
+    const val DOUBLE_TAP = 500L
+  }
+}

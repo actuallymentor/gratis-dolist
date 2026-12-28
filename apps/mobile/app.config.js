@@ -57,6 +57,7 @@ module.exports = {
     plugins: [
         `./plugins/release_signing.js`,
         `./plugins/share_title.js`,
+        `./plugins/add_widget.js`,
         `expo-router`,
         `expo-sqlite`,
         [ `expo-secure-store`, { configureAndroidBackup: false } ],

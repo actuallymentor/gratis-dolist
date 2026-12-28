@@ -36,11 +36,13 @@ const use_styles = themed( c => ( {
  * @param {object} props
  * @param {object} [props.defaults] - project_id / scheduled for tasks added here
  * @param {boolean} [props.autofocus]
+ * @param {boolean} [props.takes_over] - looks focused from the start: a native field over this one does the typing (widget)
  * @param {Function} [props.on_added] - called with the task's title once it's on disk
  * @param {Function} [props.on_submit] - called as soon as the task is handed to the store (closes the sheet)
  * @param {string} [props.draft] - draft slot; separate capture surfaces keep separate drafts
+ * @param {Function} [props.on_failed] - called with what to say when it couldn't be saved
  */
-export default function QuickAdd( { defaults = {}, placeholder = `Add a task… try "Call mum tom at 5 #home"`, autofocus, on_added, on_submit, draft = `quick-add` } ) {
+export default function QuickAdd( { defaults = {}, placeholder = `Add a task… try "Call mum tom at 5 #home"`, autofocus, takes_over = false, on_added, on_submit, draft = `quick-add`, on_failed = toast.error } ) {
 
     const c = use_theme()
     const styles = use_styles()
@@ -53,7 +55,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
     const caret = useRef( null )
     const [ text, set_text ] = useState( () => read_draft( draft ) )
     const [ confirming, set_confirming ] = useState( false )
-    const [ focused, set_focused ] = useState( false )
+    const [ focused, set_focused ] = useState( takes_over )
 
     // A moment after appearing: Android ignores a request for the keyboard while the window, sheet or splash screen is
     // still in the way. So ask again when it didn't come (a field that already has focus must lose it first)
@@ -95,7 +97,7 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
                 if( read_draft( draft ) === submitted ) write_draft( draft, `` )
                 on_added?.( task.title )
             } )
-            .catch( () => toast.error( `Couldn't save “${ plain_text( task.title ) }”.${ read_draft( draft ) === submitted ? ` Your text is kept as a draft.` : `` }` ) )
+            .catch( () => on_failed( `Couldn't save “${ plain_text( task.title ) }”.${ read_draft( draft ) === submitted ? ` Your text is kept as a draft.` : `` }` ) )
     }
 
     // Keys and the calendar insert at the caret, spaced off the word before it

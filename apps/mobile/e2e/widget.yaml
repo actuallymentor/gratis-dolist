@@ -1,0 +1,23 @@
+# The home-screen widget's add sheet, already opened by smoke.sh. The keyboard is up and the field has focus: no tap
+appId: sh.gratis.dolist
+---
+- extendedWaitUntil:
+    visible: New task
+    timeout: 30000
+- inputText: "Buy milk "
+- inputText: "today"
+- takeScreenshot: 7-widget
+- pressKey: Enter
+- extendedWaitUntil: # closed by itself, back on the home screen
+    notVisible: New task
+    timeout: 10000
+- takeScreenshot: 8-widget-done
+- launchApp:
+    stopApp: false
+- runFlow:
+    when:
+      notVisible: Horizons
+    commands:
+      - hideKeyboard
+- tapOn: Horizons
+- assertVisible: "Complete Buy milk"

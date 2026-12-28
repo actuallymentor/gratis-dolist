@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { View } from 'react-native'
 import { Stack, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
@@ -10,10 +10,10 @@ import EmptyState from '../src/components/atoms/EmptyState'
 import { BODY, Header } from '../src/components/molecules/Page'
 import QuickAddSheet from '../src/components/molecules/QuickAddSheet'
 import Welcome from '../src/components/molecules/Welcome'
+import { use_dolist } from '../src/hooks/use_dolist'
 import { use_shares } from '../src/hooks/use_shares'
 import { use_shortcuts } from '../src/hooks/use_shortcuts'
 import { dolist } from '../src/modules/dolist'
-import { begin_sync, follow_device } from '../src/modules/session'
 import { use_theme } from '../src/modules/theme'
 import { needs_reinstall } from '../src/modules/updates'
 import { toast } from '../src/modules/toast'
@@ -42,23 +42,15 @@ export default function Root() {
     const c = use_theme()
     const router = useRouter()
 
-    // `ready` rejects when local data can't be read: never run (and autosave) on an empty store then
-    const [ status, set_status ] = useState( `loading` )
+    const status = use_dolist()
     useEffect( () => {
+        if( status === `loading` ) return
+        SplashScreen.hideAsync()
+        if( status === `ready` ) needs_reinstall().then( old => old && toast( `This Dolist is too old to update itself. See Settings, Update.`, { duration: 10_000 } ) )
+    }, [ status ] )
 
-        // Sync starts only on a store that loaded: merging into an unread store could push emptiness
-        dolist.ready.then( () => {
-            set_status( `ready` )
-            begin_sync()
-            needs_reinstall().then( old => old && toast( `This Dolist is too old to update itself. See Settings, Update.`, { duration: 10_000 } ) )
-        } ).catch( () => set_status( `failed` ) ).finally( () => SplashScreen.hideAsync() )
-
-        // Every failed save surfaces; the message that was waiting on it fails too
-        return dolist.on_save_error( () => toast.error( `Some changes couldn't be saved on this device. Free up some space and try again.`, { id: `save-error`, duration: 10_000 } ) )
-    }, [] )
-
-    // Network and foreground can start sync too, so they wait for the store as well
-    useEffect( () => status === `ready` ? follow_device() : undefined, [ status ] )
+    // Every failed save surfaces; the message that was waiting on it fails too
+    useEffect( () => dolist.on_save_error( () => toast.error( `Some changes couldn't be saved on this device. Free up some space and try again.`, { id: `save-error`, duration: 10_000 } ) ), [] )
     use_shortcuts( router, status === `ready` )
     use_shares( router )
 

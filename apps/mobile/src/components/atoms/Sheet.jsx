@@ -15,6 +15,18 @@ const use_styles = themed( c => ( {
 } ) )
 
 /**
+ * The sheet itself, without what's around it. Its sizes are repeated in native/res/layout/add_sheet.xml.
+ * @param {{ label: string, bottom: number }} props - bottom = what the system bar covers
+ */
+export function SheetPanel( { label, bottom, style, children } ) {
+    const styles = use_styles()
+    return <Animated.View accessibilityViewIsModal accessibilityLabel={ label } style={ [ styles.sheet, style ] }>
+        <View style={ styles.grip } />
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ { paddingHorizontal: 14, paddingBottom: bottom + 14 } }>{ children }</ScrollView>
+    </Animated.View>
+}
+
+/**
  * Bottom sheet: menus, pickers and quick add. A tap outside or Back closes it; the keyboard pushes it up.
  * @param {{ label: string, title?: string, on_close: Function, scroll?: boolean }} props - render it only while open
  */
@@ -31,15 +43,10 @@ export default function Sheet( { label, title, on_close, children } ) {
     return <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={ on_close }>
         <Animated.View style={ [ styles.backdrop, { opacity: rise } ] }><Pressable style={ { flex: 1 } } onPress={ on_close } accessibilityLabel="Close" /></Animated.View>
         <KeyboardAvoidingView behavior="padding" style={ { flex: 1, justifyContent: `flex-end` } } pointerEvents="box-none">
-            <Animated.View accessibilityViewIsModal accessibilityLabel={ label }
-                style={ [ styles.sheet, { opacity: rise, transform: [ { translateY: rise.interpolate( { inputRange: [ 0, 1 ], outputRange: [ 40, 0 ] } ) } ] } ] }
-            >
-                <View style={ styles.grip } />
-                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ { paddingHorizontal: 14, paddingBottom: bottom + 14 } }>
-                    { title && <T tone="muted" size={ 14 } style={ { paddingHorizontal: 12, paddingBottom: 6 } }>{ title }</T> }
-                    { children }
-                </ScrollView>
-            </Animated.View>
+            <SheetPanel label={ label } bottom={ bottom } style={ { opacity: rise, transform: [ { translateY: rise.interpolate( { inputRange: [ 0, 1 ], outputRange: [ 40, 0 ] } ) } ] } }>
+                { title && <T tone="muted" size={ 14 } style={ { paddingHorizontal: 12, paddingBottom: 6 } }>{ title }</T> }
+                { children }
+            </SheetPanel>
         </KeyboardAvoidingView>
     </Modal>
 }

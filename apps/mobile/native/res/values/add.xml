@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors: src/modules/theme.js -->
+<resources>
+  <string name="add_widget_name">Add task</string>
+  <string name="add_widget_about">Type a task without opening Dolist</string>
+  <string name="add_hint">Add a task… try \"Call mum tom at 5 #home\"</string>
+  <color name="add_surface">#ffffff</color>
+  <color name="add_line">#e5e9ed</color>
+  <color name="add_text">#1a1a2e</color>
+  <color name="add_faint">#9aa3ad</color>
+  <color name="add_accent">#376675</color>
+  <style name="Theme.Dolist.Add" parent="AppTheme">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowAnimationStyle">@null</item>
+  </style>
+</resources>
