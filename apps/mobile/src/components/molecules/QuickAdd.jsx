@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Keyboard, Pressable, ScrollView, View } from 'react-native'
+import { Keyboard, Platform, Pressable, ScrollView, View } from 'react-native'
 import { CalendarDays, Clock, Flag, Hash, Plus, Repeat, Send, Tag, TriangleAlert } from 'lucide-react-native'
 import { plain_text } from '@dolist/core'
 import { add_quick, chip_text, parse_quick, unknown_of } from '@dolist/app'
@@ -114,7 +114,9 @@ export default function QuickAdd( { defaults = {}, placeholder = `Add a task… 
         const position = after_insert.current
         after_insert.current = null
         input.current?.focus()
-        input.current?.setSelection?.( position, position )
+
+        // Android keeps the cursor behind the inserted text by itself; told to, it moves before the text is in
+        if( Platform.OS !== `android` ) input.current?.setSelection?.( position, position )
     }, [ text ] )
 
     const [ pick_date, picker ] = use_date_picker( iso => insert( `${ iso } ` ) )

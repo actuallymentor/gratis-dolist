@@ -7,6 +7,7 @@
 
 ### Fixed
 - Android: the calendar is dark in dark mode
+- Android: `#`, `@`, `!`, `by` and the calendar put the cursor right behind what they insert, also in the middle of a task
 
 ## 2026-12-27
 

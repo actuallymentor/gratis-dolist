@@ -2,14 +2,11 @@ import { useEffect, useState } from 'react'
 import { dolist } from '../modules/dolist'
 import { begin_sync, follow_device } from '../modules/session'
 
-// The app and the widget's add sheet can be open together, in one runtime: the phone's signals are followed once
-let followers = 0
-let stop = null
+// The app and the widget's add sheet share one runtime: whichever is first starts following the phone, for good. The
+// connection outlives them too, so it still needs to hear about lost networks and long pauses
+let following = null
 const follow = () => {
-    if( !followers++ ) stop = follow_device()
-    return () => {
-        if( !--followers ) stop()
-    }
+    following ??= follow_device()
 }
 
 /**
@@ -29,6 +26,8 @@ export const use_dolist = () => {
     }, [] )
 
     // Network and foreground can start sync too, so they wait for the store as well
-    useEffect( () => status === `ready` ? follow() : undefined, [ status ] )
+    useEffect( () => {
+        if( status === `ready` ) follow()
+    }, [ status ] )
     return status
 }

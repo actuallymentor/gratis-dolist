@@ -1,5 +1,6 @@
 package sh.gratis.dolist
 
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.SystemClock
@@ -9,6 +10,7 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
 import android.text.style.UnderlineSpan
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -35,8 +37,8 @@ import expo.modules.ReactActivityDelegateWrapper
  * That takes a second to load when Dolist wasn't running, so a plain look-alike opens at once, keyboard up.
  *
  * Its field stays the one you type in, also once the real sheet is there: moving the keyboard to another field loses the
- * letters pressed meanwhile. So it lies over the real field, passes on every change and takes over its colors. Only when
- * the app itself asks for the focus (its # and @ buttons) the real field takes over.
+ * letters pressed meanwhile. So it lies over the real field, passes on every change and takes over its colors. The real
+ * field only takes over when you touch the rest of the sheet, whose buttons insert at its cursor.
  */
 class AddActivity : ReactActivity() {
 
@@ -70,9 +72,13 @@ class AddActivity : ReactActivity() {
     starter.layoutParams = starter.layoutParams.apply { if (resources.displayMetrics.widthPixels > widest) width = widest }
 
     early.typeface = Typeface.createFromAsset(assets, "fonts/Nunito-Medium.ttf")
-    early.doAfterTextChanged { pass_on() }
-    early.setOnEditorActionListener { _, action, _ ->
-      if (action == EditorInfo.IME_ACTION_DONE) real?.onEditorAction(action) ?: run { done_early = true }
+    early.doAfterTextChanged {
+      done_early = false
+      pass_on()
+    }
+    early.setOnEditorActionListener { _, action, key ->
+      val enter = action == EditorInfo.IME_NULL && key?.action == KeyEvent.ACTION_DOWN // a real keyboard's
+      if (action == EditorInfo.IME_ACTION_DONE || enter) real?.onEditorAction(EditorInfo.IME_ACTION_DONE) ?: run { done_early = early.text.isNotBlank() }
       true
     }
     early.requestFocus()
@@ -114,7 +120,11 @@ class AddActivity : ReactActivity() {
     real = field
     starter.background = null
     starter.isClickable = false
-    findViewById<View>(R.id.add_box).background = null
+    val box = findViewById<View>(R.id.add_box)
+    box.background = null
+
+    // Room to follow the real field up without being cut off
+    listOf(starter, box).forEach { it.layoutParams = it.layoutParams.apply { height = ViewGroup.LayoutParams.MATCH_PARENT } }
     findViewById<View>(R.id.add_grip).visibility = View.INVISIBLE
     findViewById<View>(R.id.add_mark).visibility = View.INVISIBLE
 
@@ -123,11 +133,12 @@ class AddActivity : ReactActivity() {
     early.setTextColor(getColor(R.color.add_text))
     early.setHintTextColor(getColor(R.color.add_faint))
 
-    // An unsent draft goes first
+    // An unsent draft goes first, and is never sent unseen
     val draft = field.text?.toString().orEmpty()
     if (draft.isNotEmpty()) early.text.insert(0, if (draft.endsWith(" ") || early.text.isEmpty()) draft else "$draft ")
+    val send = done_early && draft.isEmpty()
     pass_on()
-    if (done_early) field.post { field.onEditorAction(EditorInfo.IME_ACTION_DONE) }
+    if (send) field.post { field.onEditorAction(EditorInfo.IME_ACTION_DONE) }
   }
 
   private fun pass_on() {
@@ -170,11 +181,24 @@ class AddActivity : ReactActivity() {
     }
   }
 
-  // The second tap of a double tap on the widget would land beside the sheet and close it
-  override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-    SystemClock.uptimeMillis() - opened < DOUBLE_TAP || super.dispatchTouchEvent(event)
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
 
-  // Back to the home screen in one go, not into Dolist
+    // The second tap of a double tap on the widget would land beside the sheet and close it
+    if (SystemClock.uptimeMillis() - opened < DOUBLE_TAP) return true
+
+    val on_field = Rect().also(early::getGlobalVisibleRect).contains(event.x.toInt(), event.y.toInt())
+    if (event.action == MotionEvent.ACTION_DOWN && starter.visibility == View.VISIBLE && !on_field) real?.let(::take_over)
+    return super.dispatchTouchEvent(event)
+  }
+
+  private fun take_over(field: ReactEditText) {
+    field.requestFocusFromJS()
+    field.setSelection(early.selectionStart.coerceIn(0, field.length()), early.selectionEnd.coerceIn(0, field.length()))
+  }
+
+  // Straight back to the home screen. The app must not hear of it: it would go back a page behind the sheet
+  @Deprecated("Android's name for it")
+  override fun onBackPressed() = finish()
   override fun invokeDefaultOnBackPressed() = finish()
 
   private companion object {

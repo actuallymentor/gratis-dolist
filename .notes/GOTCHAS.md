@@ -113,3 +113,5 @@
 - Android drops toasts from an app that isn't on screen and may not notify ("Suppressing toast … by user request"): show first, then close.
 - `am force-stop` disables an app's widgets until it's opened again (Android 15). To test a cold widget: HOME, then `kill -9` as root (`adb root` works on `dolist35`). `am start` on AddActivity needs root too.
 - A `while` loop in `adb shell` keeps running on the phone after adb is killed, and taps later: give it an end.
+- Never add `expo-system-ui`: it resets the light/dark choice to the phone's whenever an activity opens, so the widget's sheet turned a dark app light. Android follows the system without it.
+- Android back button in a second activity: React Navigation of the app *behind* it takes the event. AddActivity finishes itself in `onBackPressed`.

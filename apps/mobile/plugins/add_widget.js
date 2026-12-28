@@ -12,7 +12,7 @@ const with_files = config => withDangerousMod( config, [ `android`, mod => {
     return mod
 } ] )
 
-// Its own task, kept out of Recents: closing it lands on the home screen, never in Dolist. Leaving it closes it (the draft stays)
+// Its own task, kept out of Recents: closing it lands on the home screen, never in Dolist. Leaving it closes it (the draft stays, once Dolist has loaded)
 const ACTIVITY = {
     'android:name': `.AddActivity`,
     'android:exported': `false`,
