@@ -8,6 +8,7 @@ on:
       - apps/mobile/runtime.json
       - apps/mobile/app.config.js
       - apps/mobile/plugins/**
+      - apps/mobile/native/**
       - apps/mobile/certs/**
       - apps/mobile/assets/**
       - apps/mobile/e2e/**

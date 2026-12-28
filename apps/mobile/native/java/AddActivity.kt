@@ -9,7 +9,6 @@ import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
-import android.text.style.UnderlineSpan
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -46,7 +45,7 @@ class AddActivity : ReactActivity() {
   private lateinit var starter: View
   private lateinit var early: EditText
   private var real: ReactEditText? = null
-  private var colors = emptyList<Color>()
+  private var colors: List<Color>? = null
   private var done_early = false
   private var opened = 0L
 
@@ -72,9 +71,13 @@ class AddActivity : ReactActivity() {
     starter.layoutParams = starter.layoutParams.apply { if (resources.displayMetrics.widthPixels > widest) width = widest }
 
     early.typeface = Typeface.createFromAsset(assets, "fonts/Nunito-Medium.ttf")
+
+    // Left before Dolist was there to keep it as a draft
+    early.setText(getPreferences(MODE_PRIVATE).getString(TYPED, ""))
+    early.setSelection(early.length())
     early.doAfterTextChanged {
       done_early = false
-      colors = emptyList() // an edit can drop them
+      colors = null // an edit can change them
       pass_on()
     }
     early.setOnEditorActionListener { _, action, key ->
@@ -121,6 +124,7 @@ class AddActivity : ReactActivity() {
   // The real sheet is there: show it, with only the plain field left above it
   private fun uncover(field: ReactEditText) {
     real = field
+    getPreferences(MODE_PRIVATE).edit().remove(TYPED).apply()
     field.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // screen readers get one field, not two
     starter.background = null
     starter.isClickable = false
@@ -144,9 +148,19 @@ class AddActivity : ReactActivity() {
     if (done_early) field.post { if (done_early) field.onEditorAction(EditorInfo.IME_ACTION_DONE) }
   }
 
+  // Only the letters that changed: the rest keeps its colors until the app has read the new text
   private fun pass_on() {
     val text = real?.text ?: return
-    if (text.toString() != early.text.toString()) text.replace(0, text.length, early.text.toString())
+    val typed = early.text.toString()
+    if (text.toString() == typed) return
+    val start = text.commonPrefixWith(typed).length
+    val end = text.drop(start).commonSuffixWith(typed.drop(start)).length
+    text.replace(start, text.length - end, typed.substring(start, typed.length - end))
+  }
+
+  override fun onPause() {
+    super.onPause()
+    if (real == null) getPreferences(MODE_PRIVATE).edit().putString(TYPED, early.text.toString()).apply()
   }
 
   // Exactly over the real field, which moves up as chips appear, and in its colors
@@ -170,7 +184,6 @@ class AddActivity : ReactActivity() {
       when (span) {
         is ForegroundColorSpan -> Color(at, ink = span.foregroundColor)
         is BackgroundColorSpan -> Color(at, paper = span.backgroundColor)
-        is UnderlineSpan -> Color(at, line = true)
         else -> null
       }
     }
@@ -180,12 +193,11 @@ class AddActivity : ReactActivity() {
     colors = wanted
   }
 
-  private data class Color(val at: Pair<Int, Int>, val ink: Int? = null, val paper: Int? = null, val line: Boolean = false)
+  private data class Color(val at: Pair<Int, Int>, val ink: Int? = null, val paper: Int? = null)
   private class Copied(val color: Color) : CharacterStyle() {
     override fun updateDrawState(paint: TextPaint) {
       color.ink?.let { paint.color = it }
       color.paper?.let { paint.bgColor = it }
-      if (color.line) paint.isUnderlineText = true
     }
   }
 
@@ -200,8 +212,8 @@ class AddActivity : ReactActivity() {
   }
 
   private fun take_over(field: ReactEditText) {
-    field.requestFocusFromJS()
     field.setSelection(early.selectionStart.coerceIn(0, field.length()), early.selectionEnd.coerceIn(0, field.length()))
+    field.requestFocusFromJS()
   }
 
   // Straight back to the home screen. The app must not hear of it: it would go back a page behind the sheet
@@ -210,6 +222,7 @@ class AddActivity : ReactActivity() {
   override fun invokeDefaultOnBackPressed() = finish()
 
   private companion object {
+    const val TYPED = "typed"
     const val RISE = 180L
     const val DOUBLE_TAP = 500L
   }
