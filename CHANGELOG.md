@@ -8,7 +8,7 @@
 ### Fixed
 - Android: the calendar is dark in dark mode (also needs the new APK)
 - Android: `#`, `@`, `!`, `by` and the calendar put the cursor right behind what they insert, also in the middle of a task
-- Android: when Android had closed Dolist in the background, text shared into it was lost, and links and the icon's Triage shortcut opened "Add a task" instead (needs the new APK)
+- Android: when Android had closed Dolist in the background, text shared into it was lost, and links and the icon's Triage shortcut opened "Add a task" instead (needs the new APK, 1.0.19 or later)
 
 ## 2026-12-27
 
