@@ -3,10 +3,10 @@
 ## 2026-12-28
 
 ### Added
-- Android: "Add task" home-screen widget. Tap it and a sheet opens over the home screen with the keyboard up, so you can type at once; the task is saved without opening Dolist. Long-press the home screen, Widgets, Dolist
+- Android: "Add task" home-screen widget. Tap it and a sheet opens over the home screen with the keyboard up, so you can type at once; the task is saved without opening Dolist. Long-press the home screen, Widgets, Dolist. Needs the new APK (1.0.16 or later)
 
 ### Fixed
-- Android: the calendar is dark in dark mode
+- Android: the calendar is dark in dark mode (also needs the new APK)
 - Android: `#`, `@`, `!`, `by` and the calendar put the cursor right behind what they insert, also in the middle of a task
 
 ## 2026-12-27
