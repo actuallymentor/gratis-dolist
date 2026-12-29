@@ -29,9 +29,9 @@ curl https://dolist.gratis.sh/api/v1/tasks \
 
 | | |
 | --- | --- |
-| `title` | Required, up to 500 characters. Kept as written: no shorthand, so it always lands in Triage |
+| `title` | Required, up to 500 characters. Kept as written: no shorthand, so it lands in Triage (unless you changed Triage's filter) |
 | `notes` | Optional, up to 20,000 characters |
-| `Idempotency-Key` header | Optional. The same key again returns the same task (200) instead of adding another (201) |
+| `Idempotency-Key` header | Optional. Use a new one for each task. The same key again adds nothing and returns the first task's `id` and `url` (200, not 201) |
 | Reply | `{ "id", "title", "url" }`, or `{ "error" }` with 400, 401, 413, 429 or 503 |
 | Limits | 60 tasks a minute, 1,000 a day, per key or app |
 

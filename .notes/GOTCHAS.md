@@ -128,3 +128,5 @@
 - The OAuth library compares full URLs with ORIGIN; wrangler dev rewrites them → `public_request` puts them back.
 - Consent page (/authorize) is a web app route; a browser still on a service worker from before 2026-12-29 sends it to Horizons once, then it's fine.
 - After a change to the tool or the OAuth metadata, ChatGPT needs the plugin refreshed or added again.
+- Sync restarts itself (`ctx.abort`) when an added task can't be saved: memory would otherwise say "saved" on the retry.
+- WebKit e2e on a busy machine: Playwright's `fill` can lose focus and type nowhere, and 30 s tests time out. Check `uptime` (the host is shared) and compare with main before hunting a bug. `page.route` misses requests that go through the service worker in WebKit.

@@ -40,7 +40,9 @@ const server_of = origin => {
         scopesSupported: [ SCOPE, `offline_access` ],
         refreshTokenTTL: IDLE_SECONDS,
         refreshTokenIdleTTL: IDLE_SECONDS,
-        clientRegistrationTTL: IDLE_SECONDS,
+
+        // Only renewed past its half: twice as long outlives every connection. Unused ones go sooner (auth.js may_register)
+        clientRegistrationTTL: 2 * IDLE_SECONDS,
 
         // ChatGPT and Claude name themselves by URL, a document they host. Others register first
         clientIdMetadataDocumentEnabled: true,
@@ -110,6 +112,9 @@ export const answer_request = async c => {
             metadata: { name: consent.clientName, returns_to: consent.redirectHost },
             scope: [ SCOPE, ...request.scope.filter( scope => scope === `offline_access` ) ],
             props: {},
+
+            // Connecting again and giving up halfway must not cut off the connection that works
+            revokeExistingGrants: false,
         } )
         return { redirect_to: redirectTo }
     } )

@@ -17,7 +17,12 @@ const post_form = ( call, path, body ) => call( path, { method: `POST`, body: ne
 
 const make_key = async ( page, name ) => {
     await page.goto( `/settings` )
-    await page.getByLabel( `API key name` ).fill( name )
+
+    // WebKit on a busy machine can lose focus between Playwright's focus and its typing: the text then goes nowhere
+    await expect( async () => {
+        await page.getByLabel( `API key name` ).fill( name )
+        await expect( page.getByLabel( `API key name` ) ).toHaveValue( name, { timeout: 1000 } )
+    } ).toPass()
     await page.getByRole( `button`, { name: `Create`, exact: true } ).click()
     const key = await page.locator( `[data-new-key]` ).textContent()
     expect( key ).toMatch( /^dl_[\w-]{43}$/ )
@@ -109,7 +114,8 @@ test( `the API explains bad requests, repeats safely and stops floods`, async ( 
     const first = await add( { title: `Once` }, { 'idempotency-key': `order-1` } )
     const again = await add( { title: `Once` }, { 'idempotency-key': `order-1` } )
     expect( [ first.status, again.status ] ).toEqual( [ 201, 200 ] )
-    expect( await again.json() ).toEqual( await first.json() )
+    const { id: once_id, url: once_url } = await first.json()
+    expect( await again.json() ).toEqual( { id: once_id, url: once_url } )
     await page.goto( ( await ( await add( { title: `Once` }, { 'idempotency-key': `order-1` } ) ).json() ).url )
     await page.getByLabel( `Title`, { exact: true } ).fill( `Once, private` )
     await page.keyboard.press( `Escape` )
@@ -248,4 +254,25 @@ test( `an API key also works as an MCP token`, async ( { browser, browserName } 
     await client.callTool( { name: `add_task`, arguments: { title: `From an agent` } } )
     await page.goto( `/triage` )
     await expect( page.getByRole( `article` ).filter( { hasText: `From an agent` } ) ).toBeVisible()
+} )
+
+test( `Settings says when it can't load what's connected, and still shows the rest`, async ( { browser } ) => {
+
+    const { page } = await device( browser, tenant() )
+    await sign_in_by_code( page, new_email() )
+    await make_key( page, `Shortcuts` )
+
+    // Failed in the page itself: a route doesn't see requests that pass through the service worker in WebKit
+    await page.addInitScript( () => {
+        const real_fetch = window.fetch
+        window.apps_down = true
+        window.fetch = ( path, ...rest ) => window.apps_down && path === `/api/apps` ? Promise.reject( new TypeError( `down` ) ) : real_fetch( path, ...rest )
+    } )
+    await page.reload()
+    await expect( page.getByText( `Couldn't load your connections` ) ).toBeVisible()
+    await expect( page.locator( `[data-key="Shortcuts"]` ) ).toBeVisible()
+
+    await page.evaluate( () => window.apps_down = false )
+    await page.getByRole( `button`, { name: `Try again` } ).click()
+    await expect( page.getByText( `Couldn't load your connections` ) ).toHaveCount( 0 )
 } )

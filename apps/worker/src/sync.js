@@ -102,9 +102,9 @@ export class Sync extends WsServerDurableObject {
         }
         if( !this.may_add( source ) ) return { limited: true }
 
-        // Answer only once it's on disk
+        // Its title stays text when the user edits it later (literal_mask). Answer only once it's on disk
         const errors = this.save_errors
-        const added = add_task( this.store, { ...task, id } )
+        const added = add_task( this.store, { ...task, id, literal_mask: [ [ 0, task.title.length ] ] } )
         await this.saved()
 
         // Failed: start over from what is on disk (this call rejects), or a retry would find the task in memory and call it saved

@@ -19,8 +19,9 @@ const LINKS_PER_EMAIL = 5        // per hour
 const LINKS_PER_SOURCE = 20      // per hour
 const LAST_SEEN_EVERY = 5 * MINUTE
 const MAX_KEYS = 50              // API keys per user
+const APP_UNUSED_DAYS = 30        // registered, but nobody connected it: forgotten
 const APPS_PER_SOURCE = 50       // app registrations per hour
-const APPS_ALL = 200             // all sources: bounds what a year of them can take up
+const APPS_ALL = 200             // all sources
 
 const SCHEMA = `
     CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, email TEXT UNIQUE, created INTEGER NOT NULL );
@@ -489,20 +490,22 @@ export class Auth extends DurableObject {
 
     // Pages by key: the cursor is the last one given out
     kv_list( { prefix = ``, limit = 1000, cursor = `` } = {} ) {
-        const found = this.rows( `SELECT key, metadata FROM oauth_kv WHERE key >= ? AND substr( key, 1, ? ) = ? AND key > ? AND ( expires IS NULL OR expires > ? ) ORDER BY key LIMIT ?`,
-            prefix, prefix.length, prefix, cursor, Date.now() / 1000, limit + 1 )
+        const found = this.rows( `SELECT key, metadata FROM oauth_kv WHERE key >= ? AND key < ? AND key > ? AND ( expires IS NULL OR expires > ? ) ORDER BY key LIMIT ?`,
+            prefix, `${ prefix }\uffff`, cursor, Date.now() / 1000, limit + 1 )
         const keys = found.slice( 0, limit ).map( ( { key, metadata } ) => ( { name: key, metadata: metadata ? JSON.parse( metadata ) : undefined } ) )
         return found.length > limit ? { keys, list_complete: false, cursor: keys.at( -1 ).name } : { keys, list_complete: true }
     }
 
     /**
-     * Anyone may register an app (it can do nothing until a user allows it), so count them.
+     * Anyone may register an app (it can do nothing until a user allows it), so count them, and forget the unused.
      * @param {string} source - caller address
      * @returns {boolean}
      */
     may_register( source ) {
         const now = Date.now()
         this.sql.exec( `DELETE FROM app_registrations WHERE at < ?`, now - HOUR )
+        this.sql.exec( `DELETE FROM oauth_kv WHERE key >= 'client:' AND key < 'client;' AND json_extract( value, '$.registrationDate' ) < ?
+            AND substr( key, 8 ) NOT IN ( SELECT json_extract( value, '$.clientId' ) FROM oauth_kv WHERE key >= 'grant:' AND key < 'grant;' )`, now / 1000 - APP_UNUSED_DAYS * 86_400 )
         const [ { mine, total } ] = this.rows( `SELECT count( CASE WHEN source = ? THEN 1 END ) AS mine, count(*) AS total FROM app_registrations`, source )
         if( mine >= APPS_PER_SOURCE || total >= APPS_ALL ) return false
         this.sql.exec( `INSERT INTO app_registrations ( source, at ) VALUES ( ?, ? )`, source, now )

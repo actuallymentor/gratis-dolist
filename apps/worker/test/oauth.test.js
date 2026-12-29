@@ -137,4 +137,17 @@ describe( `ChatGPT as an OAuth client`, () => {
         expect( refreshed.access_token ? await oauth.validate( refreshed.access_token ) : null ).toBeNull()
         expect( ( await oauth.api.listUserGrants( user_id ) ).items.some( ( { id } ) => id === grant_id ) ).toBe( false )
     } )
+
+    it( `forgets registered apps nobody connected, and keeps the ones in use`, () => {
+
+        const now = Date.now() / 1000
+        const old = JSON.stringify( { registrationDate: now - 31 * 86_400 } )
+        auth.kv_put( `client:unused`, old, null, null )
+        auth.kv_put( `client:used`, old, null, null )
+        auth.kv_put( `client:new`, JSON.stringify( { registrationDate: now } ), null, null )
+        auth.kv_put( `grant:someone:1`, JSON.stringify( { clientId: `used` } ), null, null )
+
+        auth.may_register( `192.0.2.1` )
+        expect( auth.kv_list( { prefix: `client:` } ).keys.map( ( { name } ) => name ) ).toEqual( [ `client:new`, `client:used` ] )
+    } )
 } )

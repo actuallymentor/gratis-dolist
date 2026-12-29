@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Copy, KeyRound, Trash2, Unplug } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { API_HELP, connection_note } from '@dolist/app'
 import { api } from '../../modules/sync'
+import { use_app_store } from '../../stores/app'
 
 const icon = { size: 16, strokeWidth: 1.5, 'aria-hidden': true }
 
@@ -24,20 +25,33 @@ export default function ConnectionsSection() {
     const [ busy, set_busy ] = useState( false )
     const [ failed, set_failed ] = useState( false )
 
-    // A failed load keeps what was shown, and says so: "nothing connected" must be true
+    // A failed load keeps what was shown, and says so: "nothing connected" must be true.
+    // Only the newest counts: a slow older reply would bring back a key that was just revoked
+    const newest = useRef( 0 )
     const load = async () => {
-        try {
-            const [ apps, keys ] = await Promise.all( [ api( `/api/apps` ), api( `/api/keys` ) ] )
-            set_apps( apps )
-            set_keys( keys )
-            set_failed( false )
-        } catch {
-            set_failed( true )
-        }
+        const turn = ++newest.current
+        const [ apps, keys ] = await Promise.allSettled( [ api( `/api/apps` ), api( `/api/keys` ) ] )
+        if( turn !== newest.current ) return
+        if( apps.value ) set_apps( apps.value )
+        if( keys.value ) set_keys( keys.value )
+        set_failed( !apps.value || !keys.value )
     }
     useEffect( () => {
         load()
+
+        // Back from connecting an app in another tab
+        const refresh = () => document.visibilityState === `visible` && load()
+        document.addEventListener( `visibilitychange`, refresh )
+        return () => document.removeEventListener( `visibilitychange`, refresh )
     }, [] )
+
+    // A typed name or a key not copied yet: no automatic app update may reload it away
+    const mark_unsaved = use_app_store( state => state.mark_unsaved )
+    const pending = !!name.trim() || !!new_key
+    useEffect( () => {
+        mark_unsaved( `api-key`, pending )
+        return () => mark_unsaved( `api-key`, false )
+    }, [ pending, mark_unsaved ] )
 
     const attempt = action => async ( ...args ) => {
         try {

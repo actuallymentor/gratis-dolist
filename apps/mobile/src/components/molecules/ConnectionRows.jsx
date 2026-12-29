@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Alert, Clipboard, Linking, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Alert, AppState, Clipboard, Linking, View } from 'react-native'
 import { Copy, KeyRound, Trash2, Unplug } from 'lucide-react-native'
 import { API_HELP, connection_note } from '@dolist/app'
 import Button from '../atoms/Button'
@@ -28,19 +28,24 @@ export default function ConnectionRows() {
     const [ busy, set_busy ] = useState( false )
     const [ failed, set_failed ] = useState( false )
 
-    // A failed load keeps what was shown, and says so: "nothing connected" must be true
+    // A failed load keeps what was shown, and says so: "nothing connected" must be true.
+    // Only the newest counts: a slow older reply would bring back a key that was just revoked
+    const newest = useRef( 0 )
     const load = async () => {
-        try {
-            const [ apps, keys ] = await Promise.all( [ api( `/api/apps` ), api( `/api/keys` ) ] )
-            set_apps( apps )
-            set_keys( keys )
-            set_failed( false )
-        } catch {
-            set_failed( true )
-        }
+        const turn = ++newest.current
+        const [ apps, keys ] = await Promise.allSettled( [ api( `/api/apps` ), api( `/api/keys` ) ] )
+        if( turn !== newest.current ) return
+        if( apps.value ) set_apps( apps.value )
+        if( keys.value ) set_keys( keys.value )
+        set_failed( !apps.value || !keys.value )
     }
     useEffect( () => {
-        if( signed_in ) load()
+        if( !signed_in ) return
+        load()
+
+        // Back from connecting one in the ChatGPT app
+        const app = AppState.addEventListener( `change`, state => state === `active` && load() )
+        return () => app.remove()
     }, [ signed_in ] )
 
     const attempt = action => async ( ...args ) => {

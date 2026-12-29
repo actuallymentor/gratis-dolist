@@ -22,7 +22,7 @@ const text = value => typeof value === `string` ? value.trim() : ``
  * @param {{ owner_id: string, source: string }} caller - whose tasks, and which key or app (limits count per source)
  * @param {{ title: string, notes?: string }} task
  * @param {string} [retry_key] - same key again = same task
- * @returns {Promise<{ task: { id: string, title: string, url: string } }|{ error: string, status: number }>}
+ * @returns {Promise<{ task: { id: string, title?: string, url: string }, repeated: boolean }|{ error: string, status: number }>}
  */
 const capture = async ( env, { owner_id, source }, { title: raw_title, notes: raw_notes }, retry_key ) => {
 
@@ -40,7 +40,10 @@ const capture = async ( env, { owner_id, source }, { title: raw_title, notes: ra
     } )
     if( limited ) return { error: `Too many tasks at once, try again later`, status: 429 }
     if( !id ) return { error: `Couldn't save the task, try again`, status: 503 }
-    return { task: { id, title, url: `${ env.ORIGIN }/triage?task=${ id }` }, repeated }
+
+    // A repeat doesn't echo a title: what was sent now may not be what the first request saved
+    const url = `${ env.ORIGIN }/triage?task=${ id }`
+    return { task: repeated ? { id, url } : { id, title, url }, repeated }
 }
 
 const app = new Hono()
@@ -71,7 +74,7 @@ app.post( `/api/v1/tasks`, bodyLimit( { maxSize: 200 * 1024, onError: too_big } 
 
 /* ── MCP ───────────────────────────────────────────────────────────────── */
 
-// Declared both ways: older clients only read `_meta`
+// Tells ChatGPT the tool needs sign-in; it reads this from `_meta`
 const securitySchemes = [ { type: `oauth2`, scopes: [ SCOPE ] } ]
 
 const mcp_server = ( env, caller ) => {
