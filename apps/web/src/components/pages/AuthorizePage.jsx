@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import Page from '../atoms/Page'
 import SignInPage, { Card } from './SignInPage'
 import { use_app_store } from '../../stores/app'
-import { api } from '../../modules/sync'
+import { api, refresh_account } from '../../modules/sync'
 
 /**
  * Another app (ChatGPT, Claude, …) asks to add tasks: who it is, what it gets, yes or no. The app opens this page with
@@ -13,6 +13,7 @@ import { api } from '../../modules/sync'
 export default function AuthorizePage() {
 
     const account = use_app_store( state => state.account )
+    const session_checked = use_app_store( state => state.session_checked )
     const { search } = useLocation()
     const navigate = useNavigate()
     const query = search.slice( 1 )
@@ -41,7 +42,7 @@ export default function AuthorizePage() {
         if( busy ) return
         set_busy( true )
         try {
-            const { redirect_to } = await api( `/api/authorize`, { method: `POST`, body: { query, allow } } )
+            const { redirect_to } = await api( `/api/authorize`, { method: `POST`, body: { query, allow, user_id: account.user_id } } )
             location.assign( redirect_to ) // stays busy: this page is on its way out
         } catch ( failure ) {
             toast.error( failure.message )
@@ -49,7 +50,12 @@ export default function AuthorizePage() {
         }
     }
 
-    // Not checked yet (or offline): nothing to show that could be wrong
+    if( !account && session_checked ) return <Page title="Connect an app">
+        <Card>
+            <p role="alert">Couldn't reach Dolist. Check your connection.</p>
+            <button onClick={ refresh_account }>Try again</button>
+        </Card>
+    </Page>
     if( !account ) return <Page title="Connect an app"><Card><p role="status">Checking your account…</p></Card></Page>
     if( !signed_in ) return <SignInPage subtitle="to connect an app" on_done={ () => {} } />
 

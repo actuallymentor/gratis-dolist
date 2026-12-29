@@ -123,7 +123,7 @@ export default function SettingsPage() {
 
             { /* Another sign-in starts clean: no backup of the last account still waiting to be saved */ }
             <SyncRows key={ session_id } />
-            <ConnectionRows />
+            <ConnectionRows key={ `connections-${ session_id }` } />
 
             <Rows title="Your data">
                 <Row title="Completed tasks" note="History, with reopen." action={ open( `/completed` ) } />

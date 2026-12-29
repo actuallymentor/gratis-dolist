@@ -105,11 +105,17 @@ test( `the API explains bad requests, repeats safely and stops floods`, async ( 
     }
     expect( ( await add( { title: `x`, notes: `x`.repeat( 300_000 ) } ) ).status ).toBe( 413 )
 
-    // A retry is the same task
+    // A retry is the same task, and never tells what became of it
     const first = await add( { title: `Once` }, { 'idempotency-key': `order-1` } )
     const again = await add( { title: `Once` }, { 'idempotency-key': `order-1` } )
     expect( [ first.status, again.status ] ).toEqual( [ 201, 200 ] )
     expect( await again.json() ).toEqual( await first.json() )
+    await page.goto( ( await ( await add( { title: `Once` }, { 'idempotency-key': `order-1` } ) ).json() ).url )
+    await page.getByLabel( `Title`, { exact: true } ).fill( `Once, private` )
+    await page.keyboard.press( `Escape` )
+    await page.goto( `/settings` )
+    await expect( page.getByLabel( `Sync status` ) ).toHaveText( `Synced` )
+    expect( await ( await add( { title: `Once` }, { 'idempotency-key': `order-1` } ) ).text() ).not.toContain( `private` )
 
     const flood = await Promise.all( Array.from( { length: 65 }, ( _, index ) => add( { title: `Flood ${ index }` } ) ) )
     expect( flood.filter( ( { status } ) => status === 429 ) ).toHaveLength( 6 ) // 60 a minute, one was used above
@@ -175,14 +181,20 @@ test( `an AI app connects: sign in, allow, add a task, stay connected, disconnec
     const refreshed = await ( await post_form( call, `/oauth/token`, { grant_type: `refresh_token`, client_id, refresh_token: tokens.refresh_token } ) ).json()
     await ( await mcp_client( call, refreshed.access_token ) ).callTool( { name: `add_task`, arguments: { title: `Still connected` } } )
 
+    // Connected a second time: still one row, and disconnecting means both
+    await page.goto( url )
+    const second = await sent_back( page, () => page.getByRole( `button`, { name: `Allow` } ).click() )
+
     // Disconnected in Settings: every token is dead at once
     page.on( `dialog`, dialog => dialog.accept() )
     await page.goto( `/settings` )
+    await expect( page.locator( `[data-app="Chat Example"]` ) ).toHaveCount( 1 )
     await expect( page.locator( `[data-app="Chat Example"]` ) ).toContainText( `chat.example.com` )
     await page.getByRole( `button`, { name: `Disconnect Chat Example` } ).click()
     await expect( page.locator( `[data-app="Chat Example"]` ) ).toHaveCount( 0 )
     expect( ( await call( `/mcp`, { method: `POST`, headers: { authorization: `Bearer ${ refreshed.access_token }` } } ) ).status ).toBe( 401 )
     expect( ( await post_form( call, `/oauth/token`, { grant_type: `refresh_token`, client_id, refresh_token: refreshed.refresh_token } ) ).status ).toBe( 400 )
+    expect( ( await post_form( call, `/oauth/token`, { ...exchange, code: second.get( `code` ), code_verifier: verifier } ) ).status ).toBe( 400 )
 } )
 
 test( `an email link opened in another tab carries the waiting app on`, async ( { browser } ) => {

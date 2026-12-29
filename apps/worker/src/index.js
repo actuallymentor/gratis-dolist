@@ -189,7 +189,7 @@ app.delete( `/api/keys/:id`, signed_in, async c => {
 } )
 
 app.get( `/api/apps`, signed_in, list_apps )
-app.delete( `/api/apps/:id`, signed_in, remove_app )
+app.delete( `/api/apps`, signed_in, remove_app )
 
 // The consent page (/authorize): who is asking, and the answer. The answer passed the origin check above
 app.get( `/api/authorize`, signed_in, describe_request )

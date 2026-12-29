@@ -1,4 +1,4 @@
-import { AuthorizationError, CimdFetchError, OAuthAuthorizationServer } from '@cloudflare/workers-oauth-provider'
+import { AuthorizationError, CimdFetchError, OAuthAuthorizationServer, authorizationErrorRedirect } from '@cloudflare/workers-oauth-provider'
 import { auth_of } from './stubs.js'
 
 // OAuth 2.1 for AI apps (ChatGPT and its dots, Claude): how they get a token for /mcp. Cloudflare's library does the
@@ -9,6 +9,9 @@ export const SCOPE = `tasks:add`
 
 // Unused this long = disconnected. Every refresh starts it again
 const IDLE_SECONDS = 365 * 86_400
+
+// Apps whose own document (see below) is kept for a day, in case their site is down
+const KEEP_COPY_OF = [ `chatgpt.com`, `claude.ai` ]
 
 // The one protected resource: tokens are bound to exactly this URL
 export const resource_of = env => `${ env.ORIGIN }/mcp`
@@ -25,34 +28,35 @@ const storage_of = auth => ( {
     list: options => auth.kv_list( options ),
 } )
 
+// One per origin, kept between requests: it remembers the apps' signing keys. Storage comes in per call
+const servers = new Map()
+const server_of = origin => {
+    if( !servers.has( origin ) ) servers.set( origin, new OAuthAuthorizationServer( {
+        issuer: origin,
+        resources: [ `${ origin }/mcp` ],
+        authorizeEndpoint: `/authorize`,
+        tokenEndpoint: `/oauth/token`,
+        clientRegistrationEndpoint: `/oauth/register`, // counted and size-limited in public.js
+        scopesSupported: [ SCOPE, `offline_access` ],
+        refreshTokenTTL: IDLE_SECONDS,
+        refreshTokenIdleTTL: IDLE_SECONDS,
+        clientRegistrationTTL: IDLE_SECONDS,
+
+        // ChatGPT and Claude name themselves by URL, a document they host. Others register first
+        clientIdMetadataDocumentEnabled: true,
+        clientIdMetadataDocumentFallback: { eligible: url => KEEP_COPY_OF.includes( new URL( url ).hostname ) },
+    } ) )
+    return servers.get( origin )
+}
+
 /**
- * The authorization server for this request's deployment.
+ * The authorization server on this request's storage.
  * @param {Object} c - Hono context
  * @returns {{ handle: Function, validate: Function, api: Object }} protocol endpoints, token check, consent + grants
  */
 export const oauth_of = c => {
-
-    const auth = auth_of( c )
-    const env = { OAUTH_KV: storage_of( auth ) }
-
-    const server = new OAuthAuthorizationServer( {
-        issuer: c.env.ORIGIN,
-        resources: [ resource_of( c.env ) ],
-        authorizeEndpoint: `/authorize`,
-        tokenEndpoint: `/oauth/token`,
-        clientRegistrationEndpoint: `/oauth/register`,
-        scopesSupported: [ SCOPE, `offline_access` ],
-        refreshTokenTTL: IDLE_SECONDS,
-        refreshTokenIdleTTL: IDLE_SECONDS,
-
-        // ChatGPT and Claude name themselves by URL (a document they host). Others register first: anyone may, so it's bounded
-        clientIdMetadataDocumentEnabled: true,
-        clientRegistrationCallback: async () => {
-            const allowed = await auth.may_register( c.req.header( `cf-connecting-ip` ) ?? `unknown` )
-            if( !allowed ) return { code: `temporarily_unavailable`, description: `Too many registrations, try again in an hour`, status: 429 }
-        },
-    } )
-
+    const env = { OAUTH_KV: storage_of( auth_of( c ) ) }
+    const server = server_of( c.env.ORIGIN )
     return {
         handle: request => server.fetch( request, env, c.executionCtx ),
         validate: token => server.validateToken( resource_of( c.env ), token, env ),
@@ -61,19 +65,20 @@ export const oauth_of = c => {
 }
 
 /**
- * Reads an app's request to connect (the query it opened /authorize with).
+ * Reads an app's request to connect (the query it opened /authorize with), then does something with it. A request we
+ * can't use, or an app we can't look up, is a 400 with the reason.
  * @param {Object} c - Hono context
  * @param {string} query
- * @returns {Promise<{ request: Object, consent: Object }|{ error: string }>}
+ * @param {( api: Object, request: Object, consent: Object ) => Promise<Object>} action - gives the JSON reply
  */
-const read_request = async ( c, query ) => {
+const with_request = async ( c, query, action ) => {
     const { api } = oauth_of( c )
     try {
         const request = await api.parseAuthRequest( new Request( `${ c.env.ORIGIN }/authorize?${ query }` ) )
-        return { api, request, consent: await api.describeConsent( request ) }
+        return c.json( await action( api, request, await api.describeConsent( request ) ) )
     } catch ( error ) {
-        if( error instanceof AuthorizationError ) return { error: `This app sent a request Dolist can't use: ${ error.description ?? error.message }` }
-        if( error instanceof CimdFetchError ) return { error: `Couldn't check which app this is. Try again in a moment.` }
+        if( error instanceof AuthorizationError ) return c.json( { error: `This app sent a request Dolist can't use: ${ error.description ?? error.message }` }, 400 )
+        if( error instanceof CimdFetchError ) return c.json( { error: `Couldn't check which app this is. Try again in a moment.` }, 400 )
         throw error
     }
 }
@@ -81,55 +86,59 @@ const read_request = async ( c, query ) => {
 /**
  * Hono handler: who is asking, for the consent page.
  */
-export const describe_request = async c => {
-    const { error, consent } = await read_request( c, new URL( c.req.url ).search.slice( 1 ) )
-    if( error ) return c.json( { error }, 400 )
-    const { clientName: name, clientDomain: domain = null, redirectHost: returns_to, redirectIsLoopback: on_this_device } = consent
-    return c.json( { name, domain, returns_to, on_this_device } )
-}
+export const describe_request = c => with_request( c, new URL( c.req.url ).search.slice( 1 ),
+    ( api, request, { clientName: name, redirectHost: returns_to, redirectIsLoopback: on_this_device } ) => ( { name, returns_to, on_this_device } ) )
 
 /**
  * Hono handler: the user's answer. Replies with where to send the browser: back to the app, with a code or a refusal.
  */
 export const answer_request = async c => {
 
-    const { query, allow } = await c.req.json().catch( () => ( {} ) )
-    const { error, api, request, consent } = await read_request( c, String( query ?? `` ) )
-    if( error ) return c.json( { error }, 400 )
+    const { query, allow, user_id } = await c.req.json().catch( () => ( {} ) )
 
-    if( allow !== true ) {
-        const back = new URL( request.redirectUri )
-        const reply = { error: `access_denied`, state: request.state, iss: request.issuer }
-        Object.entries( reply ).forEach( ( [ key, value ] ) => value && back.searchParams.set( key, value ) )
-        return c.json( { redirect_to: back.href } )
-    }
+    // Another tab may have switched accounts since the page named one
+    const { owner_id } = c.get( `session` )
+    if( user_id !== owner_id ) return c.json( { error: `You're signed in to another account now. Reload this page.` }, 409 )
 
-    const { redirectTo } = await api.completeAuthorization( {
-        request,
-        userId: c.get( `session` ).owner_id,
-        metadata: { name: consent.clientName, returns_to: consent.redirectHost },
-        scope: [ SCOPE, ...request.scope.filter( scope => scope === `offline_access` ) ],
-        props: {},
+    return with_request( c, String( query ?? `` ), async ( api, request, consent ) => {
+
+        if( allow !== true ) return { redirect_to: authorizationErrorRedirect( request, `access_denied` ) }
+
+        const { redirectTo } = await api.completeAuthorization( {
+            request,
+            userId: owner_id,
+            metadata: { name: consent.clientName, returns_to: consent.redirectHost },
+            scope: [ SCOPE, ...request.scope.filter( scope => scope === `offline_access` ) ],
+            props: {},
+        } )
+        return { redirect_to: redirectTo }
     } )
-    return c.json( { redirect_to: redirectTo } )
+}
+
+// Every connection of a user, newest first
+const grants_of = async ( api, owner_id, cursor ) => {
+    const { items, cursor: next } = await api.listUserGrants( owner_id, { cursor } )
+    const grants = next ? [ ...items, ...await grants_of( api, owner_id, next ) ] : items
+    return grants.sort( ( a, b ) => b.createdAt - a.createdAt )
 }
 
 /**
- * Hono handler: the user's connected apps, newest first. One still waiting to pick up its first token has no expiry
- * yet and isn't listed.
+ * Hono handler: the user's connected apps, newest first. An app connected twice (two ChatGPT accounts, or connected
+ * again) is one row, so disconnecting it always means all of it.
  */
 export const list_apps = async c => {
-    const { items } = await oauth_of( c ).api.listUserGrants( c.get( `session` ).owner_id )
-    const apps = items.filter( ( { expiresAt } ) => expiresAt )
-        .map( ( { id, metadata, createdAt } ) => ( { id, ...metadata, created: createdAt * 1000 } ) )
-        .sort( ( a, b ) => b.created - a.created )
-    return c.json( apps )
+    const grants = await grants_of( oauth_of( c ).api, c.get( `session` ).owner_id )
+    const newest = grants.filter( ( { clientId }, index ) => grants.findIndex( other => other.clientId === clientId ) === index )
+    return c.json( newest.map( ( { clientId: id, metadata, createdAt } ) => ( { id, ...metadata, created: createdAt * 1000 } ) ) )
 }
 
 /**
- * Hono handler: disconnects one, its tokens included.
+ * Hono handler: disconnects an app (`?id=`), its tokens included.
  */
 export const remove_app = async c => {
-    await oauth_of( c ).api.revokeGrant( c.req.param( `id` ), c.get( `session` ).owner_id )
+    const { owner_id } = c.get( `session` )
+    const { api } = oauth_of( c )
+    const grants = await grants_of( api, owner_id )
+    await Promise.all( grants.filter( ( { clientId } ) => clientId === c.req.query( `id` ) ).map( ( { id } ) => api.revokeGrant( id, owner_id ) ) )
     return c.json( { ok: true } )
 }

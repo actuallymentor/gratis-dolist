@@ -16,31 +16,32 @@ const copy = text => {
 
 /**
  * Settings → Connections: the address AI apps connect to, the connected ones, and API keys for everything else.
- * All of them can only add tasks. Needs an account.
+ * All of them can only add tasks. Needs an account; one mount per sign-in, so no key ever shows under another account.
  */
 export default function ConnectionRows() {
 
-    const account = use_app_store( state => state.account )
+    const signed_in = use_app_store( state => !!state.account?.signed_in )
     const [ apps, set_apps ] = useState( [] )
     const [ keys, set_keys ] = useState( [] )
     const [ name, set_name ] = useState( `` )
     const [ new_key, set_new_key ] = useState( null )
     const [ busy, set_busy ] = useState( false )
-    const user_id = account?.signed_in ? account.user_id : null
+    const [ failed, set_failed ] = useState( false )
 
-    // A failed load keeps what was shown
-    const load = () => {
-        api( `/api/apps` ).then( set_apps, () => {} )
-        api( `/api/keys` ).then( set_keys, () => {} )
+    // A failed load keeps what was shown, and says so: "nothing connected" must be true
+    const load = async () => {
+        try {
+            const [ apps, keys ] = await Promise.all( [ api( `/api/apps` ), api( `/api/keys` ) ] )
+            set_apps( apps )
+            set_keys( keys )
+            set_failed( false )
+        } catch {
+            set_failed( true )
+        }
     }
-
-    // Another account (or none): its keys never show under this one
     useEffect( () => {
-        set_apps( [] )
-        set_keys( [] )
-        set_new_key( null )
-        if( user_id ) load()
-    }, [ user_id ] )
+        if( signed_in ) load()
+    }, [ signed_in ] )
 
     const attempt = action => async ( ...args ) => {
         try {
@@ -54,8 +55,7 @@ export default function ConnectionRows() {
         if( busy || !name.trim() ) return
         set_busy( true )
         try {
-            const { key } = await api( `/api/keys`, { method: `POST`, body: { name } } )
-            set_new_key( key )
+            set_new_key( await api( `/api/keys`, { method: `POST`, body: { name } } ) )
             set_name( `` )
             load()
         } finally {
@@ -70,21 +70,22 @@ export default function ConnectionRows() {
 
     const revoke_key = key => ask( `Revoke “${ key.name }”?`, `Whatever uses it can't add tasks any more.`, `Revoke`, async () => {
         await api( `/api/keys/${ key.id }`, { method: `DELETE` } )
-        set_new_key( null )
+        set_new_key( shown => shown?.id === key.id ? null : shown )
         toast( `Key revoked` )
         load()
     } )
 
     const disconnect = app => ask( `Disconnect ${ app.name }?`, `It can't add tasks any more.`, `Disconnect`, async () => {
-        await api( `/api/apps/${ app.id }`, { method: `DELETE` } )
+        await api( `/api/apps?id=${ encodeURIComponent( app.id ) }`, { method: `DELETE` } )
         toast( `Disconnected ${ app.name }` )
         load()
     } )
 
-    if( !user_id ) return null
+    if( !signed_in ) return null
     const address = `${ ORIGIN }/mcp`
 
     return <Rows title="Connections">
+        { failed && <Row key="failed" title="Couldn't load your connections" note="What's connected may be missing here." action={ <Button onPress={ load }>Try again</Button> } /> }
         <Row key="address" title="AI apps" note={ `ChatGPT, Claude and others can add tasks to your Triage. Add this MCP server there: ${ address }` }
             action={ <Button icon={ Copy } label="Copy MCP server address" onPress={ () => copy( address ) }>Copy</Button> }
         />
@@ -99,8 +100,8 @@ export default function ConnectionRows() {
                 <Button kind="link" onPress={ () => Linking.openURL( API_HELP ) }>How to use one</Button>
             </View>
         </Row>
-        { new_key && <Row key="new" title="Your new key" note={ `Copy it now, it won't be shown again. ${ new_key }` }
-            action={ <Button icon={ Copy } label="Copy API key" onPress={ () => copy( new_key ) }>Copy</Button> }
+        { new_key && <Row key="new" title="Your new key" note={ `Copy it now, it won't be shown again. ${ new_key.key }` }
+            action={ <Button icon={ Copy } label="Copy API key" onPress={ () => copy( new_key.key ) }>Copy</Button> }
         /> }
         { keys.map( key => <Row key={ key.id } title={ key.name } note={ connection_note( key ) }
             action={ <Button icon={ Trash2 } label={ `Revoke ${ key.name }` } onPress={ () => revoke_key( key ) }>Revoke</Button> }

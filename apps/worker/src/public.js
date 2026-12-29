@@ -33,10 +33,14 @@ const capture = async ( env, { owner_id, source }, { title: raw_title, notes: ra
     if( title.length > MAX_TITLE ) return { error: `title is longer than ${ MAX_TITLE } characters, put the rest in notes`, status: 400 }
     if( notes.length > MAX_NOTES ) return { error: `notes are longer than ${ MAX_NOTES } characters`, status: 400 }
 
-    const { error, id, title: saved_title, repeated } = await sync_of( env, owner_id ).add_task( { title, notes }, { source, retry_key } )
-    if( error === `limit` ) return { error: `Too many tasks at once, try again later`, status: 429 }
-    if( error ) return { error: `Couldn't save the task, try again`, status: 503 }
-    return { task: { id, title: saved_title, url: `${ env.ORIGIN }/triage?task=${ id }` }, repeated }
+    // Not saved, or cut off by a deploy: either way, trying again is right
+    const { limited, id, repeated } = await sync_of( env, owner_id ).add_task( { title, notes }, { source, retry_key } ).catch( error => {
+        console.error( `add_task:`, error?.message )
+        return {}
+    } )
+    if( limited ) return { error: `Too many tasks at once, try again later`, status: 429 }
+    if( !id ) return { error: `Couldn't save the task, try again`, status: 503 }
+    return { task: { id, title, url: `${ env.ORIGIN }/triage?task=${ id }` }, repeated }
 }
 
 const app = new Hono()
@@ -79,7 +83,7 @@ const mcp_server = ( env, caller ) => {
         description: `Adds a task to the user's Dolist, in Triage, where they sort new tasks themselves. Use it when the user asks to add, save or remember something to do. It can't set dates, projects or labels, and can't read or change existing tasks: if the user mentions a date, keep it in the title or notes.`,
         inputSchema: z.object( {
             title: z.string().min( 1 ).max( MAX_TITLE ).describe( `What to do, short, in the user's language. E.g. "Reply to Anna about the contract"` ),
-            notes: z.string().max( MAX_NOTES ).optional().describe( `Details, context or links. Leave out if there are none` ),
+            notes: z.string().max( MAX_NOTES ).nullish().describe( `Details, context or links. Leave out if there are none` ),
         } ),
         outputSchema: z.object( { id: z.string(), title: z.string(), url: z.string() } ),
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -118,10 +122,17 @@ app.all( `/mcp`, mcp )
 app.all( `/.well-known/oauth-protected-resource/*`, mcp )
 app.all( `/.well-known/oauth-protected-resource`, mcp )
 
+// Anyone may register an app: it can do nothing until a user allows it, but each one is kept, next to everyone's accounts
+const MAX_REGISTRATION = 4 * 1024
+const registration_limit = async ( c, next ) => {
+    if( c.req.method !== `POST` || await auth_of( c ).may_register( c.req.header( `cf-connecting-ip` ) ?? `unknown` ) ) return next()
+    return c.json( { error: `temporarily_unavailable`, error_description: `Too many registrations, try again in an hour` }, 429 )
+}
+
 const oauth = c => oauth_of( c ).handle( public_request( c ) )
 app.all( `/.well-known/oauth-authorization-server`, oauth )
 app.all( `/oauth/token`, oauth )
-app.all( `/oauth/register`, oauth )
+app.all( `/oauth/register`, bodyLimit( { maxSize: MAX_REGISTRATION, onError: too_big } ), registration_limit, oauth )
 
 // Other discovery addresses clients try: a real 404, not the web app's page
 app.all( `/.well-known/*`, c => c.json( { error: `Not found` }, 404 ) )

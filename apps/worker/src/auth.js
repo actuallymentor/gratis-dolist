@@ -19,8 +19,8 @@ const LINKS_PER_EMAIL = 5        // per hour
 const LINKS_PER_SOURCE = 20      // per hour
 const LAST_SEEN_EVERY = 5 * MINUTE
 const MAX_KEYS = 50              // API keys per user
-const APPS_PER_SOURCE = 20       // app registrations per hour
-const APPS_ALL = 500             // all sources: bounds the table
+const APPS_PER_SOURCE = 50       // app registrations per hour
+const APPS_ALL = 200             // all sources: bounds what a year of them can take up
 
 const SCHEMA = `
     CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, email TEXT UNIQUE, created INTEGER NOT NULL );
@@ -30,6 +30,7 @@ const SCHEMA = `
     CREATE TABLE IF NOT EXISTS challenges ( challenge TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, expires INTEGER NOT NULL );
     CREATE TABLE IF NOT EXISTS api_keys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER );
     CREATE TABLE IF NOT EXISTS oauth_kv ( key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER, metadata TEXT );
+    CREATE INDEX IF NOT EXISTS oauth_kv_expires ON oauth_kv ( expires );
     CREATE TABLE IF NOT EXISTS app_registrations ( source TEXT, at INTEGER NOT NULL );
     CREATE TABLE IF NOT EXISTS failures ( at INTEGER NOT NULL, source TEXT );
     CREATE TABLE IF NOT EXISTS email_sends ( email TEXT NOT NULL, source TEXT, at INTEGER NOT NULL );
@@ -470,17 +471,26 @@ export class Auth extends DurableObject {
 
     kv_put( key, value, expires, metadata ) {
         this.sql.exec( `DELETE FROM oauth_kv WHERE expires <= ?`, Date.now() / 1000 )
+
+        // A refresh that was under way when the user disconnected must not bring the app back
+        const [ , grant ] = /^(?:grant|token):([^:]+:[^:]+)/.exec( key ) ?? []
+        if( grant && this.kv_get( `gone:${ grant }` ) ) return
         this.sql.exec( `INSERT OR REPLACE INTO oauth_kv ( key, value, expires, metadata ) VALUES ( ?, ?, ?, ? )`, key, value, expires, metadata && JSON.stringify( metadata ) )
     }
 
+    // A grant (`grant:user:id`) goes with its tokens (`token:user:id:…`) in one step, for good
     kv_delete( key ) {
         this.sql.exec( `DELETE FROM oauth_kv WHERE key = ?`, key )
+        if( !key.startsWith( `grant:` ) ) return
+        const grant = key.slice( `grant:`.length )
+        this.kv_put( `gone:${ grant }`, `1`, Date.now() / 1000 + HOUR / 1000, null )
+        this.kv_list( { prefix: `token:${ grant }:` } ).keys.forEach( ( { name } ) => this.kv_delete( name ) )
     }
 
     // Pages by key: the cursor is the last one given out
     kv_list( { prefix = ``, limit = 1000, cursor = `` } = {} ) {
-        const found = this.rows( `SELECT key, metadata FROM oauth_kv WHERE substr( key, 1, ? ) = ? AND key > ? AND ( expires IS NULL OR expires > ? ) ORDER BY key LIMIT ?`,
-            prefix.length, prefix, cursor, Date.now() / 1000, limit + 1 )
+        const found = this.rows( `SELECT key, metadata FROM oauth_kv WHERE key >= ? AND substr( key, 1, ? ) = ? AND key > ? AND ( expires IS NULL OR expires > ? ) ORDER BY key LIMIT ?`,
+            prefix, prefix.length, prefix, cursor, Date.now() / 1000, limit + 1 )
         const keys = found.slice( 0, limit ).map( ( { key, metadata } ) => ( { name: key, metadata: metadata ? JSON.parse( metadata ) : undefined } ) )
         return found.length > limit ? { keys, list_complete: false, cursor: keys.at( -1 ).name } : { keys, list_complete: true }
     }

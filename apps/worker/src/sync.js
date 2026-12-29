@@ -90,22 +90,26 @@ export class Sync extends WsServerDurableObject {
      * @param {{ title: string, notes?: string }} task
      * @param {{ source: string, retry_key?: string }} from - which key or app; the same retry key again is the same task,
      *   also when it's been finished or deleted since
-     * @returns {Promise<{ id: string, title: string, repeated: boolean }|{ error: string }>}
+     * @returns {Promise<{ id: string, repeated: boolean }|{ limited: true }>} never what the task says now: callers may only
+     *   add. Rejects when it couldn't be saved
      */
     async add_task( task, { source, retry_key } ) {
 
         const id = retry_key ? `api-${ ( await sha256( `${ source } ${ retry_key }` ) ).slice( 0, 32 ) }` : undefined
         if( id && this.store.hasRow( `tasks`, id ) ) {
             await this.saved()
-            return { id, title: this.store.getCell( `tasks`, id, `title` ), repeated: true }
+            return { id, repeated: true }
         }
-        if( !this.may_add( source ) ) return { error: `limit` }
+        if( !this.may_add( source ) ) return { limited: true }
 
         // Answer only once it's on disk
         const errors = this.save_errors
         const added = add_task( this.store, { ...task, id } )
         await this.saved()
-        return this.save_errors > errors ? { error: `not_saved` } : { id: added, title: task.title, repeated: false }
+
+        // Failed: start over from what is on disk (this call rejects), or a retry would find the task in memory and call it saved
+        if( this.save_errors > errors ) this.ctx.abort( `Couldn't save an added task` )
+        return { id: added, repeated: false }
     }
 
     may_add( source ) {

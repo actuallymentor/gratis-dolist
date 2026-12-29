@@ -16,7 +16,7 @@ Installed apps update themselves. When Android needs a new APK, the app says so.
 
 Needs an account. Everything below can only *add* tasks: it can't see, change or delete them. Manage it in Settings → Connections.
 
-**ChatGPT (and its dots), Claude, other AI apps**: add `https://dolist.gratis.sh/mcp` as a custom MCP server with OAuth, then allow it. In ChatGPT: Plugins → + → Add custom MCP server. Dots use the plugins of your ChatGPT account.
+**ChatGPT (and its dots), Claude, other AI apps**: add `https://dolist.gratis.sh/mcp` as a custom MCP server with OAuth, then allow it. In ChatGPT: Plugins → + → Add custom MCP server. Dots use the plugins of your ChatGPT account. Landed on your tasks instead of a question? That browser had an old Dolist: connect again.
 
 **Scripts, Shortcuts, automations**: create an API key, then:
 

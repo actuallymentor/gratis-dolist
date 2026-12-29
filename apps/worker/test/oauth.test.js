@@ -117,4 +117,24 @@ describe( `ChatGPT as an OAuth client`, () => {
         const stranger = await crypto.subtle.generateKey( { name: `RSASSA-PKCS1-v1_5`, modulusLength: 2048, publicExponent: new Uint8Array( [ 1, 0, 1 ] ), hash: `SHA-256` }, true, [ `sign`, `verify` ] )
         expect( ( await token( oauth, { ...exchange, client_assertion: await assertion( { key: stranger.privateKey } ) } ) ).status ).toBe( 401 )
     } )
+
+    it( `stays disconnected when a refresh was under way`, async () => {
+
+        const oauth = oauth_of( context() )
+        const { exchange } = await allowed( oauth )
+        const tokens = await ( await token( oauth, { ...exchange, client_assertion: await assertion() } ) ).json()
+        const [ user_id, grant_id ] = tokens.refresh_token.split( `:` )
+
+        // Disconnect lands between the refresh reading the grant and writing it back
+        const { kv_put } = auth
+        auth.kv_put = async ( ...args ) => {
+            auth.kv_put = kv_put
+            await oauth.api.revokeGrant( grant_id, user_id )
+            return auth.kv_put( ...args )
+        }
+        const refreshed = await ( await token( oauth, { grant_type: `refresh_token`, client_id: CHATGPT.client_id, refresh_token: tokens.refresh_token, client_assertion_type: exchange.client_assertion_type, client_assertion: await assertion() } ) ).json()
+        expect( auth.kv_put ).toBe( kv_put )
+        expect( refreshed.access_token ? await oauth.validate( refreshed.access_token ) : null ).toBeNull()
+        expect( ( await oauth.api.listUserGrants( user_id ) ).items.some( ( { id } ) => id === grant_id ) ).toBe( false )
+    } )
 } )
