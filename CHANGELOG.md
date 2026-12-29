@@ -3,7 +3,8 @@
 ## 2026-12-29
 
 ### Added
-- add tasks from elsewhere: connect ChatGPT (and its dots), Claude and other AI apps with `https://dolist.gratis.sh/mcp`, or make an API key for scripts, Shortcuts and automations. Tasks land in Triage and show up on open devices at once. Apps and keys can only add tasks, never see or change them. Settings → Connections lists them, on web, desktop and phone
+- connect ChatGPT (and its dots), Claude and other AI apps with `https://dolist.gratis.sh/mcp`. They can read Triage, Horizons, projects, labels and completed tasks, search with the app's filters, and add, change, complete and delete tasks and projects. Changes show up on open devices at once. Settings → Connections lists them, on web, desktop and phone. Connected earlier today? That one can only add tasks: connect it again
+- add tasks from scripts, Shortcuts and automations with an API key (Settings → Connections)
 - Android: Dolist tells you once when a newer APK is out, and Settings keeps a Download button for it (from GitHub). Works in the APK you already have. A Play Store build never links to GitHub
 
 ## 2026-12-28

@@ -29,7 +29,7 @@ const SCHEMA = `
     CREATE TABLE IF NOT EXISTS passkeys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL, transports TEXT, label TEXT, created INTEGER NOT NULL, last_used INTEGER );
     CREATE TABLE IF NOT EXISTS email_links ( token_hash TEXT PRIMARY KEY, code_hash TEXT NOT NULL, email TEXT NOT NULL, attach_to TEXT, source TEXT, created INTEGER NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0 );
     CREATE TABLE IF NOT EXISTS challenges ( challenge TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, expires INTEGER NOT NULL );
-    CREATE TABLE IF NOT EXISTS api_keys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER );
+    CREATE TABLE IF NOT EXISTS api_keys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER, full_access INTEGER NOT NULL DEFAULT 0 );
     CREATE TABLE IF NOT EXISTS oauth_kv ( key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER, metadata TEXT );
     CREATE INDEX IF NOT EXISTS oauth_kv_expires ON oauth_kv ( expires );
     CREATE TABLE IF NOT EXISTS app_registrations ( source TEXT, at INTEGER NOT NULL );
@@ -80,6 +80,10 @@ export class Auth extends DurableObject {
             for( const table of [ `owner`, `pairing`, `recovery`, `sessions` ] ) this.sql.exec( `DROP TABLE IF EXISTS ${ table }` )
         }
         this.sql.exec( SCHEMA )
+
+        // Keys from before 2026-12-29 were made to only add tasks, and keep to that
+        const [ { sql: api_keys } ] = this.rows( `SELECT sql FROM sqlite_master WHERE name = 'api_keys'` )
+        if( !api_keys.includes( `full_access` ) ) this.sql.exec( `ALTER TABLE api_keys ADD COLUMN full_access INTEGER NOT NULL DEFAULT 0` )
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -430,7 +434,7 @@ export class Auth extends DurableObject {
         const key_hash = await sha256( key )
         if( this.keys( user_id ).length >= MAX_KEYS ) return { error: `too_many_keys` }
         const id = crypto.randomUUID()
-        this.sql.exec( `INSERT INTO api_keys ( id, user_id, key_hash, hint, name, created ) VALUES ( ?, ?, ?, ?, ?, ? )`,
+        this.sql.exec( `INSERT INTO api_keys ( id, user_id, key_hash, hint, name, created, full_access ) VALUES ( ?, ?, ?, ?, ?, ?, 1 )`,
             id, user_id, key_hash, key.slice( 0, KEY_PREFIX.length + 4 ), String( name ?? `` ).trim().slice( 0, 60 ) || `API key`, Date.now() )
         return { id, key }
     }
@@ -438,14 +442,14 @@ export class Auth extends DurableObject {
     /**
      * Resolves an API key.
      * @param {string} key
-     * @returns {Promise<{ id: string, owner_id: string }|null>}
+     * @returns {Promise<{ id: string, owner_id: string, full: boolean }|null>} full = may read and change everything, else only add
      */
     async check_key( key ) {
-        const [ found ] = this.rows( `SELECT id, user_id, last_used FROM api_keys WHERE key_hash = ?`, await sha256( key ) )
+        const [ found ] = this.rows( `SELECT id, user_id, last_used, full_access FROM api_keys WHERE key_hash = ?`, await sha256( key ) )
         if( !found ) return null
         const now = Date.now()
         if( now - ( found.last_used ?? 0 ) > LAST_SEEN_EVERY ) this.sql.exec( `UPDATE api_keys SET last_used = ? WHERE id = ?`, now, found.id )
-        return { id: found.id, owner_id: found.user_id }
+        return { id: found.id, owner_id: found.user_id, full: !!found.full_access }
     }
 
     /**
@@ -453,7 +457,8 @@ export class Auth extends DurableObject {
      * @param {string} user_id
      */
     keys( user_id ) {
-        return this.rows( `SELECT id, name, hint, created, last_used FROM api_keys WHERE user_id = ? ORDER BY created DESC`, user_id )
+        return this.rows( `SELECT id, name, hint, created, last_used, full_access FROM api_keys WHERE user_id = ? ORDER BY created DESC`, user_id )
+            .map( ( { full_access, ...key } ) => ( { ...key, full: !!full_access } ) )
     }
 
     /**

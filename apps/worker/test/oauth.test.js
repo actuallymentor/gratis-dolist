@@ -49,6 +49,10 @@ beforeAll( async () => {
         db.exec( query )
         return []
     }
+
+    // As production was: keys that could only add tasks, before there was anything else
+    db.exec( `CREATE TABLE api_keys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER )` )
+    db.prepare( `INSERT INTO api_keys VALUES ( 'old', 'u1', ?, 'dl_old', 'Old', 1, NULL )` ).run( createHash( `sha256` ).update( `dl_old` ).digest( `hex` ) )
     auth = new Auth( { storage: { sql: { exec } } }, { ORIGIN } );
     ( { oauth_of } = await import( `../src/oauth.js` ) )
 } )
@@ -149,5 +153,39 @@ describe( `ChatGPT as an OAuth client`, () => {
 
         auth.may_register( `192.0.2.1` )
         expect( auth.kv_list( { prefix: `client:` } ).keys.map( ( { name } ) => name ) ).toEqual( [ `client:new`, `client:used` ] )
+    } )
+
+    it( `keeps a connection from when apps could only add tasks to that, and says how to get the rest`, async () => {
+
+        const { default: app } = await import( `../src/public.js` )
+        const asked = []
+        const sync = { run_tool: async name => ( asked.push( name ), { reply: { ran: name } } ) }
+        const env = { ...context().env, SYNC: { idFromName: name => name, get: () => sync } }
+        const call = async ( bearer, name ) => {
+            const response = await app.fetch( new Request( `${ ORIGIN }/mcp`, {
+                method: `POST`,
+                headers: { authorization: `Bearer ${ bearer }`, 'content-type': `application/json`, accept: `application/json, text/event-stream`, 'mcp-protocol-version': `2025-06-18` },
+                body: JSON.stringify( { jsonrpc: `2.0`, id: 1, method: `tools/call`, params: { name, arguments: name === `add_task` ? { title: `x` } : {} } } ),
+            } ), env, context().executionCtx )
+            const text = await response.text()
+            return JSON.parse( text.match( /^data: (.*)$/m )?.[ 1 ] ?? text ).result
+        }
+
+        // A key from then, and a grant from then
+        const oauth = oauth_of( context() )
+        const { exchange } = await allowed( oauth )
+        const { access_token } = await ( await token( oauth, { ...exchange, client_assertion: await assertion() } ) ).json()
+        for( const old of [ `dl_old`, access_token ] ) {
+            expect( ( await call( old, `add_task` ) ).isError ).toBeFalsy()
+            const refused = await call( old, `get_triage` )
+            expect( refused ).toMatchObject( { isError: true, content: [ { text: expect.stringContaining( `connect Dolist again` ) } ] } )
+            expect( refused._meta[ `mcp/www_authenticate` ][ 0 ] ).toContain( `insufficient_scope` )
+        }
+        expect( asked ).toEqual( [ `add_task`, `add_task` ] )
+
+        // New ones open everything
+        const { key } = await auth.create_key( `u1`, `New` )
+        expect( ( await call( key, `get_triage` ) ).content[ 0 ].text ).toBe( `{"ran":"get_triage"}` )
+        expect( auth.keys( `u1` ).map( ( { name, full } ) => [ name, full ] ) ).toEqual( [ [ `New`, true ], [ `Old`, false ] ] )
     } )
 } )

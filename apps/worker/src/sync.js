@@ -3,6 +3,7 @@ import { createDurableObjectSqlStoragePersister } from 'tinybase/persisters/pers
 import { WsServerDurableObject } from 'tinybase/synchronizers/synchronizer-ws-server-durable-object'
 import { add_task, export_json } from '@dolist/store'
 import { sha256 } from './codes.js'
+import { TOOLS, ToolError, context_of, words_of } from './tools.js'
 
 // Internal header the Worker sets after authenticating; clients can't reach the DO directly
 export const SESSION_HEADER = `x-dolist-session`
@@ -31,9 +32,6 @@ export const REVOKED = 4401
  * One owner's synced store: TinyBase WsServerDurableObject in hub mode (authorize is overridden),
  * fragmented SQLite (one SQL row per TinyBase row).
  */
-// Where each word is, so correcting one leaves the others as they were
-const words_of = title => [ ...title.matchAll( /\S+/g ) ].map( ( { 0: word, index } ) => [ index, index + word.length ] )
-
 export class Sync extends WsServerDurableObject {
 
     createPersister() {
@@ -105,14 +103,39 @@ export class Sync extends WsServerDurableObject {
         }
         if( !this.may_add( source ) ) return { limited: true }
 
-        // Its words stay text when the user edits the title later (literal_mask). Answer only once it's on disk
+        // Its words stay text when the user edits the title later (literal_mask)
+        const added = await this.write( () => add_task( this.store, { ...task, id, literal_mask: words_of( task.title ) } ) )
+        return { id: added, repeated: false }
+    }
+
+    /**
+     * Runs one of an AI app's tools (tools.js) on this user's tasks.
+     * @param {string} name
+     * @param {Object} input - checked against the tool's schema
+     * @param {{ source: string, origin: string }} caller - which key or app
+     * @returns {Promise<{ reply: Object }|{ refused: string }>} refused = tell the agent why. Rejects when it couldn't be saved
+     */
+    async run_tool( name, input, { source, origin } ) {
+        const { run, write, adds } = TOOLS[ name ]
+        const act = () => run( this.store, input, context_of( this.store, input, origin ) )
+        try {
+            if( adds && !this.may_add( source ) ) return { refused: `Too many added at once, try again later` }
+            return { reply: write ? await this.write( act ) : act() }
+        } catch ( error ) {
+            if( error instanceof ToolError ) return { refused: error.message }
+            throw error
+        }
+    }
+
+    // Changes the store, and answers only once that's on disk
+    async write( change ) {
         const errors = this.save_errors
-        const added = add_task( this.store, { ...task, id, literal_mask: words_of( task.title ) } )
+        const result = change()
         await this.saved()
 
-        // Failed: start over from what is on disk (this call rejects), or a retry would find the task in memory and call it saved
-        if( this.save_errors > errors ) this.ctx.abort( `Couldn't save an added task` )
-        return { id: added, repeated: false }
+        // Failed: start over from what is on disk (this call rejects), or a retry would find it in memory and call it saved
+        if( this.save_errors > errors ) this.ctx.abort( `Couldn't save a change` )
+        return result
     }
 
     may_add( source ) {

@@ -7,7 +7,7 @@ import { use_app_store } from '../../stores/app'
 import { api, refresh_account } from '../../modules/sync'
 
 /**
- * Another app (ChatGPT, Claude, …) asks to add tasks: who it is, what it gets, yes or no. The app opens this page with
+ * Another app (ChatGPT, Claude, …) asks for the user's tasks: who it is, what it gets, yes or no. The app opens this page with
  * its request in the URL; the Worker checks it and says where to send the browser afterwards.
  */
 export default function AuthorizePage() {
@@ -75,7 +75,7 @@ export default function AuthorizePage() {
     const { name, domain, returns_to, on_this_device } = asking
     return <Page title={ `Connect ${ name }?` }>
         <Card>
-            <p><strong>{ name }</strong> will be able to add tasks to your Triage. It can't see, change or delete your tasks.</p>
+            <p><strong>{ name }</strong> will be able to read, add, change and delete your tasks and projects. It can't get into your account.</p>
             <dl>
                 <dt>Your account</dt><dd>{ account.email ?? `Signed in with a passkey` }</dd>
                 <dt>App</dt><dd>{ domain ?? `Name not verified` }</dd>

@@ -132,3 +132,6 @@
 - After a change to the tool or the OAuth metadata, ChatGPT needs the plugin refreshed or added again.
 - Sync restarts itself (`ctx.abort`) when an added task can't be saved: memory would otherwise say "saved" on the retry.
 - WebKit e2e on a busy machine: Playwright's `fill` can lose focus and type nowhere, and 30 s tests time out. Check `uptime` (the host is shared) and compare with main before hunting a bug. `page.route` misses requests that go through the service worker in WebKit.
+- MCP tools (tools.js) must answer what the app shows: reuse the selectors, never a second version of Triage or Horizons. Saved filters (`filter-triage`, `filter-horizons`, `filter-horizons-<lane>`) count.
+- The server can't know "today": the apps sync a `timezone` pref after each sync (session.js). Missing = UTC, until a new app version has synced once.
+- Never widen a grant or key in place: scope `tasks:add` / `full_access = 0` was consented as "can't see your tasks". They get told to connect again.

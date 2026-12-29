@@ -14,7 +14,7 @@ const copy = async text => {
 
 /**
  * Settings → Connections: the address AI apps connect to, the connected ones, and API keys for everything else.
- * All of them can only add tasks. Renders rows for the parent's <Rows>; needs an account (one mount per account).
+ * They open all tasks, never the account. Renders rows for the parent's <Rows>; needs an account (one mount per account).
  */
 export default function ConnectionsSection() {
 
@@ -97,7 +97,7 @@ export default function ConnectionsSection() {
             <button onClick={ load }>Try again</button>
         </div> }
         <div className="row">
-            <span>AI apps<small>ChatGPT, Claude and others can add tasks to your Triage. Add this MCP server there:<br /><code>{ address }</code></small></span>
+            <span>AI apps<small>ChatGPT, Claude and others can read and change your tasks. Add this MCP server there:<br /><code>{ address }</code></small></span>
             <button onClick={ () => copy( address ) } aria-label="Copy MCP server address"><Copy { ...icon } /> Copy</button>
         </div>
         { apps.map( app => <div className="row" key={ app.id } data-app={ app.name }>
@@ -106,7 +106,7 @@ export default function ConnectionsSection() {
         </div> ) }
 
         <div className="row">
-            <span>API keys<small>For scripts, Shortcuts and automations. A key can only add tasks. <a className="inline" href={ API_HELP } target="_blank" rel="noreferrer">How to use one</a></small></span>
+            <span>API keys<small>For scripts, Shortcuts and automations. A key opens all your tasks, so keep it to yourself. <a className="inline" href={ API_HELP } target="_blank" rel="noreferrer">How to use one</a></small></span>
             <form onSubmit={ create_key }>
                 <input className="email" value={ name } onChange={ ( { target: { value } } ) => set_name( value ) } placeholder="What is it for?" aria-label="API key name" maxLength={ 60 } autoComplete="off" />
                 <button disabled={ busy || !name.trim() }><KeyRound { ...icon } /> Create</button>

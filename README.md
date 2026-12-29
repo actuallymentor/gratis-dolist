@@ -12,13 +12,32 @@ Calm, fast task capture and planning. Offline first, syncs when you sign in. Liv
 
 Installed apps update themselves. When Android needs a new APK, the app says so.
 
-## Add tasks from elsewhere
+## Connect other apps
 
-Needs an account. Everything below can only *add* tasks: it can't see, change or delete them. Manage it in Settings → Connections.
+Needs an account. Manage it all in Settings → Connections. Nothing below opens the account itself (sign-in, devices, backups).
 
-**ChatGPT (and its dots), Claude, other AI apps**: add `https://dolist.gratis.sh/mcp` as a custom MCP server with OAuth, then allow it. In ChatGPT: Plugins → + → Add custom MCP server. Dots use the plugins of your ChatGPT account. Landed on your tasks instead of a question? That browser had an old Dolist: connect again.
+**ChatGPT (and its dots), Claude, other AI apps** can read and change all your tasks: add `https://dolist.gratis.sh/mcp` as a custom MCP server with OAuth, then allow it. In ChatGPT: Plugins → + → Add custom MCP server. Dots use the plugins of your ChatGPT account. Landed on your tasks instead of a question? That browser had an old Dolist: connect again. Connected before 29 December 2026? It can only add tasks: disconnect and connect again.
 
-**Scripts, Shortcuts, automations**: create an API key, then:
+| Read | |
+| --- | --- |
+| `get_triage` | The inbox, through your own Triage filter |
+| `get_horizons` | The plan by lane: today, week, month, quarter, someday. One lane or project, if asked |
+| `get_project` | A project's open tasks and subprojects |
+| `search_tasks` | Anything, open or completed, with the app's filter language (`#work by fri`, `@errands !has:due`) |
+| `get_task` | One task in full: notes, subtasks, earlier completions |
+| `list_projects`, `list_labels` | With their number of open tasks |
+| `list_completed` | What got done, latest first |
+
+| Change | |
+| --- | --- |
+| `add_task`, `update_task` | Title, notes, project, labels, priority, scheduled, deadline, times, repeats, parent |
+| `complete_task`, `reopen_task` | Repeating tasks move to their next date, or back |
+| `delete_task`, `restore_task` | |
+| `add_project`, `update_project`, `delete_project`, `restore_project` | Rename, nest |
+
+"Today" is where you last used Dolist; a tool call can pass another `timezone`.
+
+**Scripts, Shortcuts, automations**: create an API key to add tasks with. Keep it to yourself: on `/mcp` it opens all your tasks.
 
 ```sh
 curl https://dolist.gratis.sh/api/v1/tasks \
@@ -33,7 +52,7 @@ curl https://dolist.gratis.sh/api/v1/tasks \
 | `notes` | Optional, up to 20,000 characters |
 | `Idempotency-Key` header | Optional. Use a new one for each task. The same key again adds nothing and returns the first task's `id` and `url` (200, not 201) |
 | Reply | `{ "id", "title", "url" }`, or `{ "error" }` with 400, 401, 413, 429 or 503 |
-| Limits | 60 tasks a minute, 1,000 a day, per key or app |
+| Limits | 60 tasks added a minute, 1,000 a day, per key or app (`/mcp` too) |
 
 The key also works as a bearer token for `/mcp`, for tools that take a header instead of OAuth (Claude Code: `claude mcp add --transport http dolist https://dolist.gratis.sh/mcp --header "Authorization: Bearer dl_…"`).
 

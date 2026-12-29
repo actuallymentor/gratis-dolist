@@ -16,7 +16,7 @@ const copy = text => {
 
 /**
  * Settings → Connections: the address AI apps connect to, the connected ones, and API keys for everything else.
- * All of them can only add tasks. Needs an account; one mount per sign-in, so no key ever shows under another account.
+ * They open all tasks, never the account. Needs an account; one mount per sign-in, so no key ever shows under another account.
  */
 export default function ConnectionRows() {
 
@@ -91,14 +91,14 @@ export default function ConnectionRows() {
 
     return <Rows title="Connections">
         { failed && <Row key="failed" title="Couldn't load your connections" note="What's connected may be missing here." action={ <Button onPress={ load }>Try again</Button> } /> }
-        <Row key="address" title="AI apps" note={ `ChatGPT, Claude and others can add tasks to your Triage. Add this MCP server there: ${ address }` }
+        <Row key="address" title="AI apps" note={ `ChatGPT, Claude and others can read and change your tasks. Add this MCP server there: ${ address }` }
             action={ <Button icon={ Copy } label="Copy MCP server address" onPress={ () => copy( address ) }>Copy</Button> }
         />
         { apps.map( app => <Row key={ app.id } title={ app.name } note={ connection_note( app ) }
             action={ <Button icon={ Unplug } label={ `Disconnect ${ app.name }` } onPress={ () => disconnect( app ) }>Disconnect</Button> }
         /> ) }
 
-        <Row key="keys" title="API keys" note="For scripts, Shortcuts and automations. A key can only add tasks.">
+        <Row key="keys" title="API keys" note="For scripts, Shortcuts and automations. A key opens all your tasks, so keep it to yourself.">
             <View style={ { gap: 8 } }>
                 <Input value={ name } label="API key name" placeholder="What is it for?" maxLength={ 60 } onChangeText={ set_name } onSubmitEditing={ create_key } />
                 <Button icon={ KeyRound } disabled={ busy || !name.trim() } onPress={ create_key }>Create key</Button>

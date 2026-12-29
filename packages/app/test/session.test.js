@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { create_session, current_db, draft_prefix } from '../src/session.js'
 
-const { start_sync } = vi.hoisted( () => ( { start_sync: vi.fn() } ) )
-vi.mock( `@dolist/store`, () => ( { start_sync, REVOKED: 4401 } ) )
+const { start_sync, prefs } = vi.hoisted( () => ( { start_sync: vi.fn(), prefs: new Map() } ) )
+vi.mock( `@dolist/store`, () => ( { start_sync, REVOKED: 4401, get_pref: ( _, key ) => prefs.get( key ), set_pref: vi.fn( ( _, key, value ) => prefs.set( key, value ) ) } ) )
 afterEach( () => start_sync.mockReset() )
 
 // A device whose tasks belong to `owner`; `reply` = what /api/session says, null = unreachable
@@ -42,6 +42,18 @@ describe( `whose tasks sync where`, () => {
         const { session, connection } = device( { values: { 'dolist:owner': `ann` } } )
         await session.begin_sync()
         expect( connection().url ).toBe( `wss://dolist/sync?owner=ann` )
+    } )
+
+    it( `tells the server the time zone, once synced and only when it changed`, async () => {
+        const { set_pref } = await import( `@dolist/store` )
+        const { session, connection } = device( { values: { 'dolist:owner': `ann` } } )
+        await session.begin_sync()
+        connection().on_status( `connecting` )
+        expect( set_pref ).not.toHaveBeenCalled()
+        connection().on_status( `synced` )
+        connection().on_status( `synced` )
+        expect( set_pref ).toHaveBeenCalledTimes( 1 )
+        expect( prefs.get( `timezone` ) ).toBe( new Intl.DateTimeFormat().resolvedOptions().timeZone )
     } )
 
     it( `stops retrying once the session turns out to be another account's`, async () => {

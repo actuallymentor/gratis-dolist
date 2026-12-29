@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { add_label, add_project, add_task, create_dolist_store, get_task, set_pref } from '@dolist/store'
+import { add_days, today_iso } from '@dolist/core'
+import { TOOLS, ToolError, context_of } from '../src/tools.js'
+
+// The MCP tools on a real store, called the way the Sync object does it, input checked by their own schemas
+
+const TODAY = today_iso( new Date(), `Europe/Amsterdam` )
+let store
+const use = ( name, input = {} ) => {
+    const fields = z.object( TOOLS[ name ].input ).parse( input )
+    return JSON.parse( JSON.stringify( TOOLS[ name ].run( store, fields, context_of( store, fields, `https://dolist.example` ) ) ) )
+}
+const titles = ( { tasks } ) => tasks.map( ( { title } ) => title )
+const lanes = reply => Object.fromEntries( reply.lanes.map( lane => [ lane.lane, titles( lane ) ] ) )
+
+beforeEach( () => {
+    ( { store } = create_dolist_store( { persist: false } ) )
+    set_pref( store, `timezone`, `Europe/Amsterdam` )
+} )
+
+describe( `reading`, () => {
+
+    it( `reads Triage as the user set it, subtasks folded in`, () => {
+        const parent = add_task( store, { title: `Trip` } )
+        add_task( store, { title: `Book hotel`, parent_id: parent } )
+        add_task( store, { title: `Dated`, scheduled: TODAY } )
+        const reply = use( `get_triage` )
+        expect( reply ).toMatchObject( { today: TODAY, timezone: `Europe/Amsterdam`, filter: `!has:due !has:deadline`, total: 1 } )
+        expect( reply.tasks[ 0 ] ).toMatchObject( { title: `Trip`, subtasks: [ { title: `Book hotel` } ], url: `https://dolist.example/triage?task=${ parent }` } )
+
+        set_pref( store, `filter-triage`, `` )
+        expect( titles( use( `get_triage` ) ) ).toEqual( [ `Dated`, `Trip` ] )
+    } )
+
+    it( `reads Horizons by lane, with what the user's filters hide left out and counted`, () => {
+        const work = add_project( store, `Work` )
+        add_task( store, { title: `Late`, scheduled: add_days( TODAY, -3 ) } )
+        add_task( store, { title: `Soon`, deadline: add_days( TODAY, 3 ), project_id: work } )
+        add_task( store, { title: `Month`, scheduled: add_days( TODAY, 20 ) } )
+        add_task( store, { title: `Quarter`, scheduled: add_days( TODAY, 60 ) } )
+        add_task( store, { title: `Far`, scheduled: add_days( TODAY, 400 ) } )
+        add_task( store, { title: `Undated` } )
+        expect( lanes( use( `get_horizons` ) ) ).toEqual( { today: [ `Late` ], week: [ `Soon` ], month: [ `Month` ], quarter: [ `Quarter` ], someday: [ `Far`, `Undated` ] } )
+        expect( lanes( use( `get_horizons`, { project: `work`, lane: `week` } ) ) ).toEqual( { week: [ `Soon` ] } )
+
+        set_pref( store, `filter-horizons`, `!#work` )
+        set_pref( store, `filter-horizons-outside`, `has:due` )
+        const filtered = use( `get_horizons` )
+        expect( filtered ).toMatchObject( { filter: `!#work`, hidden_by_filter: 1 } )
+        expect( lanes( filtered ) ).toMatchObject( { week: [], someday: [ `Far` ] } )
+        expect( filtered.lanes.at( -1 ) ).toMatchObject( { filter: `has:due`, hidden_by_filter: 1 } )
+        expect( lanes( use( `get_horizons`, { include_hidden: true } ) ) ).toMatchObject( { week: [ `Soon` ], someday: [ `Far`, `Undated` ] } )
+    } )
+
+    it( `reads projects with their subprojects, by path, name or id`, () => {
+        const work = add_project( store, `Work` )
+        const clients = add_project( store, { name: `Clients`, parent_id: work } )
+        add_project( store, `Home` )
+        add_project( store, { name: `Clients`, parent_id: add_project( store, `Old` ) } )
+        add_task( store, { title: `Invoice`, project_id: clients } )
+        expect( use( `list_projects` ).projects.map( ( { path, open_tasks } ) => [ path, open_tasks ] ) ).toEqual( [ [ `Home`, 0 ], [ `Old`, 0 ], [ `Old/Clients`, 0 ], [ `Work`, 0 ], [ `Work/Clients`, 1 ] ] )
+        for( const project of [ `Work`, `#work/clients`, work ] ) expect( titles( use( `get_project`, { project } ) ) ).toEqual( [ `Invoice` ] )
+        expect( use( `get_project`, { project: `Work` } ).subprojects ).toMatchObject( [ { path: `Work/Clients` } ] )
+        expect( () => use( `get_project`, { project: `Clients` } ) ).toThrow( /Several projects.*Old\/Clients, Work\/Clients/ )
+        expect( () => use( `get_project`, { project: `Nope` } ) ).toThrow( ToolError )
+    } )
+
+    it( `searches with the app's filters, and names what doesn't exist`, () => {
+        add_task( store, { title: `Call dentist`, labels: [ `phone` ], priority: 1 } )
+        add_task( store, { title: `Buy bread`, notes: `x`.repeat( 1000 ), completed_at: Date.now() } )
+        expect( titles( use( `search_tasks`, { query: `@phone p1` } ) ) ).toEqual( [ `Call dentist` ] )
+        expect( titles( use( `search_tasks` ) ) ).toEqual( [ `Call dentist` ] )
+        const [ bread ] = use( `search_tasks`, { query: `bread`, status: `completed` } ).tasks
+        expect( bread.notes ).toHaveLength( 301 )
+        expect( bread.notes_shortened ).toBe( true )
+        expect( use( `get_task`, { id: bread.id } ).task.notes ).toHaveLength( 1000 )
+        expect( use( `search_tasks`, { query: `#nope` } ) ).toMatchObject( { total: 0, not_understood: [ `#nope` ] } )
+        expect( use( `list_labels` ) ).toEqual( { labels: [ { name: `phone`, open_tasks: 1 } ] } )
+    } )
+
+    it( `pages through long lists`, () => {
+        for( let n = 0; n < 5; n++ ) add_task( store, { title: `T${ n }` } )
+        const first = use( `search_tasks`, { limit: 2, sort: `title` } )
+        expect( first ).toMatchObject( { total: 5, next_offset: 2 } )
+        const last = use( `search_tasks`, { limit: 2, sort: `title`, offset: 4 } )
+        expect( titles( last ) ).toEqual( [ `T4` ] )
+        expect( last ).not.toHaveProperty( `next_offset` )
+    } )
+
+    it( `has today where the user is`, () => {
+        for( const timezone of [ `Pacific/Kiritimati`, `Pacific/Pago_Pago` ] ) expect( use( `get_triage`, { timezone } ).today ).toBe( today_iso( new Date(), timezone ) )
+        expect( () => use( `get_triage`, { timezone: `Mars/Base` } ) ).toThrow( /IANA/ )
+    } )
+} )
+
+describe( `changing`, () => {
+
+    it( `adds a task with everything on it`, () => {
+        add_project( store, `Work` )
+        const { task } = use( `add_task`, { title: `Report  tomorrow`, notes: `n`, project: `work`, labels: [ `Deep` ], priority: 2, scheduled: `2027-03-01`, time: `09:30`, deadline: `2027-03-05`, repeats: `every month` } )
+        expect( task ).toMatchObject( { title: `Report tomorrow`, project: `Work`, labels: [ `Deep` ], priority: 2, scheduled: `2027-03-01`, time: `09:30`, deadline: `2027-03-05`, repeats: `every month` } )
+        const { task: sub } = use( `add_task`, { title: `Outline`, parent_id: task.id } )
+        expect( sub ).toMatchObject( { parent_id: task.id, project: `Work` } )
+    } )
+
+    it( `changes only what's passed; null clears, a date takes its time along`, () => {
+        const { task: { id } } = use( `add_task`, { title: `A`, notes: `keep`, scheduled: `2027-03-01`, time: `10:00`, labels: [ `x` ] } )
+        expect( use( `update_task`, { id, priority: 1, labels: [ `y` ] } ).task ).toMatchObject( { title: `A`, notes: `keep`, time: `10:00`, priority: 1, labels: [ `y` ] } )
+        const { task } = use( `update_task`, { id, scheduled: null } )
+        expect( task ).not.toHaveProperty( `scheduled` )
+        expect( task ).not.toHaveProperty( `time` )
+    } )
+
+    it( `refuses what can't be, and then changes nothing`, () => {
+        const { task: { id } } = use( `add_task`, { title: `A` } )
+        const { task: { id: sub } } = use( `add_task`, { title: `B`, parent_id: id } )
+        const before = JSON.stringify( store.getTables() )
+        for( const wrong of [
+            { scheduled: `2027-02-30` }, { scheduled: `tomorrow` }, { time: `10:00` }, { scheduled: `2027-01-01`, time: `25:00` }, { repeats: `now and then` },
+            { project: `Nope` }, { parent_id: sub }, { parent_id: id }, { title: ` ` },
+        ] ) expect( () => use( `update_task`, { id, ...wrong } ), JSON.stringify( wrong ) ).toThrow( ToolError )
+        expect( () => use( `update_task`, { id: `guess`, title: `x` } ) ).toThrow( /search_tasks/ )
+        expect( JSON.stringify( store.getTables() ) ).toBe( before )
+    } )
+
+    it( `completes, reopens, deletes and restores`, () => {
+        const { task: { id } } = use( `add_task`, { title: `A` } )
+        expect( use( `complete_task`, { id } ).task.completed ).toMatch( new RegExp( `^${ TODAY } ` ) )
+        expect( titles( use( `list_completed`, { since: TODAY } ) ) ).toEqual( [ `A` ] )
+        expect( titles( use( `list_completed`, { since: add_days( TODAY, 1 ) } ) ) ).toEqual( [] )
+        expect( () => use( `complete_task`, { id } ) ).toThrow( /Already/ )
+        expect( use( `reopen_task`, { id } ).task ).not.toHaveProperty( `completed` )
+        expect( () => use( `reopen_task`, { id } ) ).toThrow( /isn't completed/ )
+        use( `delete_task`, { id } )
+        expect( use( `search_tasks`, { status: `all` } ).total ).toBe( 0 )
+        expect( () => use( `update_task`, { id, title: `x` } ) ).toThrow( /restore_task/ )
+        expect( use( `restore_task`, { id } ).task.title ).toBe( `A` )
+    } )
+
+    it( `moves a repeating task on, and back`, () => {
+        const { task } = use( `add_task`, { title: `Water`, repeats: `every day` } )
+        expect( task.scheduled ).toBe( TODAY )
+        expect( use( `complete_task`, { id: task.id } ) ).toMatchObject( { occurrence: TODAY, task: { scheduled: add_days( TODAY, 1 ) } } )
+        expect( use( `get_task`, { id: task.id } ).task.done_before ).toMatchObject( [ { occurrence: TODAY } ] )
+        expect( use( `reopen_task`, { id: task.id } ).task.scheduled ).toBe( TODAY )
+        expect( use( `update_task`, { id: task.id, repeats: null } ).task ).not.toHaveProperty( `repeats` )
+    } )
+
+    it( `makes, moves, deletes and restores projects`, () => {
+        expect( use( `add_project`, { path: `Work/Clients` } ).project.path ).toBe( `Work/Clients` )
+        const { task: { id } } = use( `add_task`, { title: `A`, project: `Clients` } )
+        expect( use( `update_project`, { project: `Clients`, name: `Customers`, parent: null } ).project.path ).toBe( `Customers` )
+        expect( () => use( `update_project`, { project: `Work`, name: `Customers` } ) ).toThrow( /already/ )
+        const { ids } = use( `delete_project`, { project: `Customers` } )
+        expect( get_task( store, id ).project_id ).toBeUndefined()
+        expect( use( `restore_project`, { ids } ).projects ).toMatchObject( [ { path: `Customers` } ] )
+        expect( use( `get_task`, { id } ).task.project ).toBe( `Customers` )
+    } )
+} )
+
+it( `stays quick with 10,000 tasks`, () => {
+    const label = add_label( store, `x` )
+    expect( label ).toBeTruthy()
+    store.transaction( () => {
+        for( let n = 0; n < 10_000; n++ ) add_task( store, { title: `Task ${ n }`, scheduled: n % 3 ? add_days( TODAY, n % 120 ) : undefined } )
+    } )
+    set_pref( store, `filter-horizons-outside`, `task` )
+    use( `get_triage` )
+    const started = performance.now()
+    use( `get_horizons` )
+    expect( performance.now() - started ).toBeLessThan( 2_000 )
+} )

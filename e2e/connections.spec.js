@@ -133,7 +133,7 @@ test( `the API explains bad requests, repeats safely and stops floods`, async ( 
     expect( flood.filter( ( { status } ) => status === 429 ) ).toHaveLength( 6 ) // 60 a minute, one was used above
 } )
 
-test( `an AI app connects: sign in, allow, add a task, stay connected, disconnect`, async ( { browser } ) => {
+test( `an AI app connects: sign in, allow, use the tasks, stay connected, disconnect`, async ( { browser } ) => {
 
     const id = tenant()
     const call = outside( id )
@@ -148,7 +148,7 @@ test( `an AI app connects: sign in, allow, add a task, stay connected, disconnec
     const server = await ( await call( `/.well-known/oauth-authorization-server` ) ).json()
     expect( server ).toMatchObject( {
         issuer, authorization_endpoint: `${ BASE }/authorize`, token_endpoint: `${ BASE }/oauth/token`, code_challenge_methods_supported: [ `S256` ],
-        client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true, scopes_supported: [ `tasks:add`, `offline_access` ],
+        client_id_metadata_document_supported: true, authorization_response_iss_parameter_supported: true, scopes_supported: [ `tasks`, `tasks:add`, `offline_access` ],
     } )
     expect( server.token_endpoint_auth_methods_supported ).toEqual( expect.arrayContaining( [ `none`, `private_key_jwt` ] ) )
 
@@ -180,15 +180,33 @@ test( `an AI app connects: sign in, allow, add a task, stay connected, disconnec
     const tokens = await ( await post_form( call, `/oauth/token`, { ...exchange, code_verifier: verifier } ) ).json()
     expect( tokens ).toMatchObject( { token_type: `bearer`, refresh_token: expect.any( String ) } )
 
-    // As an MCP client: one tool, and its task is in Triage
+    // As an MCP client: it adds a task, and that's in Triage
     const client = await mcp_client( call, tokens.access_token )
-    const { tools } = await client.listTools()
-    expect( tools.map( ( { name, annotations } ) => [ name, annotations.readOnlyHint, annotations.destructiveHint ] ) ).toEqual( [ [ `add_task`, false, false ] ] )
-    const result = await client.callTool( { name: `add_task`, arguments: { title: `Water the plants`, notes: `All of them` } } )
-    expect( result.structuredContent ).toMatchObject( { title: `Water the plants` } )
+    const use = async ( name, args = {} ) => JSON.parse( ( await client.callTool( { name, arguments: args } ) ).content[ 0 ].text )
+    const { task: plants } = await use( `add_task`, { title: `Water the plants`, notes: `All of them` } )
+    expect( plants.title ).toBe( `Water the plants` )
     expect( ( await client.callTool( { name: `add_task`, arguments: { title: ` ` } } ) ).isError ).toBe( true )
     await page.goto( `/triage` )
-    await expect( page.getByRole( `article` ).filter( { hasText: `Water the plants` } ) ).toBeVisible()
+    const card = page.getByRole( `article` ).filter( { hasText: `Water the plants` } )
+    await expect( card ).toBeVisible()
+
+    // What the user does here, it reads; what it changes, shows up here without a reload. Both have the same "today"
+    await page.goto( `/horizons` )
+    await expect( page.getByRole( `region`, { name: `Someday` } ).getByText( `Water the plants` ) ).toBeVisible()
+    await expect.poll( async () => ( await use( `get_triage` ) ).timezone ).toBe( await page.evaluate( () => new Intl.DateTimeFormat().resolvedOptions().timeZone ) )
+    const { today, tasks: [ first ] } = await use( `get_triage` )
+    expect( first ).toMatchObject( { id: plants.id, notes: `All of them` } )
+    await use( `add_project`, { path: `Home/Garden` } )
+    await use( `update_task`, { id: plants.id, scheduled: today, project: `Home/Garden`, labels: [ `green` ] } )
+    await expect( page.getByRole( `region`, { name: `Today` } ).getByText( `Water the plants` ) ).toBeVisible()
+    expect( ( await use( `get_horizons`, { lane: `today` } ) ).lanes[ 0 ].tasks[ 0 ] ).toMatchObject( { title: `Water the plants`, project: `Home/Garden`, labels: [ `green` ] } )
+    expect( ( await use( `get_project`, { project: `Home` } ) ).total ).toBe( 1 )
+    await page.getByRole( `region`, { name: `Today` } ).getByRole( `checkbox`, { name: /Water the plants/ } ).click()
+    await expect.poll( async () => ( await use( `list_completed` ) ).tasks[ 0 ]?.title ).toBe( `Water the plants` )
+    await use( `reopen_task`, { id: plants.id } )
+    await expect( page.getByRole( `region`, { name: `Today` } ).getByText( `Water the plants` ) ).toBeVisible()
+    await use( `delete_task`, { id: plants.id } )
+    await expect( page.getByRole( `region`, { name: `Today` } ).getByText( `Water the plants` ) ).toHaveCount( 0 )
 
     // Its token opens nothing else
     const headers = { authorization: `Bearer ${ tokens.access_token }` }
@@ -256,7 +274,7 @@ test( `saying no tells the app so; a request that doesn't add up goes nowhere`, 
     expect( Object.fromEntries( back ) ).toEqual( { error: `access_denied`, state: `st4te`, iss: BASE } )
 } )
 
-test( `an API key also works as an MCP token`, async ( { browser, browserName } ) => {
+test( `an API key also works as an MCP token, for everything`, async ( { browser, browserName } ) => {
 
     test.skip( browserName !== `chromium`, `no browser involved: once is enough` )
     const id = tenant()
@@ -264,6 +282,7 @@ test( `an API key also works as an MCP token`, async ( { browser, browserName } 
     await sign_in_by_code( page, new_email() )
     const client = await mcp_client( outside( id ), await make_key( page, `Claude Code` ) )
     await client.callTool( { name: `add_task`, arguments: { title: `From an agent` } } )
+    expect( ( await client.callTool( { name: `search_tasks`, arguments: { query: `agent` } } ) ).content[ 0 ].text ).toContain( `From an agent` )
     await page.goto( `/triage` )
     await expect( page.getByRole( `article` ).filter( { hasText: `From an agent` } ) ).toBeVisible()
 } )

@@ -5,6 +5,8 @@
   "main": "src/index.js",
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@dolist/app": "^0.0.0",
+    "@dolist/core": "^0.0.0",
     "@dolist/store": "^0.0.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@simplewebauthn/server": "^13.3.3",

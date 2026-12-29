@@ -1,4 +1,4 @@
-import { REVOKED, start_sync } from '@dolist/store'
+import { REVOKED, get_pref, set_pref, start_sync } from '@dolist/store'
 
 // One local database per account: switching opens the other one, so nothing on this device is ever deleted or merged
 // across accounts. The first account keeps the original database
@@ -95,6 +95,13 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
         connected_user = null
     }
 
+    // The server answers "what's due today?" for AI apps (worker tools.js), so it must know where today is.
+    // The device used last decides; only after a sync, so an unchanged one is never written again
+    const remember_timezone = () => {
+        const { timeZone } = new Intl.DateTimeFormat().resolvedOptions()
+        if( timeZone && get_pref( dolist.store, `timezone` ) !== timeZone ) set_pref( dolist.store, `timezone`, timeZone )
+    }
+
     /**
      * Starts syncing if signed in. Safe to call repeatedly (after login, on boot).
      */
@@ -125,6 +132,7 @@ export const create_session = ( { dolist, api, storage, ui, set_clock_offset, re
             should_retry,
             on_status: ( status, { code } = {} ) => {
                 if( status === `connecting` ) refresh_account()
+                if( status === `synced` ) remember_timezone()
                 if( status !== `stopped` ) return ui.set_sync_status( status )
                 end_sync()
                 if( code !== REVOKED && ui.get_account()?.signed_in ) return ui.set_sync_status( `other_account` )

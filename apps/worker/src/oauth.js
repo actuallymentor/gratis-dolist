@@ -5,7 +5,10 @@ import { auth_of } from './stubs.js'
 // protocol; we do sign-in, the consent page (/authorize in the web app) and storage (the Auth DO instead of KV, so
 // nothing extra to provision, and a revoked app is out at once)
 
-export const SCOPE = `tasks:add`
+// Reading and changing everything. Until 2026-12-29 apps could only add: connections from then keep just that, because
+// that's what their user agreed to. New ones carry both, for apps that still ask for the old one
+export const SCOPE = `tasks`
+export const ADD_SCOPE = `tasks:add`
 
 // Unused this long = disconnected. Every refresh starts it again
 const IDLE_SECONDS = 365 * 86_400
@@ -37,7 +40,7 @@ const server_of = origin => {
         authorizeEndpoint: `/authorize`,
         tokenEndpoint: `/oauth/token`,
         clientRegistrationEndpoint: `/oauth/register`, // counted and size-limited in public.js
-        scopesSupported: [ SCOPE, `offline_access` ],
+        scopesSupported: [ SCOPE, ADD_SCOPE, `offline_access` ],
         refreshTokenTTL: IDLE_SECONDS,
         refreshTokenIdleTTL: IDLE_SECONDS,
 
@@ -110,7 +113,7 @@ export const answer_request = async c => {
             request,
             userId: owner_id,
             metadata: { name: consent.clientName, returns_to: consent.redirectHost },
-            scope: [ SCOPE, ...request.scope.filter( scope => scope === `offline_access` ) ],
+            scope: [ SCOPE, ADD_SCOPE, ...request.scope.filter( scope => scope === `offline_access` ) ],
             props: {},
 
             // Connecting again and giving up halfway must not cut off the connection that works
@@ -135,7 +138,7 @@ const grants_of = async ( api, owner_id, cursor ) => {
 export const list_apps = async c => {
     const grants = ( await grants_of( oauth_of( c ).api, c.get( `session` ).owner_id ) ).filter( ( { expiresAt } ) => expiresAt )
     const newest = grants.filter( ( { clientId }, index ) => grants.findIndex( other => other.clientId === clientId ) === index )
-    return c.json( newest.map( ( { clientId: id, metadata, createdAt } ) => ( { id, ...metadata, created: createdAt * 1000 } ) ) )
+    return c.json( newest.map( ( { clientId: id, metadata, createdAt, scope } ) => ( { id, ...metadata, created: createdAt * 1000, full: scope.includes( SCOPE ) } ) ) )
 }
 
 /**
