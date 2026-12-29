@@ -57,7 +57,7 @@ export default function Root() {
         new_app_to_announce().then( new_app => {
             if( !new_app ) return
             const { too_old, version, url, label } = new_app
-            toast( too_old ? `This Dolist is too old to update itself` : `Dolist ${ version } is out`, { action: url && { label, run: () => get_new_app( new_app ) }, duration: 10_000 } )
+            toast( too_old ? `This Dolist is too old to update itself${ url ? `` : `. See Settings` }` : `Dolist ${ version } is out`, { action: url && { label, run: () => get_new_app( new_app ) }, duration: 10_000 } )
         } )
     }, [ status, welcomed ] )
 

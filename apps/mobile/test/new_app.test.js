@@ -39,7 +39,7 @@ describe( `find_new_app`, () => {
         expect( await find_new_app( too_old, github() ) ).toMatchObject( { too_old: true, version: `1.0.20` } )
         expect( await find_new_app( too_old, github( `apps-v1.0.19` ) ) ).toEqual( { too_old: true } )
         expect( await find_new_app( too_old, async () => {
-            throw new Error( `offline` ) 
+            throw new Error( `offline` )
         } ) ).toEqual( { too_old: true } )
     } )
 
