@@ -7,7 +7,7 @@ import Page from '../atoms/Page'
 import { use_app_store } from '../../stores/app'
 import { create_passkey, email_sign_in, passkey_sign_in, passkeys_supported, requested_link_here, send_email_link } from '../../modules/sync'
 
-const Card = styled.section`
+export const Card = styled.section`
     display: grid; gap: 1rem; max-width: 26rem;
     padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
 
@@ -29,6 +29,10 @@ const Card = styled.section`
     button:disabled { opacity: .6; cursor: default }
     button.link { min-height: 44px; border: 0; background: none; padding: 0; justify-content: flex-start; color: var(--accent-strong); text-decoration: underline }
 
+    dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: 0; font-size: .92rem }
+    dt { color: var(--muted) }
+    dd { margin: 0; overflow-wrap: anywhere }
+
     .or { display: flex; align-items: center; gap: .75rem; color: var(--faint); font-size: .85rem }
     .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line-soft) }
 `
@@ -36,8 +40,11 @@ const Card = styled.section`
 /**
  * Sign in or create an account: passkey, or an email link (whose code also works in the installed app,
  * which the link can't open). Without an account the app works the same, on this device only.
+ * @param {Object} props
+ * @param {string} [props.subtitle]
+ * @param {() => void} [props.on_done] - signing in is a step of another page (AuthorizePage): stay there afterwards
  */
-export default function SignInPage() {
+export default function SignInPage( { subtitle = `or create an account`, on_done } ) {
 
     const account = use_app_store( state => state.account )
     const navigate = useNavigate()
@@ -53,6 +60,7 @@ export default function SignInPage() {
 
     // Done: Settings shows sync, devices and passkeys
     const finish = message => {
+        if( on_done ) return on_done()
         toast( message )
         navigate( `/settings`, { replace: true } )
     }
@@ -60,7 +68,7 @@ export default function SignInPage() {
     // Email sign-in done: offer a passkey once, so next time is one tap
     const after_email = result => {
         if( result.added ) return finish( `Email added` )
-        if( supported ) return set_offer_passkey( true )
+        if( supported && !on_done ) return set_offer_passkey( true )
         finish( result.created ? `Account created. Syncing.` : `Signed in. Syncing.` )
     }
 
@@ -141,7 +149,7 @@ export default function SignInPage() {
     // Already in (and not mid-way through a link): nothing to do here
     if( account?.signed_in && !token && !busy ) return <Navigate to="/settings" replace />
 
-    return <Page title="Sign in" subtitle="or create an account">
+    return <Page title="Sign in" subtitle={ subtitle }>
         <Card>
             <p>An account syncs your tasks across devices. Without one, everything still works on this device.</p>
 

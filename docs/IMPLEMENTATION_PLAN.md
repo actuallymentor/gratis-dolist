@@ -142,7 +142,7 @@ Each ends **deployed and used like a user** (real browser / real device). Main �
 |---|---|---|---|
 | **Owner session** (web) | Everything, pair devices, mint tokens, import | — | Host-only `Secure HttpOnly SameSite=Strict` cookie; Origin/CSRF checks incl. WS upgrade |
 | **Device** (mobile, desktop) | Sync read/write | Pair, mint, import | iOS Keychain (app-private), Android Keystore via SecureStore, excluded from backup |
-| **API** (CLI) | Scoped REST (`tasks:read`, `tasks:write`) | Sync socket (TinyBase authorizes the whole store) | Shown once; hash in D1 |
+| **API key** (scripts), **OAuth token** (AI apps, `/mcp`) (built 2026-12-29) | Add a task to Triage, nothing else (`POST /api/v1/tasks`, MCP tool `add_task`) | `/sync`, the rest of `/api`: those only know sessions | Key shown once; hashes in the `Auth` DO. OAuth protocol = `@cloudflare/workers-oauth-provider`, its KV calls answered by the `Auth` DO |
 | **Email alias** | Append to Inbox | Anything else | Hash in D1; rotatable; rate-limited |
 
 - **Accounts** (2026-11-25, replaces enrollment/pairing/recovery codes): open sign-up. Sign in with a **passkey** or an **email link** (the mail also carries a code for the installed app, which can't open links). See §4.1.

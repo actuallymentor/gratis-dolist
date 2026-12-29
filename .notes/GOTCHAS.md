@@ -121,3 +121,10 @@
 - Trying an "old" build on a phone that has the real app: prebuild with a low `BUILD_NUMBER`, then change `applicationId` in the generated `android/app/build.gradle` to `sh.gratis.dolist.test`. It installs next to the real one.
 - e2e `subtasks fold into the parent card` failed once in CI (2026-12-29, desktop: family missing on Horizons), not reproducible locally (30x, and 24x at 12x CPU throttle). Suspect: `page.goto` right after adding a subtask, whose field clears before the save is on disk. It now goes by the menu. If it fails again, that was not it.
 - GitHub's `releases/latest` redirect can flap between the old and new tag for ~2 minutes after a release (the API and `latest/download/…` were right at once). The update checker just finds it on a later start: wait before testing.
+
+## Connections (API keys, OAuth, MCP)
+- `/mcp`, `/oauth/*`, `/api/v1/*` are mounted before the session + CSRF rules (apps/worker/src/public.js). Never let an API key or OAuth token resolve in the session middleware: a session opens the whole account.
+- ChatGPT names itself by URL (`https://chatgpt.com/oauth/client.json`); the Worker must fetch that. From local workerd it answers 403 (bot protection, curl gets 200), so local tests can't prove it: check on prod. If prod ever gets 403 too: `clientIdMetadataDocumentEnabled: false` makes ChatGPT register itself instead.
+- The OAuth library compares full URLs with ORIGIN; wrangler dev rewrites them → `public_request` puts them back.
+- Consent page (/authorize) is a web app route; a browser still on a service worker from before 2026-12-29 sends it to Horizons once, then it's fine.
+- After a change to the tool or the OAuth metadata, ChatGPT needs the plugin refreshed or added again.

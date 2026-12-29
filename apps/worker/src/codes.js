@@ -25,7 +25,10 @@ export const normalize_code = code => String( code ?? `` )
     .replace( /O/g, `0` )
     .replace( /[IL]/g, `1` )
 
-// 256-bit opaque token (session cookies)
+// API keys start with this, so people (and secret scanners) can tell what one is
+export const KEY_PREFIX = `dl_`
+
+// 256-bit opaque token (sessions, API keys)
 export const random_token = () => {
     const bytes = crypto.getRandomValues( new Uint8Array( 32 ) )
     return btoa( String.fromCharCode( ...bytes ) ).replace( /\+/g, `-` ).replace( /\//g, `_` ).replace( /=+$/, `` )

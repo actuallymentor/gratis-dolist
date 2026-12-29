@@ -4,9 +4,12 @@
   "type": "module",
   "main": "src/index.js",
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.5.0",
     "@dolist/store": "^0.0.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@simplewebauthn/server": "^13.3.3",
     "hono": "^4.13.22",
-    "tinybase": "^10.1.0"
+    "tinybase": "^10.1.0",
+    "zod": "^4.6.7"
   }
 }

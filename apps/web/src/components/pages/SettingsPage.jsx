@@ -11,6 +11,7 @@ import { download_json } from '../../modules/download'
 import { flush } from '../../modules/dolist'
 import Page from '../atoms/Page'
 import SyncSection from '../molecules/SyncSection'
+import ConnectionsSection from '../molecules/ConnectionsSection'
 import KeymapSection from '../molecules/KeymapSection'
 import { use_app_store } from '../../stores/app'
 import { apply_theme, read_theme } from '../../modules/theme'
@@ -26,6 +27,8 @@ const Rows = styled.div`
     .row small { display: block; color: var(--muted); font-size: .85rem }
 
     .row a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .9rem; color: var(--accent-strong) }
+    .row a.inline { min-height: 0; padding: 0; text-decoration: underline }
+    .row code { overflow-wrap: anywhere; user-select: all }
     .row form { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end }
     input[type="password"], input.code, input.email { min-height: 44px; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--page); width: 14rem; max-width: 100% }
     input.code { font-family: var(--font-mono, ui-monospace, monospace); text-transform: uppercase }
@@ -55,6 +58,7 @@ const Build = styled.p`
 export default function SettingsPage() {
 
     const store = use_store()
+    const { signed_in, user_id } = use_app_store( state => state.account ) ?? {}
     const open_sidebar_settings = use_app_store( state => state.set_sidebar_settings_open )
     const install_prompt = use_app_store( state => state.install_prompt )
     const set_install_prompt = use_app_store( state => state.set_install_prompt )
@@ -159,6 +163,12 @@ export default function SettingsPage() {
         <Rows>
             <SyncSection />
         </Rows>
+        { signed_in && <>
+            <Section>Connections</Section>
+            <Rows>
+                <ConnectionsSection key={ user_id } />
+            </Rows>
+        </> }
         <Section>Your data</Section>
         <Rows>
             <div className="row">

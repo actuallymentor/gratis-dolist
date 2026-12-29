@@ -3,6 +3,9 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { app_update, update_file } from './updates.js'
 import { Auth } from './auth.js'
 import { SESSION_HEADER, Sync } from './sync.js'
+import { answer_request, describe_request, list_apps, remove_app } from './oauth.js'
+import { auth_of, sync_of } from './stubs.js'
+import public_app from './public.js'
 
 export { Auth, Sync }
 
@@ -12,19 +15,10 @@ const COOKIE_DAYS = 400
 const cookie_name = url => url.startsWith( `https:` ) ? `__Host-dolist_session` : `dolist_session`
 const cookie_options = url => ( { path: `/`, httpOnly: true, sameSite: `Strict`, secure: url.startsWith( `https:` ), maxAge: COOKIE_DAYS * 86_400 } )
 
-/**
- * The deployment's Auth DO. Only for local e2e (`wrangler dev --var E2E:1`), a `dolist_tenant` cookie picks
- * an isolated owner so parallel browser tests don't share one. No config may set E2E (apps/worker/test guards it);
- * the host can't gate this, since wrangler dev rewrites URLs to the route host.
- * @param {Object} c - Hono context
- */
-const auth_of = c => {
-    const tenant = c.env.E2E && getCookie( c, `dolist_tenant` ) || `default`
-    return c.env.AUTH.get( c.env.AUTH.idFromName( `auth:${ tenant }` ) )
-}
-const sync_of = ( env, owner_id ) => env.SYNC.get( env.SYNC.idFromName( owner_id ) )
-
 const app = new Hono()
+
+// Other services (API key or OAuth token, never a session): before the rules for our own apps below
+app.route( `/`, public_app )
 
 // Two kinds of client, never mixed. Browsers hold their session in the cookie. The phone apps hold a bearer token
 // and say so in headers no web page can send us cross-site (they'd need a CORS preflight, which we never answer).
@@ -84,6 +78,7 @@ const ERRORS = {
     wrong_account: [ `Open that link on a device signed in to the account that asked for it, or type the code there`, 403 ],
     last_sign_in: [ `This is your only way to sign in. Add an email or another passkey first.`, 409 ],
     not_found: [ `Not found`, 404 ],
+    too_many_keys: [ `That's a lot of API keys. Revoke one you no longer use first.`, 409 ],
 }
 const failed = ( c, error ) => {
     const [ message, status ] = ERRORS[ error ] ?? ERRORS.invalid
@@ -178,6 +173,27 @@ app.delete( `/api/devices/:id`, signed_in, async c => {
     await auth_of( c ).revoke( owner_id, id )
     return c.json( { ok: true } )
 } )
+
+// Connections: API keys, and apps connected with OAuth
+app.get( `/api/keys`, signed_in, async c => c.json( await auth_of( c ).keys( c.get( `session` ).owner_id ) ) )
+
+app.post( `/api/keys`, signed_in, async c => {
+    const { name } = await body_of( c )
+    const result = await auth_of( c ).create_key( c.get( `session` ).owner_id, name )
+    return result.error ? failed( c, result.error ) : c.json( result )
+} )
+
+app.delete( `/api/keys/:id`, signed_in, async c => {
+    await auth_of( c ).remove_key( c.get( `session` ).owner_id, c.req.param( `id` ) )
+    return c.json( { ok: true } )
+} )
+
+app.get( `/api/apps`, signed_in, list_apps )
+app.delete( `/api/apps/:id`, signed_in, remove_app )
+
+// The consent page (/authorize): who is asking, and the answer. The answer passed the origin check above
+app.get( `/api/authorize`, signed_in, describe_request )
+app.post( `/api/authorize`, signed_in, answer_request )
 
 // Local e2e only: the mail a test "received"
 app.get( `/api/e2e/outbox`, async c => {

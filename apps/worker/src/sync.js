@@ -1,7 +1,8 @@
 import { createMergeableStore } from 'tinybase'
 import { createDurableObjectSqlStoragePersister } from 'tinybase/persisters/persister-durable-object-sql-storage'
 import { WsServerDurableObject } from 'tinybase/synchronizers/synchronizer-ws-server-durable-object'
-import { export_json } from '@dolist/store'
+import { add_task, export_json } from '@dolist/store'
+import { sha256 } from './codes.js'
 
 // Internal header the Worker sets after authenticating; clients can't reach the DO directly
 export const SESSION_HEADER = `x-dolist-session`
@@ -13,6 +14,15 @@ const MAX_MESSAGE = 1024 * 1024
 // Backups live beside the store in this DO's SQLite: 30 kept, chunked under SQLite's 2 MB value cap
 const KEEP_SNAPSHOTS = 30
 const CHUNK = 1024 * 1024
+
+// Tasks other services may add, per API key or app: a leaked key or a runaway script can't flood the list
+const ADDS_PER_MINUTE = 60
+const ADDS_PER_DAY = 1_000
+const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+
+// Persister status: nothing left to save
+const IDLE = 0
 
 // Close code the client reads as "this device was signed out"
 export const REVOKED = 4401
@@ -26,7 +36,12 @@ export class Sync extends WsServerDurableObject {
     createPersister() {
         // Same as clients: no skew guard, so a fast device's edits converge instead of vanishing
         this.store = createMergeableStore( undefined, undefined, Infinity )
-        return createDurableObjectSqlStoragePersister( this.store, this.ctx.storage.sql, { mode: `fragmented` }, undefined, error => this.onIgnoredError( error ) )
+        this.save_errors = 0
+        this.persister = createDurableObjectSqlStoragePersister( this.store, this.ctx.storage.sql, { mode: `fragmented` }, undefined, error => {
+            this.save_errors++
+            this.onIgnoredError( error )
+        } )
+        return this.persister
     }
 
     getFragmentSize() {
@@ -68,6 +83,52 @@ export class Sync extends WsServerDurableObject {
         const sockets = this.ctx.getWebSockets().filter( socket => socket.deserializeAttachment()?.context?.session === session_id )
         sockets.forEach( socket => socket.close( REVOKED, `Signed out` ) )
         return sockets.length
+    }
+
+    /**
+     * Adds a task from outside (public.js). Open devices get it at once, like any synced change.
+     * @param {{ title: string, notes?: string }} task
+     * @param {{ source: string, retry_key?: string }} from - which key or app; the same retry key again is the same task,
+     *   also when it's been finished or deleted since
+     * @returns {Promise<{ id: string, title: string, repeated: boolean }|{ error: string }>}
+     */
+    async add_task( task, { source, retry_key } ) {
+
+        const id = retry_key ? `api-${ ( await sha256( `${ source } ${ retry_key }` ) ).slice( 0, 32 ) }` : undefined
+        if( id && this.store.hasRow( `tasks`, id ) ) {
+            await this.saved()
+            return { id, title: this.store.getCell( `tasks`, id, `title` ), repeated: true }
+        }
+        if( !this.may_add( source ) ) return { error: `limit` }
+
+        // Answer only once it's on disk
+        const errors = this.save_errors
+        const added = add_task( this.store, { ...task, id } )
+        await this.saved()
+        return this.save_errors > errors ? { error: `not_saved` } : { id: added, title: task.title, repeated: false }
+    }
+
+    may_add( source ) {
+        const { sql } = this.ctx.storage
+        const now = Date.now()
+        sql.exec( `CREATE TABLE IF NOT EXISTS api_adds ( source TEXT, at INTEGER )` )
+        sql.exec( `DELETE FROM api_adds WHERE at < ?`, now - DAY )
+        const { minute, day } = sql.exec( `SELECT count( CASE WHEN at > ? THEN 1 END ) AS minute, count(*) AS day FROM api_adds WHERE source = ?`, now - MINUTE, source ).one()
+        if( minute >= ADDS_PER_MINUTE || day >= ADDS_PER_DAY ) return false
+        sql.exec( `INSERT INTO api_adds VALUES ( ?, ? )`, source, now )
+        return true
+    }
+
+    // Autosave starts with the change itself, so idle = everything so far is saved
+    saved() {
+        if( this.persister.getStatus() === IDLE ) return
+        return new Promise( resolve => {
+            const listener = this.persister.addStatusListener( ( _, status ) => {
+                if( status !== IDLE ) return
+                this.persister.delListener( listener )
+                resolve()
+            } )
+        } )
     }
 
     // ── Backups ──────────────────────────────────────────────────────────────

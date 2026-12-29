@@ -6,8 +6,8 @@ import { CalendarDays, Columns3, LogIn, RefreshCw } from 'lucide-react'
 import { use_app_store } from '../../stores/app'
 import { local_owner } from '../../modules/sync'
 
-// Routes that must never be covered: the sign-in page itself (email links land there) and fast capture
-const EXEMPT = [ `/signin`, `/capture` ]
+// Routes that must never be covered: the sign-in page itself (email links land there), fast capture, and an app asking to connect
+const EXEMPT = [ `/signin`, `/capture`, `/authorize` ]
 
 // Test-only escape hatch: e2e contexts set it so the screen doesn't cover every fresh page
 const skipped = ( () => {

@@ -16,6 +16,7 @@ import T from '../atoms/T'
 import Page, { BODY, Header } from '../molecules/Page'
 import SaveFile from '../molecules/SaveFile'
 import SyncRows from '../molecules/SyncRows'
+import ConnectionRows from '../molecules/ConnectionRows'
 import TabSettings from '../molecules/TabSettings'
 import { flush } from '../../modules/dolist'
 import { pick_json } from '../../modules/files'
@@ -122,6 +123,7 @@ export default function SettingsPage() {
 
             { /* Another sign-in starts clean: no backup of the last account still waiting to be saved */ }
             <SyncRows key={ session_id } />
+            <ConnectionRows />
 
             <Rows title="Your data">
                 <Row title="Completed tasks" note="History, with reopen." action={ open( `/completed` ) } />

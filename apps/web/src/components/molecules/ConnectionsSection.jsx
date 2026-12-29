@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react'
+import { Copy, KeyRound, Trash2, Unplug } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { API_HELP, connection_note } from '@dolist/app'
+import { use_app_store } from '../../stores/app'
+import { api } from '../../modules/sync'
+
+const icon = { size: 16, strokeWidth: 1.5, 'aria-hidden': true }
+
+const copy = async text => {
+    const copied = await navigator.clipboard?.writeText( text ).then( () => true, () => false )
+    toast( copied ? `Copied` : `Couldn't copy. Select the text instead.` )
+}
+
+/**
+ * Settings → Connections: the address AI apps connect to, the connected ones, and API keys for everything else.
+ * All of them can only add tasks. Renders rows for the parent's <Rows>; needs an account.
+ */
+export default function ConnectionsSection() {
+
+    const [ apps, set_apps ] = useState( [] )
+    const [ keys, set_keys ] = useState( [] )
+    const [ name, set_name ] = useState( `` )
+    const [ new_key, set_new_key ] = useState( null )
+    const [ busy, set_busy ] = useState( false )
+    const user_id = use_app_store( state => state.account?.user_id )
+
+    // A failed load keeps what was shown
+    const load = () => {
+        api( `/api/apps` ).then( set_apps, () => {} )
+        api( `/api/keys` ).then( set_keys, () => {} )
+    }
+    useEffect( load, [ user_id ] )
+
+    const attempt = action => async ( ...args ) => {
+        try {
+            await action( ...args )
+        } catch ( error ) {
+            toast.error( error.message )
+        }
+    }
+
+    const create_key = attempt( async event => {
+        event.preventDefault()
+        if( busy || !name.trim() ) return
+        set_busy( true )
+        try {
+            const { key } = await api( `/api/keys`, { method: `POST`, body: { name } } )
+            set_new_key( key )
+            set_name( `` )
+            load()
+        } finally {
+            set_busy( false )
+        }
+    } )
+
+    const revoke_key = attempt( async key => {
+        if( !confirm( `Revoke “${ key.name }”? Whatever uses it can't add tasks any more.` ) ) return
+        await api( `/api/keys/${ key.id }`, { method: `DELETE` } )
+        set_new_key( null )
+        toast( `Key revoked` )
+        load()
+    } )
+
+    const disconnect = attempt( async app => {
+        if( !confirm( `Disconnect ${ app.name }? It can't add tasks any more.` ) ) return
+        await api( `/api/apps/${ app.id }`, { method: `DELETE` } )
+        toast( `Disconnected ${ app.name }` )
+        load()
+    } )
+
+    const address = `${ location.origin }/mcp`
+
+    return <>
+        <div className="row">
+            <span>AI apps<small>ChatGPT, Claude and others can add tasks to your Triage. Add this MCP server there:<br /><code>{ address }</code></small></span>
+            <button onClick={ () => copy( address ) } aria-label="Copy MCP server address"><Copy { ...icon } /> Copy</button>
+        </div>
+        { apps.map( app => <div className="row" key={ app.id } data-app={ app.name }>
+            <span>{ app.name }<small>{ connection_note( app ) }</small></span>
+            <button onClick={ () => disconnect( app ) } aria-label={ `Disconnect ${ app.name }` }><Unplug { ...icon } /> Disconnect</button>
+        </div> ) }
+
+        <div className="row">
+            <span>API keys<small>For scripts, Shortcuts and automations. A key can only add tasks. <a className="inline" href={ API_HELP } target="_blank" rel="noreferrer">How to use one</a></small></span>
+            <form onSubmit={ create_key }>
+                <input className="email" value={ name } onChange={ ( { target: { value } } ) => set_name( value ) } placeholder="What is it for?" aria-label="API key name" maxLength={ 60 } autoComplete="off" />
+                <button disabled={ busy }><KeyRound { ...icon } /> Create</button>
+            </form>
+        </div>
+        { new_key && <div className="row">
+            <span role="status">Your new key<small>Copy it now, it won't be shown again.<br /><code data-new-key>{ new_key }</code></small></span>
+            <button onClick={ () => copy( new_key ) } aria-label="Copy API key"><Copy { ...icon } /> Copy</button>
+        </div> }
+        { keys.map( key => <div className="row" key={ key.id } data-key={ key.name }>
+            <span>{ key.name }<small>{ connection_note( key ) }</small></span>
+            <button onClick={ () => revoke_key( key ) } aria-label={ `Revoke ${ key.name }` }><Trash2 { ...icon } /> Revoke</button>
+        </div> ) }
+    </>
+}

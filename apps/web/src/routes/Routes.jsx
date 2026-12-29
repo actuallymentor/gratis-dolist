@@ -6,6 +6,7 @@ import SearchPage from '../components/pages/SearchPage'
 import CompletedPage from '../components/pages/CompletedPage'
 import CapturePage from '../components/pages/CapturePage'
 import SignInPage from '../components/pages/SignInPage'
+import AuthorizePage from '../components/pages/AuthorizePage'
 import ProjectsPage from '../components/pages/ProjectsPage'
 import ProjectPage from '../components/pages/ProjectPage'
 import LabelsPage from '../components/pages/LabelsPage'
@@ -34,6 +35,7 @@ export default function AppRoutes() {
         <Route path="/completed" element={ <CompletedPage /> } />
         <Route path="/settings" element={ <SettingsPage /> } />
         <Route path="/signin" element={ <SignInPage /> } />
+        <Route path="/authorize" element={ <AuthorizePage /> } />
         <Route path="*" element={ <Navigate to="/horizons" replace /> } />
     </Routes>
 }

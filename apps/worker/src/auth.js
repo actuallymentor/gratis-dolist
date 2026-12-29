@@ -5,7 +5,7 @@ import {
     verifyAuthenticationResponse,
     verifyRegistrationResponse,
 } from '@simplewebauthn/server'
-import { normalize_code, random_code, random_token, sha256 } from './codes.js'
+import { KEY_PREFIX, normalize_code, random_code, random_token, sha256 } from './codes.js'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -18,6 +18,9 @@ const MAX_FAILURES_ALL = 2_000   // all sources: bounds the table
 const LINKS_PER_EMAIL = 5        // per hour
 const LINKS_PER_SOURCE = 20      // per hour
 const LAST_SEEN_EVERY = 5 * MINUTE
+const MAX_KEYS = 50              // API keys per user
+const APPS_PER_SOURCE = 20       // app registrations per hour
+const APPS_ALL = 500             // all sources: bounds the table
 
 const SCHEMA = `
     CREATE TABLE IF NOT EXISTS users ( id TEXT PRIMARY KEY, email TEXT UNIQUE, created INTEGER NOT NULL );
@@ -25,6 +28,9 @@ const SCHEMA = `
     CREATE TABLE IF NOT EXISTS passkeys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL, transports TEXT, label TEXT, created INTEGER NOT NULL, last_used INTEGER );
     CREATE TABLE IF NOT EXISTS email_links ( token_hash TEXT PRIMARY KEY, code_hash TEXT NOT NULL, email TEXT NOT NULL, attach_to TEXT, source TEXT, created INTEGER NOT NULL, expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0 );
     CREATE TABLE IF NOT EXISTS challenges ( challenge TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, expires INTEGER NOT NULL );
+    CREATE TABLE IF NOT EXISTS api_keys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, key_hash TEXT UNIQUE NOT NULL, hint TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, last_used INTEGER );
+    CREATE TABLE IF NOT EXISTS oauth_kv ( key TEXT PRIMARY KEY, value TEXT NOT NULL, expires INTEGER, metadata TEXT );
+    CREATE TABLE IF NOT EXISTS app_registrations ( source TEXT, at INTEGER NOT NULL );
     CREATE TABLE IF NOT EXISTS failures ( at INTEGER NOT NULL, source TEXT );
     CREATE TABLE IF NOT EXISTS email_sends ( email TEXT NOT NULL, source TEXT, at INTEGER NOT NULL );
     CREATE TABLE IF NOT EXISTS outbox ( email TEXT NOT NULL, link TEXT NOT NULL, code TEXT NOT NULL, at INTEGER NOT NULL );
@@ -407,6 +413,90 @@ export class Auth extends DurableObject {
         if( !email && keys.length === 1 ) return { error: `last_sign_in` }
         this.sql.exec( `DELETE FROM passkeys WHERE id = ? AND user_id = ?`, id, user_id )
         return { ok: true }
+    }
+
+    // ── API keys (add tasks only: public.js) ─────────────────────────────────
+
+    /**
+     * Makes an API key. The key itself is only ever in this reply.
+     * @param {string} user_id
+     * @param {string} name - what it's for
+     * @returns {Promise<{ id: string, key: string }|{ error: string }>}
+     */
+    async create_key( user_id, name ) {
+        const key = `${ KEY_PREFIX }${ random_token() }`
+        const key_hash = await sha256( key )
+        if( this.keys( user_id ).length >= MAX_KEYS ) return { error: `too_many_keys` }
+        const id = crypto.randomUUID()
+        this.sql.exec( `INSERT INTO api_keys ( id, user_id, key_hash, hint, name, created ) VALUES ( ?, ?, ?, ?, ?, ? )`,
+            id, user_id, key_hash, key.slice( 0, KEY_PREFIX.length + 4 ), String( name ?? `` ).trim().slice( 0, 60 ) || `API key`, Date.now() )
+        return { id, key }
+    }
+
+    /**
+     * Resolves an API key.
+     * @param {string} key
+     * @returns {Promise<{ id: string, owner_id: string }|null>}
+     */
+    async check_key( key ) {
+        const [ found ] = this.rows( `SELECT id, user_id, last_used FROM api_keys WHERE key_hash = ?`, await sha256( key ) )
+        if( !found ) return null
+        const now = Date.now()
+        if( now - ( found.last_used ?? 0 ) > LAST_SEEN_EVERY ) this.sql.exec( `UPDATE api_keys SET last_used = ? WHERE id = ?`, now, found.id )
+        return { id: found.id, owner_id: found.user_id }
+    }
+
+    /**
+     * A user's API keys, newest first. `hint` is how the key starts.
+     * @param {string} user_id
+     */
+    keys( user_id ) {
+        return this.rows( `SELECT id, name, hint, created, last_used FROM api_keys WHERE user_id = ? ORDER BY created DESC`, user_id )
+    }
+
+    /**
+     * @param {string} user_id
+     * @param {string} id
+     */
+    remove_key( user_id, id ) {
+        this.sql.exec( `DELETE FROM api_keys WHERE id = ? AND user_id = ?`, id, user_id )
+    }
+
+    // ── Storage for the OAuth library (oauth.js): Cloudflare KV's calls, times in seconds ────────────────────────
+
+    kv_get( key ) {
+        return this.rows( `SELECT value FROM oauth_kv WHERE key = ? AND ( expires IS NULL OR expires > ? )`, key, Date.now() / 1000 )[ 0 ]?.value ?? null
+    }
+
+    kv_put( key, value, expires, metadata ) {
+        this.sql.exec( `DELETE FROM oauth_kv WHERE expires <= ?`, Date.now() / 1000 )
+        this.sql.exec( `INSERT OR REPLACE INTO oauth_kv ( key, value, expires, metadata ) VALUES ( ?, ?, ?, ? )`, key, value, expires, metadata && JSON.stringify( metadata ) )
+    }
+
+    kv_delete( key ) {
+        this.sql.exec( `DELETE FROM oauth_kv WHERE key = ?`, key )
+    }
+
+    // Pages by key: the cursor is the last one given out
+    kv_list( { prefix = ``, limit = 1000, cursor = `` } = {} ) {
+        const found = this.rows( `SELECT key, metadata FROM oauth_kv WHERE substr( key, 1, ? ) = ? AND key > ? AND ( expires IS NULL OR expires > ? ) ORDER BY key LIMIT ?`,
+            prefix.length, prefix, cursor, Date.now() / 1000, limit + 1 )
+        const keys = found.slice( 0, limit ).map( ( { key, metadata } ) => ( { name: key, metadata: metadata ? JSON.parse( metadata ) : undefined } ) )
+        return found.length > limit ? { keys, list_complete: false, cursor: keys.at( -1 ).name } : { keys, list_complete: true }
+    }
+
+    /**
+     * Anyone may register an app (it can do nothing until a user allows it), so count them.
+     * @param {string} source - caller address
+     * @returns {boolean}
+     */
+    may_register( source ) {
+        const now = Date.now()
+        this.sql.exec( `DELETE FROM app_registrations WHERE at < ?`, now - HOUR )
+        const [ { mine, total } ] = this.rows( `SELECT count( CASE WHEN source = ? THEN 1 END ) AS mine, count(*) AS total FROM app_registrations`, source )
+        if( mine >= APPS_PER_SOURCE || total >= APPS_ALL ) return false
+        this.sql.exec( `INSERT INTO app_registrations ( source, at ) VALUES ( ?, ? )`, source, now )
+        return true
     }
 
 }

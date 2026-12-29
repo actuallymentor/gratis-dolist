@@ -12,6 +12,31 @@ Calm, fast task capture and planning. Offline first, syncs when you sign in. Liv
 
 Installed apps update themselves. When Android needs a new APK, the app says so.
 
+## Add tasks from elsewhere
+
+Needs an account. Everything below can only *add* tasks: it can't see, change or delete them. Manage it in Settings → Connections.
+
+**ChatGPT (and its dots), Claude, other AI apps**: add `https://dolist.gratis.sh/mcp` as a custom MCP server with OAuth, then allow it. In ChatGPT: Plugins → + → Add custom MCP server. Dots use the plugins of your ChatGPT account.
+
+**Scripts, Shortcuts, automations**: create an API key, then:
+
+```sh
+curl https://dolist.gratis.sh/api/v1/tasks \
+  -H "Authorization: Bearer dl_…" \
+  -H "Content-Type: application/json" \
+  -d '{ "title": "Reply to Anna", "notes": "https://…" }'
+```
+
+| | |
+| --- | --- |
+| `title` | Required, up to 500 characters. Kept as written: no shorthand, so it always lands in Triage |
+| `notes` | Optional, up to 20,000 characters |
+| `Idempotency-Key` header | Optional. The same key again returns the same task (200) instead of adding another (201) |
+| Reply | `{ "id", "title", "url" }`, or `{ "error" }` with 400, 401, 413, 429 or 503 |
+| Limits | 60 tasks a minute, 1,000 a day, per key or app |
+
+The key also works as a bearer token for `/mcp`, for tools that take a header instead of OAuth (Claude Code: `claude mcp add --transport http dolist https://dolist.gratis.sh/mcp --header "Authorization: Bearer dl_…"`).
+
 ## Code
 
 | Folder | What |

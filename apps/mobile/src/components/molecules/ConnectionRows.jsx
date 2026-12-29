@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react'
+import { Alert, Clipboard, Linking, View } from 'react-native'
+import { Copy, KeyRound, Trash2, Unplug } from 'lucide-react-native'
+import { API_HELP, connection_note } from '@dolist/app'
+import Button from '../atoms/Button'
+import Input from '../atoms/Input'
+import Row, { Rows } from '../atoms/Row'
+import { ORIGIN, api } from '../../modules/session'
+import { toast } from '../../modules/toast'
+import { use_app_store } from '../../stores/app'
+
+const copy = text => {
+    Clipboard.setString( text )
+    toast( `Copied` )
+}
+
+/**
+ * Settings → Connections: the address AI apps connect to, the connected ones, and API keys for everything else.
+ * All of them can only add tasks. Needs an account.
+ */
+export default function ConnectionRows() {
+
+    const account = use_app_store( state => state.account )
+    const [ apps, set_apps ] = useState( [] )
+    const [ keys, set_keys ] = useState( [] )
+    const [ name, set_name ] = useState( `` )
+    const [ new_key, set_new_key ] = useState( null )
+    const [ busy, set_busy ] = useState( false )
+    const user_id = account?.signed_in ? account.user_id : null
+
+    // A failed load keeps what was shown
+    const load = () => {
+        api( `/api/apps` ).then( set_apps, () => {} )
+        api( `/api/keys` ).then( set_keys, () => {} )
+    }
+
+    // Another account (or none): its keys never show under this one
+    useEffect( () => {
+        set_apps( [] )
+        set_keys( [] )
+        set_new_key( null )
+        if( user_id ) load()
+    }, [ user_id ] )
+
+    const attempt = action => async ( ...args ) => {
+        try {
+            await action( ...args )
+        } catch ( error ) {
+            toast.error( error.message )
+        }
+    }
+
+    const create_key = attempt( async () => {
+        if( busy || !name.trim() ) return
+        set_busy( true )
+        try {
+            const { key } = await api( `/api/keys`, { method: `POST`, body: { name } } )
+            set_new_key( key )
+            set_name( `` )
+            load()
+        } finally {
+            set_busy( false )
+        }
+    } )
+
+    const ask = ( title, message, label, action ) => Alert.alert( title, message, [
+        { text: `Cancel`, style: `cancel` },
+        { text: label, style: `destructive`, onPress: attempt( action ) },
+    ] )
+
+    const revoke_key = key => ask( `Revoke “${ key.name }”?`, `Whatever uses it can't add tasks any more.`, `Revoke`, async () => {
+        await api( `/api/keys/${ key.id }`, { method: `DELETE` } )
+        set_new_key( null )
+        toast( `Key revoked` )
+        load()
+    } )
+
+    const disconnect = app => ask( `Disconnect ${ app.name }?`, `It can't add tasks any more.`, `Disconnect`, async () => {
+        await api( `/api/apps/${ app.id }`, { method: `DELETE` } )
+        toast( `Disconnected ${ app.name }` )
+        load()
+    } )
+
+    if( !user_id ) return null
+    const address = `${ ORIGIN }/mcp`
+
+    return <Rows title="Connections">
+        <Row key="address" title="AI apps" note={ `ChatGPT, Claude and others can add tasks to your Triage. Add this MCP server there: ${ address }` }
+            action={ <Button icon={ Copy } label="Copy MCP server address" onPress={ () => copy( address ) }>Copy</Button> }
+        />
+        { apps.map( app => <Row key={ app.id } title={ app.name } note={ connection_note( app ) }
+            action={ <Button icon={ Unplug } label={ `Disconnect ${ app.name }` } onPress={ () => disconnect( app ) }>Disconnect</Button> }
+        /> ) }
+
+        <Row key="keys" title="API keys" note="For scripts, Shortcuts and automations. A key can only add tasks.">
+            <View style={ { gap: 8 } }>
+                <Input value={ name } label="API key name" placeholder="What is it for?" maxLength={ 60 } onChangeText={ set_name } onSubmitEditing={ create_key } />
+                <Button icon={ KeyRound } disabled={ busy || !name.trim() } onPress={ create_key }>Create key</Button>
+                <Button kind="link" onPress={ () => Linking.openURL( API_HELP ) }>How to use one</Button>
+            </View>
+        </Row>
+        { new_key && <Row key="new" title="Your new key" note={ `Copy it now, it won't be shown again. ${ new_key }` }
+            action={ <Button icon={ Copy } label="Copy API key" onPress={ () => copy( new_key ) }>Copy</Button> }
+        /> }
+        { keys.map( key => <Row key={ key.id } title={ key.name } note={ connection_note( key ) }
+            action={ <Button icon={ Trash2 } label={ `Revoke ${ key.name }` } onPress={ () => revoke_key( key ) }>Revoke</Button> }
+        /> ) }
+    </Rows>
+}
