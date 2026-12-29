@@ -27,7 +27,10 @@ export const find_new_app = async ( { platform, store, build, too_old }, fetch_u
     if( platform !== `android` ) return too_old ? { too_old } : null
     if( store === `play` ) return too_old ? { too_old, url: PLAY, label: `Play Store` } : null
 
-    const latest = await latest_release( fetch_url )
-    if( latest.build <= build ) return null
+    // Too old, and its replacement isn't out yet or GitHub can't be reached: still say so, just without a download
+    const latest = await latest_release( fetch_url ).catch( error => {
+        if( !too_old ) throw error
+    } )
+    if( !( latest?.build > build ) ) return too_old ? { too_old } : null
     return { too_old, version: latest.version, url: `${ GITHUB }/download/Dolist-android.apk`, label: `Download` }
 }

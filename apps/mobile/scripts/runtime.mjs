@@ -11,6 +11,9 @@ const root = fileURLToPath( new URL( `..`, import.meta.url ) )
 const file = `${ root }runtime.json`
 const saved = JSON.parse( readFileSync( file, `utf8` ) )
 
+// The Play Store's build has the same native code
+delete process.env.DOLIST_STORE
+
 const PLATFORMS = [ `android`, `ios` ]
 const hashes = await Promise.all( PLATFORMS.map( async platform => ( await createFingerprintAsync( root, { platforms: [ platform ] } ) ).hash ) )
 const fingerprint = Object.fromEntries( PLATFORMS.map( ( platform, index ) => [ platform, hashes[ index ] ] ) )

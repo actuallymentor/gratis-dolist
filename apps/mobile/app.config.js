@@ -7,6 +7,10 @@ const { protocol, hostname } = new URL( origin )
 // Web links the app opens itself. /signin stays out: a link asked for in the phone's browser must finish there
 const LINKS = [ `/triage`, `/horizons`, `/projects`, `/labels`, `/search`, `/completed` ]
 
+// `play` for the Play Store's build, at prebuild and when gradle runs: that one never points to GitHub (src/modules/new_app.js)
+const store = process.env.DOLIST_STORE
+if( store && store !== `play` ) throw new Error( `DOLIST_STORE is "${ store }": only "play" exists` )
+
 module.exports = {
     name: `Dolist`,
     slug: `dolist`,
@@ -31,9 +35,7 @@ module.exports = {
         codeSigningCertificate: `./certs/updates.pem`,
         codeSigningMetadata: { keyid: `main`, alg: `rsa-v1_5-sha256` },
     },
-
-    // DOLIST_STORE=play for the Play Store's build (when gradle runs too): it never points to GitHub (src/modules/new_app.js)
-    extra: { origin, ...process.env.DOLIST_STORE && { store: process.env.DOLIST_STORE } },
+    extra: { origin, ...store && { store } },
 
     ios: {
         bundleIdentifier: `sh.gratis.dolist`,

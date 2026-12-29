@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Linking, View } from 'react-native'
+import { View } from 'react-native'
 import { Stack, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -14,9 +14,11 @@ import { use_dolist } from '../src/hooks/use_dolist'
 import { use_shares } from '../src/hooks/use_shares'
 import { use_shortcuts } from '../src/hooks/use_shortcuts'
 import { dolist } from '../src/modules/dolist'
+import { local_owner } from '../src/modules/session'
 import { use_theme } from '../src/modules/theme'
-import { new_app_to_announce } from '../src/modules/updates'
+import { get_new_app, new_app_to_announce } from '../src/modules/updates'
 import { toast } from '../src/modules/toast'
+import { use_app_store } from '../src/stores/app'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -46,12 +48,18 @@ export default function Root() {
     useEffect( () => {
         if( status === `loading` ) return
         SplashScreen.hideAsync()
-        if( status === `ready` ) new_app_to_announce().then( new_app => {
+    }, [ status ] )
+
+    // Told once, so not behind the welcome screen
+    const welcomed = use_app_store( state => state.welcomed )
+    useEffect( () => {
+        if( status !== `ready` || !welcomed && !local_owner() ) return
+        new_app_to_announce().then( new_app => {
             if( !new_app ) return
             const { too_old, version, url, label } = new_app
-            toast( too_old ? `This Dolist is too old to update itself` : `Dolist ${ version } is out`, { action: url && { label, run: () => Linking.openURL( url ) }, duration: 10_000 } )
+            toast( too_old ? `This Dolist is too old to update itself` : `Dolist ${ version } is out`, { action: url && { label, run: () => get_new_app( new_app ) }, duration: 10_000 } )
         } )
-    }, [ status ] )
+    }, [ status, welcomed ] )
 
     // Every failed save surfaces; the message that was waiting on it fails too
     useEffect( () => dolist.on_save_error( () => toast.error( `Some changes couldn't be saved on this device. Free up some space and try again.`, { id: `save-error`, duration: 10_000 } ) ), [] )

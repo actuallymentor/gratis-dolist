@@ -1,4 +1,4 @@
-import { Platform } from 'react-native'
+import { Linking, Platform } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
 import * as Updates from 'expo-updates'
 import { use_app_store } from '../stores/app'
@@ -6,6 +6,7 @@ import { read, write } from './device'
 import { flush } from './dolist'
 import { find_new_app } from './new_app'
 import { ORIGIN } from './session'
+import { toast } from './toast'
 
 // Over-the-air updates. The native side checks on every start and applies on the next one; this is Settings' "Update"
 
@@ -62,6 +63,8 @@ export const check_new_app = async () => {
     use_app_store.getState().set_new_app( new_app )
     return new_app
 }
+
+export const get_new_app = ( { url } ) => Linking.openURL( url ).catch( () => toast.error( `Couldn't open ${ url }` ) )
 
 const TOLD_KEY = `dolist:told-version`
 

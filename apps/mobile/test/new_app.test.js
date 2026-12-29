@@ -34,6 +34,15 @@ describe( `find_new_app`, () => {
         expect( await find_new_app( { ...install, platform: `ios`, too_old: true }, github() ) ).toEqual( { too_old: true } )
     } )
 
+    it( `still says it's too old when there's nothing to download yet`, async () => {
+        const too_old = { ...install, too_old: true }
+        expect( await find_new_app( too_old, github() ) ).toMatchObject( { too_old: true, version: `1.0.20` } )
+        expect( await find_new_app( too_old, github( `apps-v1.0.19` ) ) ).toEqual( { too_old: true } )
+        expect( await find_new_app( too_old, async () => {
+            throw new Error( `offline` ) 
+        } ) ).toEqual( { too_old: true } )
+    } )
+
     it( `rejects when the answer isn't a release`, async () => {
         await expect( find_new_app( install, github( `something-else` ) ) ).rejects.toThrow()
     } )
