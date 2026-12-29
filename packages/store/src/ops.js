@@ -339,9 +339,10 @@ export const uncomplete_task = ( store, id, occurrence ) => {
         store.delRow( `completions`, key )
         write_cells( store, id, moves )
 
-        // Put reset subtasks back, unless they were deleted or completed again since
+        // Put reset subtasks back, unless they were deleted, completed again or moved elsewhere since
+        const still_here = children_of( store, id )
         Object.entries( reset )
-            .filter( ( [ child_id ] ) => store.hasRow( `tasks`, child_id ) && !store.getCell( `tasks`, child_id, `completed_at` ) )
+            .filter( ( [ child_id ] ) => still_here.includes( child_id ) && !store.getCell( `tasks`, child_id, `completed_at` ) )
             .forEach( ( [ child_id, child_completed_at ] ) => store.setCell( `tasks`, child_id, `completed_at`, child_completed_at ) )
     } )
 }
@@ -406,9 +407,11 @@ export const update_project = ( store, id, { name, parent_id, color } = {} ) => 
 
     // Two siblings with one name would make #Parent/Name ambiguous
     const final_name = clean ?? store.getCell( `projects`, id, `name` )
-    const final_parent = parent_id === undefined ? store.getCell( `projects`, id, `parent_id` ) || null : parent_id
+    const live = get_projects( store )
+    const parent_of = project_parents( live )
+    const final_parent = parent_id === undefined ? parent_of.get( id ) ?? null : parent_id
     const moves = clean !== undefined || parent_id !== undefined // a color-only change never trips the sibling-name guard
-    const clash = moves && get_projects( store ).some( project => project.id !== id && ( project.parent_id || null ) === final_parent && same_name( project.name, final_name ) )
+    const clash = moves && live.some( project => project.id !== id && parent_of.get( project.id ) === final_parent && same_name( project.name, final_name ) )
     if( clash ) return `taken`
 
     store.transaction( () => {

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { add_days, compare_plain, family_index, first_occurrence, is_iso, is_recurring, open_descendants, sorter, wall_clock } from '@dolist/core'
+import { add_days, compare_plain, current_occurrence, family_index, first_occurrence, is_iso, is_recurring, open_descendants, sorter, wall_clock } from '@dolist/core'
 import {
     add_task, complete_task, completed_history, delete_project, delete_task, ensure_project, get_labels, get_pref, get_projects, get_task, get_tasks,
     project_parents, project_subtree, restore_project, restore_task, uncomplete_task, update_project, update_task,
@@ -39,7 +39,7 @@ Where things are:
 
 A task has a scheduled date (when to do it) and a deadline (when it must be done); either, both or none. Priority 1 is the most urgent, 4 the least. Subtasks are tasks with a parent_id. Dates are YYYY-MM-DD, times HH:MM (24 h), in the user's time zone; replies say what "today" is there.
 
-Before changing or deleting, find the task and use its id: never guess one. Lists shorten long notes (notes_shortened): get_task has them whole. Link the user to an open task with its url. Delete only when asked; restore_task undoes it.`
+Before changing or deleting, find the task and use its id: never guess one. Lists shorten long notes (notes_shortened) and leave out those of subtasks (has_notes): get_task has them whole. Link the user to an open task with its url. Delete only when asked; restore_task undoes it.`
 
 const FILTER_SYNTAX = `Terms, combined with spaces (= and), "or", "and" and ( ): words in title or notes, in "quotes" to take them literally (quote titles: friday, p1, at 9 or every month mean something here) · #Project or #Work/Clients (one, subprojects included; the full path when a name is used twice; #"Two words") · @label, @"two words" · p1 to p4 (p1 p2 = either) · today, tomorrow, fri, 12 nov, 2030-11-12, next week (scheduled or deadline then) · by fri (deadline on or before). Past dates can't be searched: overdue tasks are in get_horizons lane today, finished ones in list_completed · recurring · has:project, has:due (has a scheduled date), has:deadline, has:label, has:time, has:notes, has:parent (is a subtask). ! before a term means not: !#work, !has:due. Examples: "#work by fri", "@errands !has:due", "(p1 or p2) and !#work".`
 
@@ -126,7 +126,7 @@ const show = ( task, ctx, { full = false } = {} ) => {
     } )
 }
 
-const show_brief = ( { id: sub_id, parent_id, title, scheduled, time: at, deadline, deadline_time, priority, completed_at } ) => without_empty( { id: sub_id, parent_id, title, scheduled, time: at, deadline, deadline_time, priority, completed: !!completed_at || undefined } )
+const show_brief = ( { id: sub_id, parent_id, title, notes, labels, recur, scheduled, time: at, deadline, deadline_time, priority, completed_at } ) => without_empty( { id: sub_id, parent_id, title, has_notes: !!notes || undefined, labels, repeats: recur_text( recur ), scheduled, time: at, deadline, deadline_time, priority, completed: !!completed_at || undefined } )
 
 // A card as the apps draw it: a task with its open subtasks folded in, and which of those dates it
 const show_family = ( { task, cause, parent }, index, ctx ) => without_empty( {
@@ -160,7 +160,7 @@ const compile = ( store, query, { today, projects } ) => {
         // The apps read a past date as plain words, which finds nothing
         ...( query.replace( /"[^"]*"/g, `` ).match( /(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/g ) ?? [] ).filter( day => day < today ).map( day => `${ day } is in the past` ),
     ]
-    const named = search.spans.filter( span => span.type === `project` && !span.unknown ).map( ( { start, end } ) => query.slice( start, end ).replace( /^!/, `` ) )
+    const named = search.spans.filter( span => span.type === `project` && !span.unknown ).filter( ( { start, end } ) => !query.slice( start, end ).includes( `/` ) ).map( ( { value } ) => value )
     return { fn: search.fn, problems, projects: named }
 }
 
@@ -177,7 +177,7 @@ const find_live_task = ( store, wanted ) => {
 
 // By id, by path, or by name when only one has it
 const find_project = ( wanted, { tree } ) => {
-    const plain = text => text.trim().replace( /^#/, `` ).replaceAll( `"`, `` ).split( `/` ).map( part => part.trim() ).join( `/` ).toLowerCase()
+    const plain = text => text.trim().replace( /^#/, `` ).replaceAll( `"`, `` ).split( `/` ).map( part => part.replace( /[\s_-]+/g, ` ` ).trim() ).join( `/` ).toLowerCase() // as the filters read names
     const exact = tree.find( ( { id: project_id, path } ) => project_id === wanted || plain( path ) === plain( wanted ) )
     if( exact ) return exact
     const named = tree.filter( ( { name } ) => plain( name ) === plain( wanted ) )
@@ -220,7 +220,7 @@ const loops = ( store, moved, parent ) => {
 const read_fields = ( store, input, task, ctx ) => {
 
     const given = name => input[ name ] !== undefined
-    const changed = name => given( name ) && input[ name ] !== ( task[ name ] ?? null ) // agents send back what they read
+    const date_of = row => row.scheduled || row.deadline // what a series counts from
     const fields = Object.fromEntries( [ `notes`, `priority`, `scheduled`, `time`, `deadline`, `deadline_time` ].filter( given ).map( name => [ name, input[ name ] ] ) )
 
     if( given( `title` ) ) {
@@ -243,7 +243,7 @@ const read_fields = ( store, input, task, ctx ) => {
 
     // Repeats count from the task's own date; without one, from the first day that fits
     // (the same words again change nothing: reading them on today's date could move the series)
-    if( given( `repeats` ) && ( input.repeats === null || changed( task.scheduled ? `scheduled` : `deadline` ) || plain_words( input.repeats ) !== plain_words( recur_text( task.recur ) ) ) ) {
+    if( given( `repeats` ) && ( input.repeats === null || date_of( { ...task, ...fields } ) !== date_of( task ) || plain_words( input.repeats ) !== plain_words( recur_text( task.recur ) ) ) ) {
         const dated = { ...task, ...fields }
         const said = plain_words( input.repeats ?? `` )
         const words = Object.hasOwn( SAID_SHORT, said ) ? SAID_SHORT[ said ] : said
@@ -368,7 +368,7 @@ export const TOOLS = {
         },
         run: ( store, input, ctx ) => {
             const { fn, problems, projects } = compile( store, input.query, ctx )
-            projects.forEach( name => find_project( name, ctx ) ) // the parser takes the first of two namesakes: refuse, like the other tools
+            projects.forEach( name => find_project( name, ctx ) ) // the parser takes the first of two namesakes: refuse, like get_project
             if( problems.length ) refuse( `Can't search "${ input.query }": ${ problems.join( `; ` ) }. To search for the words themselves, put them in "quotes"` )
             const deleted = input.status === `deleted`
             const found = get_tasks( store, { include_completed: input.status !== `open`, include_deleted: deleted } )
@@ -386,7 +386,7 @@ export const TOOLS = {
             const task = find_task( store, input.id )
             const { index } = everything( store )
             const parent = index.by_id.get( task.parent_id )
-            const done = ( task.completions ?? [] ).slice( -20 ).reverse()
+            const done = [ ...task.completions ?? [] ].sort( ( a, b ) => b.at - a.at ).slice( 0, 20 )
             return {
                 ...clock( ctx ),
                 task: without_empty( {
@@ -449,7 +449,7 @@ export const TOOLS = {
     update_task: {
         title: `Change task`,
         write: true,
-        description: `Changes a task. Only the fields you pass change; null clears one (scheduled: null takes it off the calendar). notes and labels replace what's there: to add to them, pass the old ones too (from get_task, lists shorten notes). On a repeating task a new date moves just this time when it repeats on set days (every mon, every month), and everything after it when it counts on (every 3 days). To move the whole series, pass the new date and repeats in one call. To do one early, complete it without moving it. Clearing repeats hides its earlier completions. Use it to rename, reschedule, prioritise, file under a project, or nest under another task. To finish a task use complete_task.`,
+        description: `Changes a task. Only the fields you pass change; null clears one (scheduled: null takes it off the calendar). notes and labels replace what's there: to add to them, pass the old ones too (from get_task, lists shorten notes). On a repeating task a new date moves just this time when it repeats on set days (every mon, every month), and everything after it when it counts on (every 3 days). To move the whole series, pass the new date and repeats in one call. To do one early, complete it without moving it. Clearing repeats hides its earlier completions. Moving it to another project leaves its subtasks in theirs. Use it to rename, reschedule, prioritise, file under a project, or nest under another task. To finish a task use complete_task.`,
         input: { id: task_id, title: z.string().min( 1 ).max( MAX_TITLE ).optional(), ...task_fields, timezone },
         run: ( store, input, ctx ) => {
             const task = find_live_task( store, input.id )
@@ -469,8 +469,9 @@ export const TOOLS = {
             if( task.completed_at ) refuse( `Already completed, on ${ ctx.local( task.completed_at ) }` )
             if( input.skip && !is_recurring( task ) ) refuse( `Only a task that repeats can skip a date` )
             if( input.occurrence && is_recurring( task ) ) {
-                if( task.completions.some( done => done.occurrence === input.occurrence ) ) refuse( `${ input.occurrence } is done already. It's at ${ task.scheduled ?? task.deadline } now` )
-                if( input.occurrence !== ( task.scheduled ?? task.deadline ) ) refuse( `It's at ${ task.scheduled ?? task.deadline } now, not ${ input.occurrence }` )
+                const current = current_occurrence( task, task.completions, ctx.today ) // the one the store will complete
+                const is_done = task.completions.some( done => done.occurrence === input.occurrence )
+                if( input.occurrence !== current ) refuse( `${ input.occurrence } is ${ is_done ? `done already` : `not its date` }. Next to complete: ${ current }` )
             }
             const occurrence = complete_task( store, task.id, { today: ctx.today, skipped: input.skip } )
             return { ...clock( ctx ), ...occurrence && { occurrence }, task: show( get_task( store, task.id ), ctx ) }
@@ -578,7 +579,7 @@ export const TOOLS = {
             const place = project => `${ parent_of.get( project.id ) ?? `` }/${ project.name.toLowerCase() }`
             const taken = new Set( live.map( place ) )
             gone.forEach( project => {
-                if( taken.has( place( project ) ) ) refuse( `There's another project called "${ project.name }" there. Rename that one first, or restore one at a time` )
+                if( taken.has( place( project ) ) ) refuse( `There's another project called "${ project.name }" there. If it's a live one, rename it first; if both are in this list, restore only one` )
                 taken.add( place( project ) )
             } )
 

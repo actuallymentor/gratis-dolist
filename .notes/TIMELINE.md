@@ -83,3 +83,4 @@
 - 2026-12-29: User's agent connected and could add, but not read. User: MCP must have full task access, all reads documented. Add-only rule dropped: 18 tools, new scope `tasks`. Label rename/delete left out (not asked).
 - 2026-12-29: Council on the MCP tools, round 1 (6.7): old add-only connections go through the old title + notes path; Horizons rules shared with the apps (`horizons_board`). Left alone: a deleted task's subtasks move to its project (the apps' rule, now in the tool's description).
 - 2026-12-29: Council rounds 2 (7.6) and 3 (7.4): full access is only given by a page or app that says so (`full_access: true` in the request); projects change by id; agents name the date they complete.
+- 2026-12-29: Council round 4 (7.3, no blockers), last round: agreed findings fixed, then deployed. Left alone: `update_task` isn't marked destructive (some clients would ask at every edit).

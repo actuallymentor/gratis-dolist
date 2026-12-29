@@ -89,6 +89,12 @@ describe( `reading`, () => {
         expect( titles( use( `search_tasks`, { query: `#Work/Clients` } ) ) ).toEqual( [ `Invoice` ] )
         expect( use( `get_project`, { project: `#"Work"` } ).total ).toBe( 1 )
         expect( use( `search_tasks`, { query: `INC-2020-01-01` } ).total ).toBe( 0 )
+
+        // Names as loosely as the app's filters read them
+        add_task( store, { title: `Desk`, project_id: add_project( store, `Home Office` ) } )
+        for( const query of [ `#home-office`, `#Home_Office`, `#"home office"` ] ) expect( titles( use( `search_tasks`, { query } ) ), query ).toEqual( [ `Desk` ] )
+        expect( titles( use( `search_tasks`, { query: `#home-office, desk` } ) ) ).toEqual( [ `Desk` ] )
+        expect( use( `get_project`, { project: `home-office` } ).total ).toBe( 1 )
         expect( () => use( `get_project`, { project: `Nope` } ) ).toThrow( ToolError )
     } )
 
@@ -215,6 +221,33 @@ describe( `changing`, () => {
         expect( () => use( `complete_task`, { id, occurrence: TODAY } ) ).toThrow( /already/ )
         expect( () => use( `complete_task`, { id, occurrence: add_days( TODAY, 9 ) } ) ).toThrow( /not/ )
         expect( use( `get_task`, { id } ).task.scheduled ).toBe( add_days( TODAY, 1 ) )
+
+        // Put back on a day that's done: the reply names the one that can be completed
+        use( `update_task`, { id, scheduled: TODAY } )
+        expect( () => use( `complete_task`, { id, occurrence: TODAY } ) ).toThrow( add_days( TODAY, 1 ) )
+        expect( use( `complete_task`, { id, occurrence: add_days( TODAY, 1 ) } ).occurrence ).toBe( add_days( TODAY, 1 ) )
+
+        // Years behind
+        const { task: { id: old } } = use( `add_task`, { title: `Old`, scheduled: `1980-01-01`, repeats: `every day` } )
+        expect( use( `complete_task`, { id: old } ).task.scheduled ).toBe( TODAY )
+    } )
+
+    it( `moves a series that only had a deadline`, () => {
+        const { task: { id } } = use( `add_task`, { title: `Tax`, deadline: `2027-01-31`, repeats: `every month` } )
+        use( `update_task`, { id, scheduled: `2027-02-10`, repeats: `every month` } )
+        expect( use( `complete_task`, { id } ).task.scheduled ).toBe( `2027-03-10` )
+    } )
+
+    it( `reopening a repeat leaves a subtask alone that moved elsewhere`, () => {
+        const { task: { id } } = use( `add_task`, { title: `Review`, repeats: `every day` } )
+        const { task: { id: step } } = use( `add_task`, { title: `Step`, parent_id: id, notes: `n`, labels: [ `x` ] } )
+        expect( use( `search_tasks`, { query: `review` } ).total ).toBe( 1 )
+        expect( use( `get_task`, { id } ).task.subtasks ).toMatchObject( [ { id: step, has_notes: true, labels: [ `x` ] } ] )
+        use( `complete_task`, { id: step } )
+        use( `complete_task`, { id } )
+        use( `update_task`, { id: step, parent_id: null } )
+        use( `reopen_task`, { id } )
+        expect( use( `get_task`, { id: step } ).task ).not.toHaveProperty( `completed` )
     } )
 
     it( `leaves a time without a date alone, as old tasks have them`, () => {

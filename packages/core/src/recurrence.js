@@ -232,7 +232,12 @@ export const complete_patch = ( task, occurrence, today, { skipped = false, at =
     const field = task.scheduled || !task.deadline ? `scheduled` : `deadline`
 
     // Schedule anchor: step from the occurrence, then skip anything already behind us
-    const step_past_today = date => date && date < today ? step_past_today( next_occurrence( recur, date ) ) : date
+    // (a loop, not recursion: a daily task years behind takes thousands of steps)
+    const step_past_today = from => {
+        let date = from
+        while( date && date < today ) date = next_occurrence( recur, date )
+        return date
+    }
     const next = recur.anchor === `completion`
         ? next_occurrence( recur, today )
         : step_past_today( next_occurrence( recur, occurrence ) )
