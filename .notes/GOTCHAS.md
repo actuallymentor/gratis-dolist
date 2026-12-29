@@ -119,3 +119,4 @@
 - Android back button in a second activity: React Navigation of the app *behind* it takes the event. AddActivity finishes itself in `onBackPressed`.
 - `Constants.expoConfig` is the *over-the-air update's* config once one is running, so it can't tell which APK is installed (version code, store). The built-in one: `requireOptionalNativeModule( 'ExponentConstants' ).manifest` (modules/updates.js).
 - Trying an "old" build on a phone that has the real app: prebuild with a low `BUILD_NUMBER`, then change `applicationId` in the generated `android/app/build.gradle` to `sh.gratis.dolist.test`. It installs next to the real one.
+- e2e `subtasks fold into the parent card` failed once in CI (2026-12-29, desktop: family missing on Horizons), not reproducible locally (30x, and 24x at 12x CPU throttle). Suspect: `page.goto` right after adding a subtask, whose field clears before the save is on disk. It now goes by the menu. If it fails again, that was not it.

@@ -36,8 +36,9 @@ test( `subtasks fold into the parent card; a dated one moves the family to Horiz
     await add_subtasks( page, `Plan offsite`, [ `Book venue tomorrow` ] )
     await expect( title( page, `Plan offsite` ) ).toHaveCount( 0 )
 
-    // Horizons: the parent sits in This week, naming the subtask; the subtask isn't its own card
-    await page.goto( `/horizons` )
+    // Horizons: the parent sits in This week, naming the subtask; the subtask isn't its own card.
+    // By the menu: a page load right after adding can beat the save
+    await page.getByRole( `navigation`, { name: `Main` } ).getByRole( `link`, { name: `Horizons` } ).click()
     const week = page.getByRole( `region`, { name: `This week` } )
     await expect( title( week, `Plan offsite` ) ).toBeVisible()
     await expect( card_of( page, `Plan offsite` ) ).toContainText( `Book venue` )
