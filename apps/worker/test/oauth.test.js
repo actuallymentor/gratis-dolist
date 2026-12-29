@@ -5,7 +5,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 // ChatGPT (and its dots) as an OAuth client: named by the URL of a document it hosts, proving itself with a signed
 // assertion instead of a secret. e2e can't play that part (it has no public https site), so its two files are served here
 
-vi.mock( `cloudflare:workers`, () => ( { DurableObject: class { constructor( ctx, env ) { Object.assign( this, { ctx, env } ) } }, WorkerEntrypoint: class {} } ) )
+vi.mock( `cloudflare:workers`, () => ( { DurableObject: class {
+    constructor( ctx, env ) {
+        Object.assign( this, { ctx, env } ) 
+    } 
+}, WorkerEntrypoint: class {} } ) )
 
 const ORIGIN = `https://dolist.example`
 const CHATGPT = {
