@@ -16,12 +16,12 @@ export const dismiss = id => {
  * Shows a short message, spoken by screen readers. The same id replaces its earlier toast;
  * newer ones push out older ones, never an error.
  * @param {string} message
- * @param {{ id?: string, undo?: Function, tone?: `error`, duration?: number }} [options] - undo = adds an Undo button
+ * @param {{ id?: string, undo?: Function, action?: { label: string, run: Function }, tone?: `error`, duration?: number }} [options] - undo = adds an Undo button, action = any other
  */
-export const toast = ( message, { id = `toast-${ counter++ }`, undo, tone, duration = DURATION } = {} ) => {
+export const toast = ( message, { id = `toast-${ counter++ }`, undo, action = undo && { label: `Undo`, run: undo }, tone, duration = DURATION } = {} ) => {
     clearTimeout( timers.get( id ) )
     timers.set( id, setTimeout( () => dismiss( id ), duration ) )
-    use_app_store.setState( ( { toasts } ) => ( { toasts: [ { id, message, undo, tone }, ...toasts.filter( toast => toast.id !== id ) ].filter( ( { tone }, index ) => index < VISIBLE || tone === `error` ) } ) )
+    use_app_store.setState( ( { toasts } ) => ( { toasts: [ { id, message, action, tone }, ...toasts.filter( toast => toast.id !== id ) ].filter( ( { tone }, index ) => index < VISIBLE || tone === `error` ) } ) )
     AccessibilityInfo.announceForAccessibility( message )
 }
 toast.error = ( message, options ) => toast( message, { ...options, tone: `error` } )

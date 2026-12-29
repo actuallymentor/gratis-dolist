@@ -1,5 +1,10 @@
+import { Platform } from 'react-native'
+import { requireOptionalNativeModule } from 'expo'
 import * as Updates from 'expo-updates'
+import { use_app_store } from '../stores/app'
+import { read, write } from './device'
 import { flush } from './dolist'
+import { find_new_app } from './new_app'
 import { ORIGIN } from './session'
 
 // Over-the-air updates. The native side checks on every start and applies on the next one; this is Settings' "Update"
@@ -19,17 +24,56 @@ export const fetch_update = async () => {
     return true
 }
 
-/**
- * Whether this install's native code is too old for any update: it needs a new install.
- * @returns {Promise<boolean>} false when we can't tell
- */
-export const needs_reinstall = async () => {
+// A connection that hangs must not keep Settings' button spinning
+const fetch_soon = async ( url, options ) => {
+    const abort = new AbortController()
+    const timer = setTimeout( () => abort.abort(), 15_000 )
     try {
-        const { runtime } = await ( await fetch( `${ ORIGIN }/ota/current.json`, { cache: `no-store` } ) ).json()
-        return Updates.isEnabled && Number( runtime ) > Number( Updates.runtimeVersion )
+        return await fetch( url, { ...options, cache: `no-store`, signal: abort.signal } )
+    } finally {
+        clearTimeout( timer )
+    }
+}
+
+// Whether this install's native code is too old for any update. False when we can't tell
+const is_too_old = async () => {
+    try {
+        const { runtime } = await ( await fetch_soon( `${ ORIGIN }/ota/current.json` ) ).json()
+        return Number( runtime ) > Number( Updates.runtimeVersion )
     } catch {
         return false
     }
+}
+
+// The config built into the installed app. Not Constants.expoConfig: after an over-the-air update that's the update's
+const installed = () => {
+    const config = requireOptionalNativeModule( `ExponentConstants` )?.manifest ?? {}
+    return typeof config === `string` ? JSON.parse( config ) : config
+}
+
+/**
+ * Looks for a newer app to install over this one (modules/new_app.js) and keeps the answer in the app store, for Settings.
+ * @returns {Promise<object|null>} rejects when we can't tell
+ */
+export const check_new_app = async () => {
+    if( !Updates.isEnabled ) return null
+    const { android, extra } = installed()
+    const new_app = await find_new_app( { platform: Platform.OS, store: extra?.store, build: android?.versionCode, too_old: await is_too_old() }, fetch_soon )
+    use_app_store.getState().set_new_app( new_app )
+    return new_app
+}
+
+const TOLD_KEY = `dolist:told-version`
+
+/**
+ * The start-up check: silent offline, and each version is announced once. One that can't update itself anymore is every time.
+ * @returns {Promise<object|null>} the app to tell about
+ */
+export const new_app_to_announce = async () => {
+    const new_app = await check_new_app().catch( () => null )
+    if( !new_app || !new_app.too_old && read( TOLD_KEY ) === new_app.version ) return null
+    if( new_app.version ) write( TOLD_KEY, new_app.version )
+    return new_app
 }
 
 /**

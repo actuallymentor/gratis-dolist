@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { View } from 'react-native'
+import { Linking, View } from 'react-native'
 import { Stack, useRouter } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -15,7 +15,7 @@ import { use_shares } from '../src/hooks/use_shares'
 import { use_shortcuts } from '../src/hooks/use_shortcuts'
 import { dolist } from '../src/modules/dolist'
 import { use_theme } from '../src/modules/theme'
-import { needs_reinstall } from '../src/modules/updates'
+import { new_app_to_announce } from '../src/modules/updates'
 import { toast } from '../src/modules/toast'
 
 SplashScreen.preventAutoHideAsync()
@@ -46,7 +46,11 @@ export default function Root() {
     useEffect( () => {
         if( status === `loading` ) return
         SplashScreen.hideAsync()
-        if( status === `ready` ) needs_reinstall().then( old => old && toast( `This Dolist is too old to update itself. See Settings, Update.`, { duration: 10_000 } ) )
+        if( status === `ready` ) new_app_to_announce().then( new_app => {
+            if( !new_app ) return
+            const { too_old, version, url, label } = new_app
+            toast( too_old ? `This Dolist is too old to update itself` : `Dolist ${ version } is out`, { action: url && { label, run: () => Linking.openURL( url ) }, duration: 10_000 } )
+        } )
     }, [ status ] )
 
     // Every failed save surfaces; the message that was waiting on it fails too

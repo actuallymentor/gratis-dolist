@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29
+
+### Added
+- Android: Dolist tells you once when a newer APK is out, and Settings keeps a Download button for it (from GitHub). Works in the APK you already have. A Play Store build never links to GitHub
+
 ## 2026-12-28
 
 ### Added

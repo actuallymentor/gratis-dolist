@@ -10,4 +10,5 @@
 
 ## Apps (2026-12-27)
 - Installers: GitHub releases `apps-v1.0.<run>` (workflow "Apps", `.github/workflows/native.yml`; runs only when native files change, or by dispatch). Release only from main.
+- **Play Store build: `DOLIST_STORE=play` at prebuild AND gradle** (gradle writes the config into the app). Without it the app offers GitHub's APK, which Play forbids. Check: `unzip -p x.apk assets/app.config | grep '"store":"play"'` (AAB: `base/assets/app.config`).
 - Over-the-air: every web deploy also publishes `/ota/<runtime>/<platform>.json`. Check: `curl -H 'expo-platform: android' -H 'expo-runtime-version: 1' https://dolist.gratis.sh/api/updates`.

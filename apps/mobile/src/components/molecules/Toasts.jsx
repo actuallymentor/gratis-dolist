@@ -12,14 +12,14 @@ const use_styles = themed( c => ( {
         flexDirection: `row`, alignItems: `center`, gap: 8, maxWidth: `100%`, minHeight: 44, paddingLeft: 16, paddingRight: 4, borderRadius: 22, backgroundColor: c.fg,
         shadowColor: `#000`, shadowOpacity: .15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4,
     },
-    undo: { minHeight: 44, justifyContent: `center`, paddingHorizontal: 10 },
+    action: { minHeight: 44, justifyContent: `center`, paddingHorizontal: 10 },
     close: { width: 40, height: 44, alignItems: `center`, justifyContent: `center`, opacity: .65 },
 } ) )
 
 // Dragged this far sideways, a toast is dismissed; less springs back
 const SWIPE_AWAY = 70
 
-const Toast = ( { id, message, undo, tone } ) => {
+const Toast = ( { id, message, action, tone } ) => {
 
     const c = use_theme()
     const styles = use_styles()
@@ -41,11 +41,11 @@ const Toast = ( { id, message, undo, tone } ) => {
     return <Animated.View { ...pan.panHandlers } style={ [ styles.pill, { opacity: shown, transform: [ { translateX: x } ] } ] }>
         { tone === `error` && <CircleAlert size={ 18 } strokeWidth={ 1.5 } color={ c.page } /> }
         <T tone="page" size={ 15 } style={ { flexShrink: 1, paddingVertical: 8 } }>{ message }</T>
-        { undo && <Pressable style={ styles.undo } accessibilityRole="button" onPress={ () => {
-            undo()
+        { action && <Pressable style={ styles.action } accessibilityRole="button" onPress={ () => {
+            action.run()
             dismiss( id )
         } }
-        ><T tone="page" size={ 15 } weight={ 700 } style={ { textDecorationLine: `underline` } }>Undo</T></Pressable> }
+        ><T tone="page" size={ 15 } weight={ 700 } style={ { textDecorationLine: `underline` } }>{ action.label }</T></Pressable> }
         <Pressable style={ styles.close } accessibilityRole="button" accessibilityLabel="Dismiss" onPress={ () => dismiss( id ) }><X size={ 16 } strokeWidth={ 2 } color={ c.page } /></Pressable>
     </Animated.View>
 }

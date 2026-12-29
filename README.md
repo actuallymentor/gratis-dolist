@@ -10,7 +10,7 @@ Calm, fast task capture and planning. Offline first, syncs when you sign in. Liv
 | Mac, Windows, Linux | The installer from [Releases](https://github.com/actuallymentor/gratis-dolist/releases). Not signed by Apple or Microsoft yet; if Windows blocks it, install from Edge: ⋯ → Apps → Install |
 | iPhone, iPad | Safari → Share → Add to Home Screen |
 
-Installed apps update themselves.
+Installed apps update themselves. When Android needs a new APK, the app says so.
 
 ## Code
 
@@ -36,3 +36,4 @@ npm test && npm run lint && npm run build && npm run e2e
 
 - **Push to `main`**: deploys web + API, and sends the same code to installed phone and desktop apps.
 - **Native code changed** (Expo config, native dependency)? The deploy stops until you run `npm run runtime -w apps/mobile -- --bump` (installed apps need a new build) or `--keep` (they can run the new code). The `Apps` workflow then builds the installers.
+- **Play Store build** (not live yet): set `DOLIST_STORE=play` for both `expo prebuild` and Gradle, or it links to the APK on GitHub.

@@ -31,7 +31,9 @@ module.exports = {
         codeSigningCertificate: `./certs/updates.pem`,
         codeSigningMetadata: { keyid: `main`, alg: `rsa-v1_5-sha256` },
     },
-    extra: { origin },
+
+    // DOLIST_STORE=play for the Play Store's build (when gradle runs too): it never points to GitHub (src/modules/new_app.js)
+    extra: { origin, ...process.env.DOLIST_STORE && { store: process.env.DOLIST_STORE } },
 
     ios: {
         bundleIdentifier: `sh.gratis.dolist`,

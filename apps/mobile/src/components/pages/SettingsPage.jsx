@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { View } from 'react-native'
+import { Linking, View } from 'react-native'
 import { useIsFocused, useRouter } from 'expo-router'
 import { Info, ChevronRight, Download, PanelBottom, RefreshCw, SunMoon, Upload } from 'lucide-react-native'
 import { from_todoist } from '@dolist/core'
@@ -21,7 +21,7 @@ import { flush } from '../../modules/dolist'
 import { pick_json } from '../../modules/files'
 import { apply_theme, read_theme } from '../../modules/theme'
 import { toast } from '../../modules/toast'
-import { apply_update, build_name, fetch_update, needs_reinstall, use_update_ready } from '../../modules/updates'
+import { apply_update, build_name, check_new_app, fetch_update, use_update_ready } from '../../modules/updates'
 import { use_app_store } from '../../stores/app'
 
 const THEMES = { system: `Match system`, light: `Light`, dark: `Dark` }
@@ -48,6 +48,7 @@ export default function SettingsPage() {
     here.current = useIsFocused()
     const session_id = use_app_store( state => state.account?.session_id )
     const update_ready = use_update_ready()
+    const new_app = use_app_store( state => state.new_app )
     const update = async () => {
         set_updating( true )
         let ready = update_ready
@@ -59,7 +60,7 @@ export default function SettingsPage() {
                 if( here.current ) await apply_update()
                 return
             }
-            set_update_note( await needs_reinstall() ? `This version is too old to update itself. Install the new one from github.com/actuallymentor/gratis-dolist/releases. Your tasks stay.` : `You have the latest version.` )
+            set_update_note( await check_new_app() ? `There's a new app to install, see above.` : `You have the latest version.` )
         } catch {
             toast.error( ready ? `Couldn't restart into the new version. It opens the next time you start Dolist.` : `Couldn't update. Try again once you're connected.` )
         } finally {
@@ -111,6 +112,11 @@ export default function SettingsPage() {
             <Rows>
                 <Row title="Theme" note={ THEMES[ theme ] } action={ <Button icon={ SunMoon } label="Change theme" onPress={ () => set_sheet( `theme` ) }>Change</Button> } />
                 <Row title="Tab bar" note="Show, hide and reorder its items." action={ <Button icon={ PanelBottom } onPress={ () => set_sheet( `tabs` ) }>Customize</Button> } />
+                { new_app && <Row
+                    title={ new_app.version ? `Dolist ${ new_app.version } is out` : `New version needed` }
+                    note={ `${ new_app.too_old ? `This one is too old to update itself. ` : `` }Install it over this one, your tasks stay.` }
+                    action={ new_app.url && <Button icon={ Download } kind="primary" onPress={ () => Linking.openURL( new_app.url ) }>{ new_app.label }</Button> }
+                /> }
                 <Row title="Update app" note={ update_ready ? `A new version is ready. It opens the next time you start Dolist, or now.` : update_note } action={ <Button icon={ RefreshCw } kind={ update_ready ? `primary` : undefined } busy={ updating } onPress={ update }>Update</Button> } />
             </Rows>
 

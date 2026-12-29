@@ -14,6 +14,7 @@ const WELCOMED_KEY = `dolist:welcomed`
  * - tabs: { order, hidden } of the tab bar, per device; toasts: newest first; quick_add_open: the add sheet is showing
  * - search_visits: taps on the Search tab, each starts a new search
  * - welcomed: the first-launch screen was answered
+ * - new_app: a newer app to install over this one (modules/new_app.js), null = none known
  */
 export const use_app_store = create( set => ( {
     account: null,
@@ -24,10 +25,12 @@ export const use_app_store = create( set => ( {
     quick_add_open: false,
     search_visits: 0,
     welcomed: !!read( WELCOMED_KEY ),
+    new_app: null,
 
     set_account: account => set( { account } ),
     set_sync_status: sync_status => set( { sync_status } ),
     set_session_checked: session_checked => set( { session_checked } ),
+    set_new_app: new_app => set( { new_app } ),
     set_quick_add_open: quick_add_open => set( { quick_add_open } ),
     visit_search: () => set( ( { search_visits } ) => ( { search_visits: search_visits + 1 } ) ),
     set_welcomed: () => {
