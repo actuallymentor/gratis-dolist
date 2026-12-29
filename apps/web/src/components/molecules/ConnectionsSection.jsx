@@ -75,7 +75,7 @@ export default function ConnectionsSection() {
     } )
 
     const revoke_key = attempt( async key => {
-        if( !confirm( `Revoke “${ key.name }”? Whatever uses it can't add tasks any more.` ) ) return
+        if( !confirm( `Revoke “${ key.name }”? Whatever uses it can't reach your tasks any more.` ) ) return
         await api( `/api/keys/${ key.id }`, { method: `DELETE` } )
         set_new_key( shown => shown?.id === key.id ? null : shown )
         toast( `Key revoked` )
@@ -83,7 +83,7 @@ export default function ConnectionsSection() {
     } )
 
     const disconnect = attempt( async app => {
-        if( !confirm( `Disconnect ${ app.name }? It can't add tasks any more.` ) ) return
+        if( !confirm( `Disconnect ${ app.name }? It can't reach your tasks any more.` ) ) return
         await api( `/api/apps?id=${ encodeURIComponent( app.id ) }`, { method: `DELETE` } )
         toast( `Disconnected ${ app.name }` )
         load()

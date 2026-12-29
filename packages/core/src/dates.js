@@ -73,6 +73,16 @@ export const end_of_quarter = iso => {
     return iso_of( year, last_month, days_in_month( year, last_month ) )
 }
 
+// Making a formatter is the slow part (a long history asks thousands of times): one per zone
+const clocks = new Map()
+const clock_of = time_zone => {
+    if( !clocks.has( time_zone ) ) clocks.set( time_zone, new Intl.DateTimeFormat( `en-CA`, {
+        timeZone: time_zone, hourCycle: `h23`,
+        year: `numeric`, month: `2-digit`, day: `2-digit`, hour: `2-digit`, minute: `2-digit`,
+    } ) )
+    return clocks.get( time_zone )
+}
+
 /**
  * Wall-clock date + time of an instant in a zone
  * @param {Date} instant
@@ -80,11 +90,7 @@ export const end_of_quarter = iso => {
  * @returns {{ date: string, time: string }} YYYY-MM-DD and HH:MM
  */
 export const wall_clock = ( instant, time_zone ) => {
-    const format = new Intl.DateTimeFormat( `en-CA`, {
-        timeZone: time_zone, hourCycle: `h23`,
-        year: `numeric`, month: `2-digit`, day: `2-digit`, hour: `2-digit`, minute: `2-digit`,
-    } )
-    const bits = Object.fromEntries( format.formatToParts( instant ).map( ( { type, value } ) => [ type, value ] ) )
+    const bits = Object.fromEntries( clock_of( time_zone ).formatToParts( instant ).map( ( { type, value } ) => [ type, value ] ) )
     return { date: `${ bits.year }-${ bits.month }-${ bits.day }`, time: `${ bits.hour }:${ bits.minute }` }
 }
 

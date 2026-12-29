@@ -54,6 +54,26 @@ describe( `reading`, () => {
         expect( lanes( use( `get_horizons`, { include_hidden: true } ) ) ).toMatchObject( { week: [ `Soon` ], someday: [ `Far`, `Undated` ] } )
     } )
 
+    it( `reads filtered lanes like the board: in card order, each task once, hidden = cards with nothing left`, () => {
+        const trip = add_task( store, { title: `Trip`, scheduled: TODAY, priority: 1 } )
+        add_task( store, { title: `Tent`, parent_id: trip, labels: [ `x` ], priority: 4 } )
+        add_task( store, { title: `Stove`, parent_id: trip, labels: [ `x` ], priority: 4 } )
+        add_task( store, { title: `Other`, scheduled: TODAY, labels: [ `x` ], priority: 3 } )
+        const hidden = add_task( store, { title: `Middle`, parent_id: trip, labels: [ `no` ] } )
+        add_task( store, { title: `Deep`, parent_id: hidden, scheduled: add_days( TODAY, 20 ), labels: [ `x` ] } )
+
+        set_pref( store, `filter-horizons`, `!@no` )
+        set_pref( store, `filter-horizons-today`, `@x` )
+        const { lanes: [ today, , month ] } = use( `get_horizons` )
+        expect( titles( today ).sort() ).toEqual( [ `Other`, `Stove`, `Tent` ] )
+        expect( titles( today ).at( -1 ) ).toBe( `Other` )
+        expect( today.hidden_by_filter ).toBe( 0 )
+        expect( titles( month ) ).toEqual( [ `Deep` ] )
+
+        set_pref( store, `filter-horizons`, `@x` )
+        expect( use( `get_horizons` ).hidden_by_filter ).toBe( 0 )
+    } )
+
     it( `reads projects with their subprojects, by path, name or id`, () => {
         const work = add_project( store, `Work` )
         const clients = add_project( store, { name: `Clients`, parent_id: work } )
@@ -76,8 +96,15 @@ describe( `reading`, () => {
         expect( bread.notes ).toHaveLength( 301 )
         expect( bread.notes_shortened ).toBe( true )
         expect( use( `get_task`, { id: bread.id } ).task.notes ).toHaveLength( 1000 )
-        expect( use( `search_tasks`, { query: `#nope` } ) ).toMatchObject( { total: 0, not_understood: [ `#nope` ] } )
-        expect( use( `list_labels` ) ).toEqual( { labels: [ { name: `phone`, open_tasks: 1 } ] } )
+        for( const query of [ `#nope`, `!#nope`, `phone or @nope`, `(p1` ] ) expect( () => use( `search_tasks`, { query } ), query ).toThrow( ToolError )
+        add_task( store, { title: `Plan friday drinks #1` } )
+        expect( titles( use( `search_tasks`, { query: `"friday drinks #1"` } ) ) ).toEqual( [ `Plan friday drinks #1` ] )
+        for( const [ , example ] of TOOLS.search_tasks.description.match( /Examples: (.*?)\. A/ )[ 1 ].matchAll( /"(.*?)"/g ) ) {
+            add_project( store, `Work` )
+            add_task( store, { title: `x`, labels: [ `errands` ] } )
+            expect( () => use( `search_tasks`, { query: example } ), example ).not.toThrow()
+        }
+        expect( use( `list_labels` ).labels ).toContainEqual( { name: `phone`, open_tasks: 1 } )
     } )
 
     it( `pages through long lists`, () => {
@@ -92,6 +119,10 @@ describe( `reading`, () => {
     it( `has today where the user is`, () => {
         for( const timezone of [ `Pacific/Kiritimati`, `Pacific/Pago_Pago` ] ) expect( use( `get_triage`, { timezone } ).today ).toBe( today_iso( new Date(), timezone ) )
         expect( () => use( `get_triage`, { timezone: `Mars/Base` } ) ).toThrow( /IANA/ )
+        for( const saved of [ ``, `Mars/Base` ] ) {
+            set_pref( store, `timezone`, saved )
+            expect( use( `get_triage` ).timezone ).toBe( `UTC` )
+        }
     } )
 } )
 
@@ -118,7 +149,7 @@ describe( `changing`, () => {
         const { task: { id: sub } } = use( `add_task`, { title: `B`, parent_id: id } )
         const before = JSON.stringify( store.getTables() )
         for( const wrong of [
-            { scheduled: `2027-02-30` }, { scheduled: `tomorrow` }, { time: `10:00` }, { scheduled: `2027-01-01`, time: `25:00` }, { repeats: `now and then` },
+            { scheduled: `2027-02-30` }, { scheduled: `tomorrow` }, { time: `10:00` }, { scheduled: `2027-01-01`, time: `25:00` }, { repeats: `now and then` }, { repeats: `every day at 09:00` }, { repeats: `every mon p1` },
             { project: `Nope` }, { parent_id: sub }, { parent_id: id }, { title: ` ` },
         ] ) expect( () => use( `update_task`, { id, ...wrong } ), JSON.stringify( wrong ) ).toThrow( ToolError )
         expect( () => use( `update_task`, { id: `guess`, title: `x` } ) ).toThrow( /search_tasks/ )
@@ -135,6 +166,7 @@ describe( `changing`, () => {
         expect( () => use( `reopen_task`, { id } ) ).toThrow( /isn't completed/ )
         use( `delete_task`, { id } )
         expect( use( `search_tasks`, { status: `all` } ).total ).toBe( 0 )
+        expect( titles( use( `search_tasks`, { status: `deleted` } ) ) ).toEqual( [ `A` ] )
         expect( () => use( `update_task`, { id, title: `x` } ) ).toThrow( /restore_task/ )
         expect( use( `restore_task`, { id } ).task.title ).toBe( `A` )
     } )
@@ -148,6 +180,20 @@ describe( `changing`, () => {
         expect( use( `update_task`, { id: task.id, repeats: null } ).task ).not.toHaveProperty( `repeats` )
     } )
 
+    it( `reads the ways to say a repeat, and skips only what repeats`, () => {
+        for( const repeats of [ `Every day`, `daily`, `weekly`, `2 weeks`, `every mon, thu`, `every 3rd fri`, `every! week`, `every 2 weeks`, `every month`, `every  Mon` ] )
+            expect( use( `add_task`, { title: `R`, repeats } ).task, repeats ).toHaveProperty( `scheduled` )
+        const id = add_task( store, { title: `Imported`, recur: { raw: `every blue moon`, unparsed: true } } )
+        expect( () => use( `complete_task`, { id, skip: true } ) ).toThrow( /repeats/ )
+    } )
+
+    it( `keeps a task's project when it's nested`, () => {
+        add_project( store, `Home` )
+        const { task: { id: parent_id } } = use( `add_task`, { title: `P` } )
+        const { task: { id } } = use( `add_task`, { title: `A`, project: `Home` } )
+        expect( use( `update_task`, { id, parent_id } ).task ).toMatchObject( { parent_id, project: `Home` } )
+    } )
+
     it( `makes, moves, deletes and restores projects`, () => {
         expect( use( `add_project`, { path: `Work/Clients` } ).project.path ).toBe( `Work/Clients` )
         const { task: { id } } = use( `add_task`, { title: `A`, project: `Clients` } )
@@ -157,6 +203,12 @@ describe( `changing`, () => {
         expect( get_task( store, id ).project_id ).toBeUndefined()
         expect( use( `restore_project`, { ids } ).projects ).toMatchObject( [ { path: `Customers` } ] )
         expect( use( `get_task`, { id } ).task.project ).toBe( `Customers` )
+        expect( () => use( `restore_project`, { ids } ) ).toThrow( /No deleted/ )
+
+        use( `delete_project`, { project: `Customers` } )
+        use( `add_project`, { path: `customers` } )
+        expect( () => use( `restore_project`, { ids } ) ).toThrow( /new project/ )
+        expect( use( `add_project`, { path: `Solo/#` } ).project.path ).toBe( `Solo` )
     } )
 } )
 

@@ -73,14 +73,14 @@ export default function ConnectionRows() {
         { text: label, style: `destructive`, onPress: attempt( action ) },
     ] )
 
-    const revoke_key = key => ask( `Revoke “${ key.name }”?`, `Whatever uses it can't add tasks any more.`, `Revoke`, async () => {
+    const revoke_key = key => ask( `Revoke “${ key.name }”?`, `Whatever uses it can't reach your tasks any more.`, `Revoke`, async () => {
         await api( `/api/keys/${ key.id }`, { method: `DELETE` } )
         set_new_key( shown => shown?.id === key.id ? null : shown )
         toast( `Key revoked` )
         load()
     } )
 
-    const disconnect = app => ask( `Disconnect ${ app.name }?`, `It can't add tasks any more.`, `Disconnect`, async () => {
+    const disconnect = app => ask( `Disconnect ${ app.name }?`, `It can't reach your tasks any more.`, `Disconnect`, async () => {
         await api( `/api/apps?id=${ encodeURIComponent( app.id ) }`, { method: `DELETE` } )
         toast( `Disconnected ${ app.name }` )
         load()

@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { add_days, compare_plain, compile_search, default_horizons_recipe, distribute, family_index, first_occurrence, is_iso, open_descendants, sorter, wall_clock } from '@dolist/core'
+import { add_days, compare_plain, compile_search, family_index, first_occurrence, is_iso, is_recurring, open_descendants, sorter, wall_clock } from '@dolist/core'
 import {
     add_task, complete_task, completed_history, delete_project, delete_task, ensure_project, get_labels, get_pref, get_projects, get_task, get_tasks,
     project_subtree, restore_project, restore_task, uncomplete_task, update_project, update_task,
 } from '@dolist/store'
-import { filter_families, project_scope, project_tree } from '@dolist/app/selectors'
-import { SORTS } from '@dolist/app/sorts'
+import { filter_families, horizons_board, project_scope, project_tree } from '@dolist/app/selectors'
+import { SORTS, sort_by_id } from '@dolist/app/sorts'
 import { read_recur, recur_text } from '@dolist/app/task_edit'
 import { TRIAGE_QUERY } from '@dolist/app/texts'
 
@@ -37,9 +37,9 @@ Where things are:
 
 A task has a scheduled date (when to do it) and a deadline (when it must be done); either, both or none. Priority 1 is the most urgent, 4 the least. Subtasks are tasks with a parent_id. Dates are YYYY-MM-DD, times HH:MM (24 h), in the user's time zone; replies say what "today" is there.
 
-Before changing or deleting, find the task and use its id: never guess one. Link the user to a task with its url. Delete only when asked; restore_task undoes it.`
+Before changing or deleting, find the task and use its id: never guess one. Lists shorten long notes (notes_shortened): get_task has them whole. Link the user to an open task with its url. Delete only when asked; restore_task undoes it.`
 
-const FILTER_SYNTAX = `Terms, combined with spaces (= and), "or", "and" and ( ): words in title or notes · #Project or #Work/Clients (subprojects included; #"Two words") · @label · p1 to p4 · today, tomorrow, fri, 12 nov, next week (scheduled or deadline then) · by fri (deadline on or before) · recurring · has:project, has:due (has a scheduled date), has:deadline, has:label, has:time, has:notes, has:parent (is a subtask). ! before a term means not: !#work, !has:due. Examples: "#work by fri", "@errands !has:due", "(p1 or p2) !#work".`
+const FILTER_SYNTAX = `Terms, combined with spaces (= and), "or", "and" and ( ): words in title or notes, in "quotes" to take them literally (quote titles: friday, p1 or #1 mean something here) · #Project or #Work/Clients (subprojects included; #"Two words") · @label · p1 to p4 · today, tomorrow, fri, 12 nov, next week (scheduled or deadline then) · by fri (deadline on or before) · recurring · has:project, has:due (has a scheduled date), has:deadline, has:label, has:time, has:notes, has:parent (is a subtask). ! before a term means not: !#work, !has:due. Examples: "#work by fri", "@errands !has:due", "(p1 or p2) and !#work".`
 
 /* ── Input pieces ──────────────────────────────────────────────────────── */
 
@@ -63,11 +63,19 @@ const task_fields = {
     time: time( `Time on the scheduled day` ),
     deadline: date( `The day it must be done by` ),
     deadline_time: time( `Time on the deadline day` ),
-    repeats: z.string().max( 200 ).nullish().describe( `How it repeats, in English: "every day", "every 2 weeks", "every mon, thu", "every month", "every 3rd fri", "every! week" (counted from when it was completed)` ),
+    repeats: z.string().max( 200 ).nullish().describe( `How it repeats, in English: "every day", "every 2 weeks", "every mon, thu", "every month", "every 3rd fri", "every! week" (counted from when it was completed). Only the rhythm: a time goes in time, an end in deadline` ),
     parent_id: id.nullish().describe( `Makes it a subtask of this task` ),
 }
 
 /* ── Reading ───────────────────────────────────────────────────────────── */
+
+const is_zone = zone => {
+    try {
+        return !!zone && !!wall_clock( new Date(), zone )
+    } catch {
+        return false
+    }
+}
 
 /**
  * What a tool gets besides its input. Today is a matter of time zone: the one asked for, else the user's own (the apps
@@ -77,14 +85,11 @@ const task_fields = {
  * @param {string} origin - for links
  */
 export const context_of = ( store, { timezone: wanted }, origin ) => {
-    const zone = wanted ?? get_pref( store, `timezone` ) ?? `UTC`
-    try {
-        const { date: today } = wall_clock( new Date(), zone )
-        const projects = get_projects( store )
-        return { today, timezone: zone, origin, projects, tree: project_tree( projects ), local: ms => Object.values( wall_clock( new Date( ms ), zone ) ).join( ` ` ) }
-    } catch {
-        return refuse( `Unknown time zone "${ zone }". Use an IANA name like Europe/Amsterdam` )
-    }
+    if( wanted && !is_zone( wanted ) ) refuse( `Unknown time zone "${ wanted }". Use an IANA name like Europe/Amsterdam` )
+    const zone = [ wanted, get_pref( store, `timezone` ), `UTC` ].find( is_zone )
+    const local = ms => Object.values( wall_clock( new Date( ms ), zone ) ).join( ` ` )
+    const projects = get_projects( store )
+    return { today: wall_clock( new Date(), zone ).date, timezone: zone, origin, projects, tree: project_tree( projects ), local }
 }
 
 const clock = ( { today, timezone: zone } ) => ( { today, timezone: zone } )
@@ -111,7 +116,7 @@ const show = ( task, ctx, { full = false } = {} ) => {
         completed: task.completed_at && ctx.local( task.completed_at ),
         deleted: !!task.deleted_at || undefined,
         created: full && task.created_at ? ctx.local( task.created_at ) : undefined,
-        url: `${ ctx.origin }/triage?task=${ task.id }`,
+        url: task.completed_at || task.deleted_at ? undefined : `${ ctx.origin }/triage?task=${ task.id }`, // the apps open only open tasks
     } )
 }
 
@@ -131,16 +136,22 @@ const page = ( rows, { limit, offset }, read ) => ( {
     tasks: rows.slice( offset, offset + limit ).map( read ),
 } )
 
+// The board calls its last lane `outside`; people see Someday
+const lane_name = key => key === `outside` ? `someday` : key
+
 const everything = store => {
     const tasks = get_tasks( store, { include_completed: true } )
     return { tasks, index: family_index( tasks ) }
 }
 
-// The apps' filter, plus what in it doesn't exist or doesn't parse (a filter with those silently finds nothing)
+// The apps' filter, plus what in it doesn't exist or doesn't parse: those terms find nothing, or are skipped
 const compile = ( store, query, { today, projects } ) => {
     const search = compile_search( query, { today, projects, labels: get_labels( store ).map( ( { name } ) => name ) } )
-    const unknown = search.spans.filter( span => span.unknown ).map( ( { start, end } ) => query.slice( start, end ) )
-    return { ...search, problems: unknown.length ? { not_understood: unknown } : {} }
+    const problems = [
+        ...search.spans.filter( span => span.unknown ).map( ( { start, end } ) => `${ query.slice( start, end ) } doesn't exist` ),
+        ...search.errors.map( ( { message } ) => message ),
+    ]
+    return { fn: search.fn, problems }
 }
 
 const find_task = ( store, wanted ) => {
@@ -172,6 +183,10 @@ export const clean_title = title => `${ title ?? `` }`.replace( /\s+/g, ` ` ).tr
 
 // Where each word is: they stay text when the user edits the title later, instead of turning into a date or a project
 export const words_of = title => [ ...title.matchAll( /\S+/g ) ].map( ( { 0: word, index } ) => [ index, index + word.length ] )
+
+// Quick add takes only `every …`; agents say these too
+const SAID_SHORT = { daily: `every day`, weekly: `every week`, monthly: `every month`, yearly: `every year`, annually: `every year` }
+const plain_words = text => clean_title( text ).toLowerCase()
 
 // Would this put a task under itself?
 const loops = ( store, moved, parent ) => {
@@ -206,7 +221,7 @@ const read_fields = ( store, input, task, ctx ) => {
         const parent = input.parent_id && find_live_task( store, input.parent_id )
         if( parent && loops( store, task.id, parent.id ) ) refuse( `A task can't be a subtask of itself` )
         fields.parent_id = parent?.id ?? null
-        if( parent && !given( `project` ) ) fields.project_id = parent.project_id ?? null // a subtask lives with its parent, like in the apps
+        if( parent && !task.id && !given( `project` ) ) fields.project_id = parent.project_id ?? null // a new subtask starts in its parent's project, like in the apps
     }
 
     for( const name of [ `scheduled`, `deadline` ] ) if( fields[ name ] && !is_iso( fields[ name ] ) ) refuse( `${ name } must be a real date, YYYY-MM-DD` )
@@ -215,8 +230,13 @@ const read_fields = ( store, input, task, ctx ) => {
     // Repeats count from the task's own date; without one, from the first day that fits
     if( given( `repeats` ) ) {
         const dated = { ...task, ...fields }
-        fields.recur = read_recur( input.repeats ?? ``, dated, ctx.today )
-        if( fields.recur?.unparsed ) refuse( `Can't read "${ input.repeats }" as a repeat. Try "every day", "every 2 weeks", "every mon, thu" or "every month"` )
+        const said = plain_words( input.repeats ?? `` )
+        const words = SAID_SHORT[ said ] ?? said
+        fields.recur = read_recur( words, dated, ctx.today )
+
+        // The apps' reader steps over "at 9:00" or "p1": here that would be lost without a word
+        const half_read = fields.recur && !words.endsWith( plain_words( fields.recur.raw ).replace( /^every /, `` ) )
+        if( fields.recur?.unparsed || half_read ) refuse( `Can't read "${ input.repeats }" as a repeat. Try "every day", "every 2 weeks", "every mon, thu" or "every month", with times and dates in their own fields` )
         if( fields.recur && !dated.scheduled && !dated.deadline ) fields.scheduled = first_occurrence( fields.recur, ctx.today )
     }
 
@@ -241,7 +261,8 @@ const PROJECT_REFUSALS = {
 
 /**
  * name → { title, description, input (zod fields), run( store, input, ctx ) → reply }, plus what kind it is:
- * `write` = changes something, `adds` = counts towards the limit on adding, `destructive` = the app should ask first
+ * `write` = changes something, `adds` = counts towards the limit on adding, `destructive` = the app should ask first,
+ * `once` = doing it twice does it twice, so never retry blindly
  */
 export const TOOLS = {
 
@@ -252,14 +273,14 @@ export const TOOLS = {
         run: ( store, input, ctx ) => {
             const { tasks, index } = everything( store )
             const filter = get_pref( store, `filter-triage` ) ?? TRIAGE_QUERY
-            const { fn } = compile( store, filter, ctx )
-            return { ...clock( ctx ), filter, ...page( filter_families( index, tasks, fn ), input, entry => show_family( entry, index, ctx ) ) }
+            const { fn, problems } = compile( store, filter, ctx )
+            return { ...clock( ctx ), ...without_empty( { filter, filter_problems: problems } ), ...page( filter_families( index, tasks, fn ), input, entry => show_family( entry, index, ctx ) ) }
         },
     },
 
     get_horizons: {
         title: `Read Horizons`,
-        description: `Reads the user's Horizons, their plan by date: lanes today (overdue included), week (the next 7 days), month (30 days), quarter (90 days) and someday (later, or no date at all). Each task is in one lane, by its soonest date (scheduled or deadline, its own or a subtask's). Use it for "what should I do today", "what's coming up", planning and reviews. Lanes are cut at "limit" tasks; read on with lane + offset. The user can filter the board: tasks that hides are left out and counted in hidden_by_filter, include_hidden shows them.`,
+        description: `Reads the user's Horizons, their plan by date: lanes today (overdue included), week (the next 7 days), month (30 days), quarter (90 days) and someday (later, or no date at all). Each task is in one lane, by its soonest date (scheduled or deadline, its own or a subtask's). Use it for "what should I do today", "what's coming up", planning and reviews. A card dated by a subtask names it in placed_by_subtask: change that one's date to move the card. Lanes are cut at "limit" tasks; read on with lane + offset. The user can filter the board: tasks that hides are left out and counted in hidden_by_filter, include_hidden shows them.`,
         input: {
             lane: z.enum( [ `today`, `week`, `month`, `quarter`, `someday` ] ).optional().describe( `Only this lane. Leave out for all five` ),
             project: project_ref.optional().describe( `Only this project and its subprojects` ),
@@ -271,41 +292,39 @@ export const TOOLS = {
             const { tasks, index } = everything( store )
             const scope = input.project ? project_scope( tasks, project_subtree( ctx.projects, find_project( input.project, ctx ).id ) ) : tasks
             const saved_filter = name => input.include_hidden ? `` : get_pref( store, name ) ?? ``
-            const sort = get_pref( store, `sort-horizons` ) || undefined
+            const sort = sort_by_id( get_pref( store, `sort-horizons` ) )?.id
 
+            // A filter can show two subtasks of one hidden card: hidden = the cards nothing is left of
             const board_filter = saved_filter( `filter-horizons` )
-            const board_fn = compile( store, board_filter, ctx ).fn
-            const on_board = new Set( scope.filter( task => !task.completed_at && board_fn( task ) ) )
-            const everyone = filter_families( index, scope, () => true )
-            const families = new Map( filter_families( index, scope, board_fn ).map( entry => [ entry.task.id, entry ] ) )
-            const { lanes, outside } = distribute( [ ...families.values() ].map( ( { place } ) => place ), { ...default_horizons_recipe(), sort }, ctx )
+            const { fn, problems } = compile( store, board_filter, ctx )
+            const { board, filtered, narrow } = horizons_board( index, scope, { fn, sort, today: ctx.today } )
+            const hidden_cards = () => {
+                const whole = horizons_board( index, scope, { fn: () => true, today: ctx.today } )
+                return whole.filtered.length - new Set( filtered.map( ( { task } ) => whole.card_of( task.id ) ) ).size
+            }
 
-            // A lane's own filter looks at each card's members, like the apps
-            const read_lane = ( { key, name, places } ) => {
+            const read_lane = ( { id: key, name, tasks: cards } ) => {
                 const filter = saved_filter( `filter-horizons-${ key }` )
-                const cards = places.map( ( { id: head } ) => families.get( head ) )
-                const members = [ ...new Set( cards.flatMap( ( { task } ) => [ task, ...open_descendants( index, task.id ).map( member => member.task ) ] ) ) ].filter( task => on_board.has( task ) )
-                const shown = filter ? filter_families( index, members, compile( store, filter, ctx ).fn ).sort( ( a, b ) => sorter( sort ?? ( key === `today` ? `priority` : `date` ) )( a.place, b.place ) ) : cards
+                const lane_filter = filter && compile( store, filter, ctx )
+                const shown = filter ? narrow( cards, lane_filter.fn ) : { entries: cards }
                 return {
-                    lane: key === `outside` ? `someday` : key,
+                    lane: lane_name( key ),
                     name,
-                    ...filter && { filter, hidden_by_filter: cards.length - shown.length },
-                    ...page( shown, input, entry => show_family( entry, index, ctx ) ),
+                    ...filter && without_empty( { filter, filter_problems: lane_filter.problems, hidden_by_filter: cards.length - shown.cards } ),
+                    ...page( shown.entries, input, entry => show_family( entry, index, ctx ) ),
                 }
             }
-            const all = [ ...lanes.map( ( { id: key, name, tasks: places } ) => ( { key, name, places } ) ), { key: `outside`, name: `Someday`, places: outside } ]
-            const wanted = all.filter( ( { key } ) => !input.lane || ( key === `outside` ? `someday` : key ) === input.lane )
             return {
                 ...clock( ctx ),
-                ...board_filter && { filter: board_filter, hidden_by_filter: everyone.length - families.size },
-                lanes: wanted.map( read_lane ),
+                ...board_filter && without_empty( { filter: board_filter, filter_problems: problems, hidden_by_filter: hidden_cards() } ),
+                lanes: board.filter( ( { id: key } ) => !input.lane || lane_name( key ) === input.lane ).map( read_lane ),
             }
         },
     },
 
     get_project: {
         title: `Read a project`,
-        description: `Reads one project: its subprojects and its open tasks, soonest first, those of subprojects included. Use it for "what's left on X" or "how is X going". For completed work use search_tasks with status completed and #project.`,
+        description: `Reads one project: its subprojects and its open tasks, soonest first, those of subprojects included. It shows everything, also what the user's filter on that page hides. Use it for "what's left on X" or "how is X going". For its finished tasks use search_tasks with status completed and #project.`,
         input: { project: project_ref, ...paging( 50 ), timezone },
         run: ( store, input, ctx ) => {
             const project = find_project( input.project, ctx )
@@ -314,7 +333,7 @@ export const TOOLS = {
             const open = project_scope( tasks, ids ).filter( ( { completed_at } ) => !completed_at )
             return {
                 ...clock( ctx ),
-                project: show_project( project, open.length ),
+                project: show_project( project ),
                 subprojects: ctx.tree.filter( ( { id: other } ) => other !== project.id && ids.has( other ) ).map( row => show_project( row ) ),
                 ...page( filter_families( index, open, () => true ), input, entry => show_family( entry, index, ctx ) ),
             }
@@ -323,26 +342,28 @@ export const TOOLS = {
 
     search_tasks: {
         title: `Search tasks`,
-        description: `Finds tasks anywhere, open or completed, with the filter language of the Dolist app. Use it to look up a task before changing it, and for any question the other reads don't answer. An empty query returns everything. ${ FILTER_SYNTAX } If the reply has not_understood, those terms name nothing that exists (check list_projects and list_labels), so nothing matched.`,
+        description: `Finds tasks anywhere, open or completed, with the filter language of the Dolist app. Use it to look up a task before changing it, and for any question the other reads don't answer. An empty query returns every task with that status. ${ FILTER_SYNTAX } A project or label that doesn't exist is refused: check list_projects and list_labels. Repeating tasks stay open when done: list_completed has each time.`,
         input: {
             query: z.string().max( 500 ).default( `` ).describe( `Filter, e.g. "dentist", "#work p1", "@errands !has:due"` ),
-            status: z.enum( [ `open`, `completed`, `all` ] ).default( `open` ),
+            status: z.enum( [ `open`, `completed`, `all`, `deleted` ] ).default( `open` ).describe( `all = open and completed; deleted = what restore_task can bring back` ),
             sort: z.enum( [ `date`, ...SORTS.map( ( { id: sort_id } ) => sort_id ) ] ).default( `date` ).describe( `date = soonest of scheduled and deadline first` ),
             ...paging( 50 ),
             timezone,
         },
         run: ( store, input, ctx ) => {
             const { fn, problems } = compile( store, input.query, ctx )
-            const found = get_tasks( store, { include_completed: input.status !== `open` } )
-                .filter( task => ( input.status !== `completed` || task.completed_at ) && fn( task ) )
+            if( problems.length ) refuse( `Can't search "${ input.query }": ${ problems.join( `; ` ) }. To search for the words themselves, put them in "quotes"` )
+            const deleted = input.status === `deleted`
+            const found = get_tasks( store, { include_completed: input.status !== `open`, include_deleted: deleted } )
+                .filter( task => ( input.status !== `completed` || task.completed_at ) && ( !deleted || task.deleted_at ) && fn( task ) )
                 .sort( sorter( input.sort ) )
-            return { ...clock( ctx ), ...problems, ...page( found, input, task => show( task, ctx ) ) }
+            return { ...clock( ctx ), ...page( found, input, task => show( task, ctx ) ) }
         },
     },
 
     get_task: {
         title: `Read a task`,
-        description: `Reads one task in full: complete notes, all its subtasks (completed ones too), its parent, and when a repeating task was done before.`,
+        description: `Reads one task in full: complete notes, its direct subtasks (completed ones too), its parent, and when a repeating task was done before.`,
         input: { id: task_id, timezone },
         run: ( store, input, ctx ) => {
             const task = find_task( store, input.id )
@@ -363,7 +384,7 @@ export const TOOLS = {
 
     list_projects: {
         title: `List projects`,
-        description: `Lists every project with its path, color and number of open tasks (subprojects not included in the number). Subprojects follow their parent.`,
+        description: `Lists every project with its path, color and number of open tasks (subtasks counted, subprojects not). Subprojects follow their parent.`,
         input: {},
         run: ( store, _, { tree } ) => {
             const open = Map.groupBy( get_tasks( store ), ( { project_id } ) => project_id )
@@ -376,14 +397,14 @@ export const TOOLS = {
         description: `Lists every label with its number of open tasks. Read the tasks of one with search_tasks: "@label".`,
         input: {},
         run: store => {
-            const names = get_tasks( store ).flatMap( ( { labels } ) => labels )
-            return { labels: get_labels( store ).map( ( { name } ) => ( { name, open_tasks: names.filter( other => other === name ).length } ) ) }
+            const open = Map.groupBy( get_tasks( store ).flatMap( ( { labels } ) => labels ), name => name )
+            return { labels: get_labels( store ).map( ( { name } ) => ( { name, open_tasks: open.get( name )?.length ?? 0 } ) ) }
         },
     },
 
     list_completed: {
         title: `List completed`,
-        description: `Lists what the user finished, latest first, repeating tasks once per time they were done. Use it for "what did I do this week" and reviews.`,
+        description: `Lists what the user finished, latest first, repeating tasks once per time they were done. Ones marked skipped were passed over, not done. Use it for "what did I do this week" and reviews.`,
         input: { since: z.string().optional().describe( `Only from this day on, YYYY-MM-DD` ), ...paging( 50 ), timezone },
         run: ( store, input, ctx ) => {
             if( input.since && !is_iso( input.since ) ) refuse( `since must be a real date, YYYY-MM-DD` )
@@ -399,6 +420,7 @@ export const TOOLS = {
         title: `Add task`,
         write: true,
         adds: true,
+        once: true,
         description: `Adds a task. Only the title is needed: without a date it lands in Triage, where the user sorts it. Set a date, project, labels or priority when the user said so, not on your own guess. Put dates in the fields, not in the title. With parent_id it becomes a subtask, in its parent's project unless you give another.`,
         input: { title: z.string().min( 1 ).max( MAX_TITLE ).describe( `What to do, short, in the user's language. E.g. "Reply to Anna about the contract"` ), ...task_fields, timezone },
         run: ( store, input, ctx ) => {
@@ -410,7 +432,7 @@ export const TOOLS = {
     update_task: {
         title: `Change task`,
         write: true,
-        description: `Changes a task. Only the fields you pass change; null clears one (scheduled: null takes it off the calendar). labels replaces all of its labels, so pass the ones to keep too. Use it to rename, reschedule, prioritise, file under a project, or nest under another task. To finish a task use complete_task.`,
+        description: `Changes a task. Only the fields you pass change; null clears one (scheduled: null takes it off the calendar). notes and labels replace what's there: to add to them, pass the old ones too (from get_task, lists shorten notes). Use it to rename, reschedule, prioritise, file under a project, or nest under another task. To finish a task use complete_task.`,
         input: { id: task_id, title: z.string().min( 1 ).max( MAX_TITLE ).optional(), ...task_fields, timezone },
         run: ( store, input, ctx ) => {
             const task = find_live_task( store, input.id )
@@ -422,12 +444,13 @@ export const TOOLS = {
     complete_task: {
         title: `Complete task`,
         write: true,
+        once: true,
         description: `Marks a task as done, its open subtasks with it. A repeating task moves to its next date instead: the reply has the occurrence that was done and the task's new date. reopen_task undoes it.`,
         input: { id: task_id, skip: z.boolean().default( false ).describe( `Repeating tasks only: move on to the next date without counting this one as done` ), timezone },
         run: ( store, input, ctx ) => {
             const task = find_live_task( store, input.id )
             if( task.completed_at ) refuse( `Already completed, on ${ ctx.local( task.completed_at ) }` )
-            if( input.skip && !task.recur ) refuse( `Only a repeating task can skip a date` )
+            if( input.skip && !is_recurring( task ) ) refuse( `Only a task that repeats can skip a date` )
             const occurrence = complete_task( store, task.id, { today: ctx.today, skipped: input.skip } )
             return { ...clock( ctx ), ...occurrence && { occurrence }, task: show( get_task( store, task.id ), ctx ) }
         },
@@ -436,6 +459,7 @@ export const TOOLS = {
     reopen_task: {
         title: `Reopen task`,
         write: true,
+        once: true,
         description: `Undoes complete_task: the task is open again, with the subtasks that were completed along with it. A repeating task goes back to the date that was done last, or to the given occurrence.`,
         input: { id: task_id, occurrence: z.string().optional().describe( `Repeating tasks only: the date to reopen, YYYY-MM-DD (see done_before in get_task)` ), timezone },
         run: ( store, input, ctx ) => {
@@ -452,7 +476,7 @@ export const TOOLS = {
         title: `Delete task`,
         write: true,
         destructive: true,
-        description: `Deletes a task. Only when the user asks for it: a finished task should be completed instead. Its subtasks stay, as tasks of their own. restore_task brings it back.`,
+        description: `Deletes a task. Only when the user asks for it: a finished task should be completed instead. Its subtasks stay, as tasks of their own in its project. restore_task brings it back.`,
         input: { id: task_id },
         run: ( store, input ) => {
             const task = find_live_task( store, input.id )
@@ -464,7 +488,7 @@ export const TOOLS = {
     restore_task: {
         title: `Restore task`,
         write: true,
-        description: `Brings a deleted task back. Subtasks it had stay tasks of their own; nest them again with update_task.`,
+        description: `Brings a deleted task back (search_tasks with status deleted finds it). Subtasks it had stay tasks of their own; nest them again with update_task.`,
         input: { id: task_id, timezone },
         run: ( store, input, ctx ) => {
             const task = find_task( store, input.id )
@@ -522,10 +546,18 @@ export const TOOLS = {
         description: `Undoes delete_project.`,
         input: { ids: z.array( id ).min( 1 ).max( 500 ).describe( `The ids delete_project replied with` ) },
         run: ( store, input ) => {
-            restore_project( store, input.ids )
-            const restored = project_tree( get_projects( store ) ).filter( ( { id: project_id } ) => input.ids.includes( project_id ) )
-            if( !restored.length ) refuse( `No deleted project has those ids` )
-            return { projects: restored.map( row => show_project( row ) ) }
+            const gone = get_projects( store, { include_deleted: true } ).filter( project => project.deleted_at && input.ids.includes( project.id ) )
+            if( !gone.length ) refuse( `No deleted project has those ids` )
+
+            // Two with one path, and #Work could mean either
+            const place = ( { parent_id, name } ) => `${ parent_id ?? `` }/${ name.toLowerCase() }`
+            const taken = new Set( get_projects( store ).map( place ) )
+            const clash = gone.find( project => taken.has( place( project ) ) )
+            if( clash ) refuse( `There's a new project called "${ clash.name }" there by now. Rename that one first` )
+
+            const ids = gone.map( project => project.id )
+            restore_project( store, ids )
+            return { projects: project_tree( get_projects( store ) ).filter( project => ids.includes( project.id ) ).map( row => show_project( row ) ) }
         },
     },
 

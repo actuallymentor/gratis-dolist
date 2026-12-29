@@ -78,7 +78,7 @@ const securitySchemes = [ { type: `oauth2`, scopes: [ SCOPE ] } ]
 const say = ( value, extra ) => ( { content: [ { type: `text`, text: typeof value === `string` ? value : JSON.stringify( value ) } ], ...extra } )
 
 // Connected when apps could only add: say so, and (ChatGPT) offer to connect again
-const RECONNECT = `This connection can only add tasks. To read and change them, the user has to connect Dolist again: in this app, disconnect Dolist and connect it, or with an API key, make a new one in Dolist (Settings, Connections).`
+const RECONNECT = `This connection can only add tasks, with a title and notes. To read and change them, the user has to connect Dolist again: in this app, disconnect Dolist and connect it, or with an API key, make a new one in Dolist (Settings, Connections).`
 const reconnect = env => say( RECONNECT, {
     isError: true,
     _meta: { 'mcp/www_authenticate': [ `Bearer resource_metadata="${ env.ORIGIN }/.well-known/oauth-protected-resource/mcp", error="insufficient_scope", error_description="Connect Dolist again to read and change tasks", scope="${ SCOPE }"` ] },
@@ -88,15 +88,22 @@ const mcp_server = ( env, { owner_id, source, full } ) => {
 
     const server = new McpServer( { name: `dolist`, title: `Dolist`, version: `2.0.0`, websiteUrl: env.ORIGIN }, { instructions: INSTRUCTIONS } )
 
-    Object.entries( TOOLS ).forEach( ( [ name, { title, description, input, write = false, adds = false, destructive = false } ] ) => server.registerTool( name, {
+    Object.entries( TOOLS ).forEach( ( [ name, { title, description, input, write = false, once = false, destructive = false } ] ) => server.registerTool( name, {
         title,
         description,
         inputSchema: z.object( input ),
-        annotations: { readOnlyHint: !write, destructiveHint: destructive, idempotentHint: !adds, openWorldHint: false },
+        annotations: { readOnlyHint: !write, destructiveHint: destructive, idempotentHint: !once, openWorldHint: false },
         _meta: { securitySchemes },
     }, async fields => {
 
-        if( !full && name !== `add_task` ) return reconnect( env )
+        // Allowed to add, never to look: only a title and notes, since a project or parent would tell what exists
+        if( !full ) {
+            const { title: added, notes, ...rest } = fields
+            if( name !== `add_task` || Object.values( rest ).some( value => value != null ) ) return reconnect( env )
+            const { task, error } = await capture( env, { owner_id, source }, { title: added, notes } )
+            return error ? say( error, { isError: true } ) : say( task, { structuredContent: task } ) // as it was, for apps that remember the old reply
+        }
+
         try {
             const { reply, refused } = await sync_of( env, owner_id ).run_tool( name, fields, { source, origin: env.ORIGIN } )
             return refused ? say( refused, { isError: true } ) : say( reply )
@@ -112,7 +119,7 @@ const mcp_server = ( env, { owner_id, source, full } ) => {
 // Who is calling: an OAuth token made for this very server, or an API key (apps that let you set a header)
 const mcp_caller = c => async ( resource, token ) => {
     const by_key = await key_caller( c, token )
-    if( by_key ) return { props: by_key, audience: resource, scope: [ SCOPE ] }
+    if( by_key ) return { props: by_key, audience: resource, scope: [ by_key.full ? SCOPE : ADD_SCOPE ] }
     const grant = await oauth_of( c ).validate( token )
     const full = grant?.scope.includes( SCOPE )
     return full || grant?.scope.includes( ADD_SCOPE ) ? { ...grant, props: { owner_id: grant.userId, source: `app:${ grant.clientId }`, full } } : null

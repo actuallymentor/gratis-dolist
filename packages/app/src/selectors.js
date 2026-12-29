@@ -1,4 +1,4 @@
-import { compare_plain, flat_entry, group_families } from '@dolist/core'
+import { compare_plain, default_horizons_recipe, distribute, flat_entry, group_families, sorter } from '@dolist/core'
 import { project_parents, project_subtree } from '@dolist/store'
 
 // Open = not completed, not deleted (subtasks included: grouped views fold them into their parent's card)
@@ -30,6 +30,72 @@ export const filter_families = ( index, tasks, fn ) => group_families( index, ta
 
 // Triage: the filter over every open family
 export const triage_tasks = filter_families
+
+/* ---------------------------------------------------------------------------
+   Horizons
+--------------------------------------------------------------------------- */
+
+// Everything no rolling lane takes (undated, or further out than a quarter); dropping here clears the date
+const SOMEDAY = { id: `outside`, name: `Someday` }
+
+/**
+ * The Horizons board of some tasks: lanes of family entries behind a filter. Pure, so the server reads the same board as
+ * the apps (use_board adds moving cards)
+ * @param {object} index - family_index of all tasks
+ * @param {object[]} tasks - in scope
+ * @param {{ fn: ( task: object ) => boolean, sort?: string, today: string }} options - as in use_board
+ */
+export const horizons_board = ( index, tasks, { fn, sort, today } ) => {
+
+    const filtered = filter_families( index, tasks, fn )
+    const entry_of = new Map( filtered.map( entry => [ entry.task.id, entry ] ) )
+    const scope_ids = new Set( tasks.map( ( { id } ) => id ) )
+
+    // The board card a task belongs to: itself, or its nearest ancestor on the board (a lane filter can show a subtask alone)
+    const card_of = id => {
+        const seen = new Set()
+        for( let task = index.by_id.get( id ); task && !seen.has( task.id ); task = index.by_id.get( task.parent_id ) ) {
+            if( entry_of.has( task.id ) ) return entry_of.get( task.id )
+            seen.add( task.id )
+        }
+        return null
+    }
+
+    // The tasks a card covers on the board: its head and every open, in-scope subtask the board filter lets through,
+    // stopping where grouping stopped (an excluded task, or a subtask that heads its own card). `patch` = rows as they'll be
+    const members_of = ( entries, patch = new Map() ) => {
+        const seen = new Set()
+        const members = []
+        const walk = task => {
+            if( seen.has( task.id ) ) return
+            seen.add( task.id )
+            members.push( { ...task, ...patch.get( task.id ) } )
+            ;( index.kids.get( task.id ) || [] ).forEach( kid => {
+                const row = { ...kid, ...patch.get( kid.id ) }
+                if( is_open( kid ) && scope_ids.has( kid.id ) && fn( row ) && !entry_of.has( kid.id ) ) walk( kid )
+            } )
+        }
+        entries.forEach( ( { task } ) => walk( task ) )
+        return members
+    }
+
+    // A lane filter re-groups only its own cards' members (same member-then-family rules), kept in the lane's order
+    // (a picked sort judges what's shown: a subtask alone sorts by its own priority, not its hidden parent's).
+    // cards = how many of the lane's board cards still show something (the tally's "N of total")
+    const narrow = ( entries, lane_fn ) => {
+        const order = new Map( entries.map( ( { task }, position ) => [ task.id, position ] ) )
+        const position = entry => order.get( card_of( entry.task.id )?.task.id ) ?? Infinity
+        const by_sort = sorter( sort )
+        const kept = filter_families( index, members_of( entries ), lane_fn )
+            .sort( ( a, b ) => sort ? by_sort( a.place, b.place ) : position( a ) - position( b ) )
+        return { entries: kept, cards: new Set( kept.map( position ) ).size }
+    }
+
+    const { lanes, outside } = distribute( filtered.map( ( { place } ) => place ), { ...default_horizons_recipe(), sort }, { today } )
+    const board = [ ...lanes, { ...SOMEDAY, tasks: outside } ].map( lane => ( { ...lane, tasks: lane.tasks.map( ( { id } ) => entry_of.get( id ) ) } ) )
+
+    return { filtered, entry_of, card_of, members_of, narrow, board }
+}
 
 /* ---------------------------------------------------------------------------
    Projects: nested by parent_id

@@ -159,13 +159,13 @@ describe( `ChatGPT as an OAuth client`, () => {
 
         const { default: app } = await import( `../src/public.js` )
         const asked = []
-        const sync = { run_tool: async name => ( asked.push( name ), { reply: { ran: name } } ) }
+        const sync = { run_tool: async name => ( asked.push( name ), { reply: { ran: name } } ), add_task: async task => ( asked.push( task ), { id: `t1` } ) }
         const env = { ...context().env, SYNC: { idFromName: name => name, get: () => sync } }
-        const call = async ( bearer, name ) => {
+        const call = async ( bearer, name, args = {} ) => {
             const response = await app.fetch( new Request( `${ ORIGIN }/mcp`, {
                 method: `POST`,
                 headers: { authorization: `Bearer ${ bearer }`, 'content-type': `application/json`, accept: `application/json, text/event-stream`, 'mcp-protocol-version': `2025-06-18` },
-                body: JSON.stringify( { jsonrpc: `2.0`, id: 1, method: `tools/call`, params: { name, arguments: name === `add_task` ? { title: `x` } : {} } } ),
+                body: JSON.stringify( { jsonrpc: `2.0`, id: 1, method: `tools/call`, params: { name, arguments: args } } ),
             } ), env, context().executionCtx )
             const text = await response.text()
             return JSON.parse( text.match( /^data: (.*)$/m )?.[ 1 ] ?? text ).result
@@ -176,12 +176,15 @@ describe( `ChatGPT as an OAuth client`, () => {
         const { exchange } = await allowed( oauth )
         const { access_token } = await ( await token( oauth, { ...exchange, client_assertion: await assertion() } ) ).json()
         for( const old of [ `dl_old`, access_token ] ) {
-            expect( ( await call( old, `add_task` ) ).isError ).toBeFalsy()
+            expect( ( await call( old, `add_task`, { title: `x` } ) ).structuredContent ).toEqual( { id: `t1`, title: `x`, url: `${ ORIGIN }/triage?task=t1` } )
+
+            // A project or parent would tell what exists
+            for( const more of [ { project: `Work` }, { parent_id: `t0` } ] ) expect( ( await call( old, `add_task`, { title: `x`, ...more } ) ).isError ).toBe( true )
             const refused = await call( old, `get_triage` )
             expect( refused ).toMatchObject( { isError: true, content: [ { text: expect.stringContaining( `connect Dolist again` ) } ] } )
             expect( refused._meta[ `mcp/www_authenticate` ][ 0 ] ).toContain( `insufficient_scope` )
         }
-        expect( asked ).toEqual( [ `add_task`, `add_task` ] )
+        expect( asked ).toEqual( [ { title: `x`, notes: `` }, { title: `x`, notes: `` } ] )
 
         // New ones open everything
         const { key } = await auth.create_key( `u1`, `New` )

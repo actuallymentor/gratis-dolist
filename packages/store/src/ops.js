@@ -375,7 +375,7 @@ export const add_project = ( store, fields ) => {
  */
 export const ensure_project = ( store, path ) => {
 
-    const names = clean_name( path ?? `` ).split( `/` ).map( name => name.trim() ).filter( Boolean )
+    const names = `${ path ?? `` }`.split( `/` ).map( name => clean_name( name ).trim() ).filter( Boolean )
     const live = get_projects( store )
 
     return names.reduce( ( parent_id, name ) => {
