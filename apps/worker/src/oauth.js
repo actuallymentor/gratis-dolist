@@ -80,7 +80,7 @@ const with_request = async ( c, query, action ) => {
         return c.json( await action( api, request, await api.describeConsent( request ) ) )
     } catch ( error ) {
         if( error instanceof AuthorizationError ) return c.json( { error: `This app sent a request Dolist can't use: ${ error.description ?? error.message }` }, 400 )
-        if( error instanceof CimdFetchError ) return c.json( { error: `Couldn't check which app this is. Try again in a moment.` }, 400 )
+        if( error instanceof CimdFetchError ) return c.json( { error: `Couldn't check which app this is. Try again in a moment.` }, 503 )
         throw error
     }
 }
@@ -89,7 +89,7 @@ const with_request = async ( c, query, action ) => {
  * Hono handler: who is asking, for the consent page.
  */
 export const describe_request = c => with_request( c, new URL( c.req.url ).search.slice( 1 ),
-    ( api, request, { clientName: name, redirectHost: returns_to, redirectIsLoopback: on_this_device } ) => ( { name, returns_to, on_this_device } ) )
+    ( api, request, { clientName: name, clientDomain: domain, redirectHost: returns_to, redirectIsLoopback: on_this_device } ) => ( { name, domain, returns_to, on_this_device } ) )
 
 /**
  * Hono handler: the user's answer. Replies with where to send the browser: back to the app, with a code or a refusal.

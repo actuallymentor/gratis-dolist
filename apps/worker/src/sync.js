@@ -31,6 +31,9 @@ export const REVOKED = 4401
  * One owner's synced store: TinyBase WsServerDurableObject in hub mode (authorize is overridden),
  * fragmented SQLite (one SQL row per TinyBase row).
  */
+// Where each word is, so correcting one leaves the others as they were
+const words_of = title => [ ...title.matchAll( /\S+/g ) ].map( ( { 0: word, index } ) => [ index, index + word.length ] )
+
 export class Sync extends WsServerDurableObject {
 
     createPersister() {
@@ -102,9 +105,9 @@ export class Sync extends WsServerDurableObject {
         }
         if( !this.may_add( source ) ) return { limited: true }
 
-        // Its title stays text when the user edits it later (literal_mask). Answer only once it's on disk
+        // Its words stay text when the user edits the title later (literal_mask). Answer only once it's on disk
         const errors = this.save_errors
-        const added = add_task( this.store, { ...task, id, literal_mask: [ [ 0, task.title.length ] ] } )
+        const added = add_task( this.store, { ...task, id, literal_mask: words_of( task.title ) } )
         await this.saved()
 
         // Failed: start over from what is on disk (this call rejects), or a retry would find the task in memory and call it saved

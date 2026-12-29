@@ -78,6 +78,12 @@ test( `an API key adds a task that shows up live in Triage, and can do nothing e
     await page.goto( task.url )
     await expect( page.getByRole( `dialog` ) ).toContainText( `From the bank` )
 
+    // Correcting a word doesn't make a date of the others: it stays in Triage
+    await page.getByLabel( `Title`, { exact: true } ).fill( `Pay the #rent tomorrow` )
+    await page.keyboard.press( `Enter` )
+    await page.keyboard.press( `Escape` )
+    await expect( page.getByRole( `article` ).filter( { hasText: `Pay the #rent tomorrow` } ) ).toBeVisible()
+
     // The key opens nothing but that
     for( const path of [ `/api/devices`, `/api/keys`, `/api/snapshots`, `/api/apps`, `/sync` ] ) {
         expect( ( await call( path, { headers } ) ).status, path ).toBe( 401 )
@@ -158,6 +164,7 @@ test( `an AI app connects: sign in, allow, add a task, stay connected, disconnec
     await expect( page.getByRole( `heading`, { name: `Connect Chat Example?` } ) ).toBeVisible()
     await expect( page.getByRole( `main` ) ).toContainText( email )
     await expect( page.getByRole( `main` ) ).toContainText( `chat.example.com` )
+    await expect( page.getByRole( `main` ) ).toContainText( `Name not verified` )
 
     const back = await sent_back( page, () => page.getByRole( `button`, { name: `Allow` } ).click() )
     expect( Object.fromEntries( back ) ).toMatchObject( { state: `st4te`, iss: BASE } )

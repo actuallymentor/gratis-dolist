@@ -124,7 +124,9 @@
 
 ## Connections (API keys, OAuth, MCP)
 - `/mcp`, `/oauth/*`, `/api/v1/*` are mounted before the session + CSRF rules (apps/worker/src/public.js). Never let an API key or OAuth token resolve in the session middleware: a session opens the whole account.
-- ChatGPT names itself by URL (`https://chatgpt.com/oauth/client.json`); the Worker must fetch that. From local workerd it answers 403 (bot protection, curl gets 200), so local tests can't prove it: check on prod. If prod ever gets 403 too: `clientIdMetadataDocumentEnabled: false` makes ChatGPT register itself instead.
+- ChatGPT names itself by URL (`https://chatgpt.com/oauth/client.json`); the Worker must fetch that. From local workerd it answers 403 (bot protection, curl gets 200), so local tests can't prove it: check on prod. If prod ever gets 403 too: `clientIdMetadataDocumentEnabled: false` makes ChatGPT register itself instead, but every existing ChatGPT connection must then be made again. The library's day-old copy of the document covers outages, not a 403.
+- `@cloudflare/workers-oauth-provider` is pinned: Auth reads its private key names and fields (`grant:`, `token:`, `client:`, registrationDate, clientId). Upgrading = run oauth.test.js and look at those.
+- Dots disconnecting at random? First suspect: two refreshes at the same moment, the library keeps only the last new token.
 - The OAuth library compares full URLs with ORIGIN; wrangler dev rewrites them → `public_request` puts them back.
 - Consent page (/authorize) is a web app route; a browser still on a service worker from before 2026-12-29 sends it to Horizons once, then it's fine.
 - After a change to the tool or the OAuth metadata, ChatGPT needs the plugin refreshed or added again.

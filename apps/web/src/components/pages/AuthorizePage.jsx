@@ -21,6 +21,7 @@ export default function AuthorizePage() {
     const [ asking, set_asking ] = useState( null )
     const [ error, set_error ] = useState( null )
     const [ busy, set_busy ] = useState( false )
+    const [ tries, set_tries ] = useState( 1 )
     const signed_in = !!account?.signed_in
 
     // Also after signing in elsewhere (an email link opens its own tab): this one follows and carries on
@@ -36,7 +37,7 @@ export default function AuthorizePage() {
         return () => {
             is_current = false
         }
-    }, [ signed_in, account?.user_id, query ] )
+    }, [ signed_in, account?.user_id, query, tries ] )
 
     const answer = async allow => {
         if( busy ) return
@@ -62,19 +63,22 @@ export default function AuthorizePage() {
     if( error ) return <Page title="Can't connect this app">
         <Card>
             <p role="alert">{ error }</p>
+            <button className="primary" onClick={ () => set_tries( tries + 1 ) }>Try again</button>
             <button onClick={ () => navigate( `/horizons`, { replace: true } ) }>Go to Dolist</button>
         </Card>
     </Page>
 
     if( !asking ) return <Page title="Connect an app"><Card><p role="status">Checking which app this is…</p></Card></Page>
 
-    // The name is the app's own claim; where the browser goes back to is a fact, so that is always shown
-    const { name, returns_to, on_this_device } = asking
+    // The name is the app's own claim, proven only when it names itself by a page on its own site (`domain`).
+    // Where the browser goes back to is a fact, so that is always shown
+    const { name, domain, returns_to, on_this_device } = asking
     return <Page title={ `Connect ${ name }?` }>
         <Card>
             <p><strong>{ name }</strong> will be able to add tasks to your Triage. It can't see, change or delete your tasks.</p>
             <dl>
                 <dt>Your account</dt><dd>{ account.email ?? `Signed in with a passkey` }</dd>
+                <dt>App</dt><dd>{ domain ?? `Name not verified` }</dd>
                 <dt>Goes back to</dt><dd>{ on_this_device ? `An app on this device` : returns_to }</dd>
             </dl>
             <p>Only allow this if you just started it yourself. You can disconnect it in Settings.</p>
