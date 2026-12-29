@@ -76,6 +76,7 @@ export const end_of_quarter = iso => {
 // Making a formatter is the slow part (a long history asks thousands of times): one per zone
 const clocks = new Map()
 const clock_of = time_zone => {
+    if( clocks.size > 50 ) clocks.clear() // zones come from outside on the server: never let them pile up
     if( !clocks.has( time_zone ) ) clocks.set( time_zone, new Intl.DateTimeFormat( `en-CA`, {
         timeZone: time_zone, hourCycle: `h23`,
         year: `numeric`, month: `2-digit`, day: `2-digit`, hour: `2-digit`, minute: `2-digit`,

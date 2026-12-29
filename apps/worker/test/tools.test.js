@@ -12,6 +12,7 @@ const use = ( name, input = {} ) => {
     const fields = z.object( TOOLS[ name ].input ).parse( input )
     return JSON.parse( JSON.stringify( TOOLS[ name ].run( store, fields, context_of( store, fields, `https://dolist.example` ) ) ) )
 }
+const project_id = path => use( `list_projects` ).projects.find( project => project.path === path ).id
 const titles = ( { tasks } ) => tasks.map( ( { title } ) => title )
 const lanes = reply => Object.fromEntries( reply.lanes.map( lane => [ lane.lane, titles( lane ) ] ) )
 
@@ -96,7 +97,7 @@ describe( `reading`, () => {
         expect( bread.notes ).toHaveLength( 301 )
         expect( bread.notes_shortened ).toBe( true )
         expect( use( `get_task`, { id: bread.id } ).task.notes ).toHaveLength( 1000 )
-        for( const query of [ `#nope`, `!#nope`, `phone or @nope`, `(p1` ] ) expect( () => use( `search_tasks`, { query } ), query ).toThrow( ToolError )
+        for( const query of [ `#nope`, `!#nope`, `phone or @nope`, `(p1`, `2020-01-01` ] ) expect( () => use( `search_tasks`, { query } ), query ).toThrow( ToolError )
         add_task( store, { title: `Plan friday drinks #1` } )
         expect( titles( use( `search_tasks`, { query: `"friday drinks #1"` } ) ) ).toEqual( [ `Plan friday drinks #1` ] )
         for( const [ , example ] of TOOLS.search_tasks.description.match( /Examples: (.*?)\. A/ )[ 1 ].matchAll( /"(.*?)"/g ) ) {
@@ -149,7 +150,7 @@ describe( `changing`, () => {
         const { task: { id: sub } } = use( `add_task`, { title: `B`, parent_id: id } )
         const before = JSON.stringify( store.getTables() )
         for( const wrong of [
-            { scheduled: `2027-02-30` }, { scheduled: `tomorrow` }, { time: `10:00` }, { scheduled: `2027-01-01`, time: `25:00` }, { repeats: `now and then` }, { repeats: `every day at 09:00` }, { repeats: `every mon p1` },
+            { scheduled: `2027-02-30` }, { scheduled: `tomorrow` }, { time: `10:00` }, { scheduled: `2027-01-01`, time: `25:00` }, { repeats: `now and then` }, { repeats: `every day at 09:00` }, { repeats: `every mon p1` }, { repeats: `every 0 days` }, { scheduled: `` },
             { project: `Nope` }, { parent_id: sub }, { parent_id: id }, { title: ` ` },
         ] ) expect( () => use( `update_task`, { id, ...wrong } ), JSON.stringify( wrong ) ).toThrow( ToolError )
         expect( () => use( `update_task`, { id: `guess`, title: `x` } ) ).toThrow( /search_tasks/ )
@@ -174,6 +175,7 @@ describe( `changing`, () => {
     it( `moves a repeating task on, and back`, () => {
         const { task } = use( `add_task`, { title: `Water`, repeats: `every day` } )
         expect( task.scheduled ).toBe( TODAY )
+        expect( () => use( `update_task`, { id: task.id, repeats: `` } ) ).toThrow( ToolError )
         expect( use( `complete_task`, { id: task.id } ) ).toMatchObject( { occurrence: TODAY, task: { scheduled: add_days( TODAY, 1 ) } } )
         expect( use( `get_task`, { id: task.id } ).task.done_before ).toMatchObject( [ { occurrence: TODAY } ] )
         expect( use( `reopen_task`, { id: task.id } ).task.scheduled ).toBe( TODAY )
@@ -187,6 +189,17 @@ describe( `changing`, () => {
         expect( () => use( `complete_task`, { id, skip: true } ) ).toThrow( /repeats/ )
     } )
 
+    it( `moves a series only when asked: the same repeat sent along with another change keeps its day`, () => {
+        const { task: { id } } = use( `add_task`, { title: `Rent`, scheduled: `2027-01-31`, repeats: `every month` } )
+        use( `complete_task`, { id } )
+        use( `update_task`, { id, priority: 1, repeats: `every month` } )
+        use( `complete_task`, { id } )
+        expect( use( `get_task`, { id } ).task.scheduled ).toBe( `2027-03-31` )
+        use( `update_task`, { id, scheduled: `2027-04-10`, repeats: `every month` } )
+        use( `complete_task`, { id } )
+        expect( use( `get_task`, { id } ).task.scheduled ).toBe( `2027-05-10` )
+    } )
+
     it( `keeps a task's project when it's nested`, () => {
         add_project( store, `Home` )
         const { task: { id: parent_id } } = use( `add_task`, { title: `P` } )
@@ -197,17 +210,23 @@ describe( `changing`, () => {
     it( `makes, moves, deletes and restores projects`, () => {
         expect( use( `add_project`, { path: `Work/Clients` } ).project.path ).toBe( `Work/Clients` )
         const { task: { id } } = use( `add_task`, { title: `A`, project: `Clients` } )
-        expect( use( `update_project`, { project: `Clients`, name: `Customers`, parent: null } ).project.path ).toBe( `Customers` )
-        expect( () => use( `update_project`, { project: `Work`, name: `Customers` } ) ).toThrow( /already/ )
-        const { ids } = use( `delete_project`, { project: `Customers` } )
+        expect( use( `update_project`, { id: project_id( `Work/Clients` ), name: `Customers`, parent: null } ).project.path ).toBe( `Customers` )
+        expect( () => use( `update_project`, { id: project_id( `Work` ), name: `Customers` } ) ).toThrow( /already/ )
+        const { ids } = use( `delete_project`, { id: project_id( `Customers` ) } )
         expect( get_task( store, id ).project_id ).toBeUndefined()
         expect( use( `restore_project`, { ids } ).projects ).toMatchObject( [ { path: `Customers` } ] )
         expect( use( `get_task`, { id } ).task.project ).toBe( `Customers` )
         expect( () => use( `restore_project`, { ids } ) ).toThrow( /No deleted/ )
 
-        use( `delete_project`, { project: `Customers` } )
+        use( `delete_project`, { id: project_id( `Customers` ) } )
         use( `add_project`, { path: `customers` } )
-        expect( () => use( `restore_project`, { ids } ) ).toThrow( /new project/ )
+        expect( () => use( `restore_project`, { ids } ) ).toThrow( /another project/ )
+        expect( () => use( `delete_project`, { id: `Work` } ) ).toThrow( /list_projects/ )
+        expect( () => use( `update_project`, { id: project_id( `Work` ), name: `Work/New` } ) ).toThrow( /parent/ )
+
+        // Without its deleted parent it would land on top, next to its namesake
+        const { ids: [ , inner ] } = use( `delete_project`, { id: ( use( `add_project`, { path: `Old/customers` } ), project_id( `Old` ) ) } )
+        expect( () => use( `restore_project`, { ids: [ inner ] } ) ).toThrow( /another project/ )
         expect( use( `add_project`, { path: `Solo/#` } ).project.path ).toBe( `Solo` )
     } )
 } )

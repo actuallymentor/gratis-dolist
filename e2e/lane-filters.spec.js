@@ -121,6 +121,7 @@ test( `project, label and search filters are saved too`, async ( { page } ) => {
     await page.getByRole( `combobox`, { name: `Search` } ).fill( `floor` )
     await page.getByRole( `combobox`, { name: `Search` } ).press( `Enter` )
     await expect( card( page, `Sweep floor` ) ).toBeVisible()
+    await page.waitForTimeout( 500 ) // same: the search is saved a moment after it's typed
     await page.reload()
     await expect( page.getByRole( `combobox`, { name: `Search` } ) ).toHaveValue( /^floor/ )
     await expect( card( page, `Sweep floor` ) ).toBeVisible()
