@@ -12,7 +12,11 @@ export const split_names = text => text.split( `,` ).map( name => name.trim().re
 export const NOT_COPIED = new Set( [ `id`, `created_at`, `completed_at`, `deleted_at`, `todoist_id`, `project`, `project_color`, `completions` ] )
 export const duplicate_fields = task => Object.fromEntries( Object.entries( task ).filter( ( [ key ] ) => !NOT_COPIED.has( key ) ) )
 
-// Stored protected ranges (quoted text at capture, e.g. `Read "by fri" book`) follow their text into the edited title
+// Where a piece of text stands on its own: `a` isn't found inside `at`
+const whole = piece => new RegExp( `(?<![\\p{L}\\p{N}])${ piece.replace( /[.*+?^${}()|[\]\\]/g, `\\$&` ) }(?![\\p{L}\\p{N}])`, `gu` )
+
+// Stored protected ranges (quoted text at capture, e.g. `Read "by fri" book`, or every word of a task added from
+// elsewhere) follow their text into the edited title, each to its own place, also when words changed order
 const carry_masks = ( { title, literal_mask }, text ) => {
     let ranges = literal_mask || []
     try {
@@ -20,14 +24,14 @@ const carry_masks = ( { title, literal_mask }, text ) => {
     } catch {
         ranges = []
     }
-    let from = 0
+    const taken = new Set()
     return ranges.flatMap( ( [ start, end ] ) => {
         const piece = title.slice( start, end )
-        const at = piece ? text.indexOf( piece, from ) : -1
-        if( at < 0 ) return []
-        from = at + piece.length
-        return [ [ at, at + piece.length ] ]
-    } )
+        const found = piece && [ ...text.matchAll( whole( piece ) ) ].find( ( { index } ) => !taken.has( index ) )
+        if( !found ) return []
+        taken.add( found.index )
+        return [ [ found.index, found.index + piece.length ] ]
+    } ).sort( ( [ a ], [ b ] ) => a - b )
 }
 
 // Protected text stays text; unknown #project / @label stay in the title as written (the detail never creates

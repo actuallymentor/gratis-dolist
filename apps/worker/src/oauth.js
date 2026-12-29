@@ -129,10 +129,11 @@ const grants_of = async ( api, owner_id, cursor ) => {
 
 /**
  * Hono handler: the user's connected apps, newest first. An app connected twice (two ChatGPT accounts, or connected
- * again) is one row, so disconnecting it always means all of it.
+ * again) is one row, so disconnecting it always means all of it. Allowed but never picked up by the app = not connected
+ * (no `expiresAt` yet); disconnecting ends those too.
  */
 export const list_apps = async c => {
-    const grants = await grants_of( oauth_of( c ).api, c.get( `session` ).owner_id )
+    const grants = ( await grants_of( oauth_of( c ).api, c.get( `session` ).owner_id ) ).filter( ( { expiresAt } ) => expiresAt )
     const newest = grants.filter( ( { clientId }, index ) => grants.findIndex( other => other.clientId === clientId ) === index )
     return c.json( newest.map( ( { clientId: id, metadata, createdAt } ) => ( { id, ...metadata, created: createdAt * 1000 } ) ) )
 }

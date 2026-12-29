@@ -134,7 +134,7 @@ const registration_limit = async ( c, next ) => {
 
 const oauth = c => oauth_of( c ).handle( public_request( c ) )
 app.all( `/.well-known/oauth-authorization-server`, oauth )
-app.all( `/oauth/token`, oauth )
+app.all( `/oauth/token`, bodyLimit( { maxSize: 32 * 1024, onError: too_big } ), oauth )
 app.all( `/oauth/register`, bodyLimit( { maxSize: MAX_REGISTRATION, onError: too_big } ), registration_limit, oauth )
 
 // Other discovery addresses clients try: a real 404, not the web app's page

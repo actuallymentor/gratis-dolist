@@ -169,6 +169,11 @@ test( `an AI app connects: sign in, allow, add a task, stay connected, disconnec
     const back = await sent_back( page, () => page.getByRole( `button`, { name: `Allow` } ).click() )
     expect( Object.fromEntries( back ) ).toMatchObject( { state: `st4te`, iss: BASE } )
 
+    // Allowed, but the app hasn't picked it up: not connected yet
+    await page.goto( `/settings` )
+    await expect( page.getByRole( `heading`, { name: `Connections` } ) ).toBeVisible()
+    expect( await page.evaluate( () => fetch( `/api/apps` ).then( response => response.json() ) ) ).toEqual( [] )
+
     // The code is worth nothing without the app's own verifier, and works once
     const exchange = { grant_type: `authorization_code`, client_id, code: back.get( `code` ), redirect_uri: CALLBACK, resource }
     expect( ( await post_form( call, `/oauth/token`, { ...exchange, code_verifier: randomBytes( 32 ).toString( `base64url` ) } ) ).status ).toBe( 400 )
