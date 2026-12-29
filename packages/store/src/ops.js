@@ -4,7 +4,7 @@
 import { v7 as uuid } from 'uuid'
 import { pair_key, split_key } from './schema.js'
 import { now_of } from './clock.js'
-import { get_projects, parse_recur, project_subtree } from './view.js'
+import { get_projects, parse_recur, project_parents, project_subtree } from './view.js'
 import * as core from '@dolist/core'
 
 // Fields that selectors derive; never written back as cells
@@ -377,9 +377,10 @@ export const ensure_project = ( store, path ) => {
 
     const names = `${ path ?? `` }`.split( `/` ).map( name => clean_name( name ).trim() ).filter( Boolean )
     const live = get_projects( store )
+    const parent_of = project_parents( live ) // where the tree shows each: one whose parent is gone sits on top
 
     return names.reduce( ( parent_id, name ) => {
-        const found = live.find( project => ( project.parent_id || null ) === parent_id && same_name( project.name, name ) )
+        const found = live.find( project => parent_of.get( project.id ) === parent_id && same_name( project.name, name ) )
         return found?.id ?? add_project( store, { name, parent_id } )
     }, null )
 }

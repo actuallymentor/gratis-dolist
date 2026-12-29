@@ -187,7 +187,8 @@ describe( `ChatGPT as an OAuth client`, () => {
         expect( asked ).toEqual( [ { title: `x`, notes: `` }, { title: `x`, notes: `` } ] )
 
         // New ones open everything
-        const { key } = await auth.create_key( `u1`, `New` )
+        const { key } = await auth.create_key( `u1`, `New`, true )
+        expect( await auth.check_key( ( await auth.create_key( `u2`, `From an old app` ) ).key ) ).toMatchObject( { full: false } )
         expect( ( await call( key, `get_triage` ) ).content[ 0 ].text ).toBe( `{"ran":"get_triage"}` )
         expect( auth.keys( `u1` ).map( ( { name, full } ) => [ name, full ] ) ).toEqual( [ [ `New`, true ], [ `Old`, false ] ] )
     } )

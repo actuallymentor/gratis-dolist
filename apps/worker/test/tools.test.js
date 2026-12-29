@@ -85,6 +85,10 @@ describe( `reading`, () => {
         for( const project of [ `Work`, `#work/clients`, work ] ) expect( titles( use( `get_project`, { project } ) ) ).toEqual( [ `Invoice` ] )
         expect( use( `get_project`, { project: `Work` } ).subprojects ).toMatchObject( [ { path: `Work/Clients` } ] )
         expect( () => use( `get_project`, { project: `Clients` } ) ).toThrow( /Several projects.*Old\/Clients, Work\/Clients/ )
+        expect( () => use( `search_tasks`, { query: `!#Clients` } ) ).toThrow( /Several projects/ )
+        expect( titles( use( `search_tasks`, { query: `#Work/Clients` } ) ) ).toEqual( [ `Invoice` ] )
+        expect( use( `get_project`, { project: `#"Work"` } ).total ).toBe( 1 )
+        expect( use( `search_tasks`, { query: `INC-2020-01-01` } ).total ).toBe( 0 )
         expect( () => use( `get_project`, { project: `Nope` } ) ).toThrow( ToolError )
     } )
 
@@ -150,9 +154,14 @@ describe( `changing`, () => {
         const { task: { id: sub } } = use( `add_task`, { title: `B`, parent_id: id } )
         const before = JSON.stringify( store.getTables() )
         for( const wrong of [
-            { scheduled: `2027-02-30` }, { scheduled: `tomorrow` }, { time: `10:00` }, { scheduled: `2027-01-01`, time: `25:00` }, { repeats: `now and then` }, { repeats: `every day at 09:00` }, { repeats: `every mon p1` }, { repeats: `every 0 days` }, { scheduled: `` },
+            { scheduled: `2027-02-30` }, { scheduled: `tomorrow` }, { time: `10:00` }, { scheduled: `2027-01-01`, time: `25:00` }, { repeats: `now and then` }, { repeats: `every day at 09:00` }, { repeats: `every mon p1` }, { repeats: `every 0 days` }, { repeats: `at 09:00 every day` }, { repeats: `every day every week` }, { repeats: `constructor` }, { scheduled: `` },
             { project: `Nope` }, { parent_id: sub }, { parent_id: id }, { title: ` ` },
         ] ) expect( () => use( `update_task`, { id, ...wrong } ), JSON.stringify( wrong ) ).toThrow( ToolError )
+        store.setCell( `tasks`, id, `notes`, `n`.repeat( 1000 ) )
+        const [ { notes } ] = use( `search_tasks` ).tasks
+        expect( () => use( `update_task`, { id, notes: `${ notes } more` } ) ).toThrow( /get_task/ )
+        store.setCell( `tasks`, id, `notes`, `` )
+        store.delCell( `tasks`, id, `notes` )
         expect( () => use( `update_task`, { id: `guess`, title: `x` } ) ).toThrow( /search_tasks/ )
         expect( JSON.stringify( store.getTables() ) ).toBe( before )
     } )
@@ -192,12 +201,25 @@ describe( `changing`, () => {
     it( `moves a series only when asked: the same repeat sent along with another change keeps its day`, () => {
         const { task: { id } } = use( `add_task`, { title: `Rent`, scheduled: `2027-01-31`, repeats: `every month` } )
         use( `complete_task`, { id } )
-        use( `update_task`, { id, priority: 1, repeats: `every month` } )
+        use( `update_task`, { id, priority: 1, scheduled: `2027-02-28`, deadline: `2027-03-02`, repeats: `every month` } )
         use( `complete_task`, { id } )
         expect( use( `get_task`, { id } ).task.scheduled ).toBe( `2027-03-31` )
         use( `update_task`, { id, scheduled: `2027-04-10`, repeats: `every month` } )
         use( `complete_task`, { id } )
         expect( use( `get_task`, { id } ).task.scheduled ).toBe( `2027-05-10` )
+    } )
+
+    it( `completes the date that was meant, once`, () => {
+        const { task: { id } } = use( `add_task`, { title: `Pill`, repeats: `every day` } )
+        use( `complete_task`, { id, occurrence: TODAY } )
+        expect( () => use( `complete_task`, { id, occurrence: TODAY } ) ).toThrow( /already/ )
+        expect( () => use( `complete_task`, { id, occurrence: add_days( TODAY, 9 ) } ) ).toThrow( /not/ )
+        expect( use( `get_task`, { id } ).task.scheduled ).toBe( add_days( TODAY, 1 ) )
+    } )
+
+    it( `leaves a time without a date alone, as old tasks have them`, () => {
+        const id = add_task( store, { title: `Old`, time: `09:00` } )
+        expect( use( `update_task`, { id, priority: 1 } ).task.time ).toBe( `09:00` )
     } )
 
     it( `keeps a task's project when it's nested`, () => {
@@ -237,6 +259,7 @@ it( `stays quick with 10,000 tasks`, () => {
     store.transaction( () => {
         for( let n = 0; n < 10_000; n++ ) add_task( store, { title: `Task ${ n }`, scheduled: n % 3 ? add_days( TODAY, n % 120 ) : undefined } )
     } )
+    set_pref( store, `filter-horizons`, `task` )
     set_pref( store, `filter-horizons-outside`, `task` )
     use( `get_triage` )
     const started = performance.now()

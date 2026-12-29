@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { close_devices, device, mail, new_email, sign_in_by_code, tenant } from './account.js'
 
-// Tasks from elsewhere: API keys and OAuth (as ChatGPT and other AI apps connect), both only able to add tasks
+// Tasks from elsewhere: API keys and OAuth (as ChatGPT and other AI apps connect), adding tasks, and through MCP all of them
 
 test.afterEach( close_devices )
 
@@ -165,6 +165,14 @@ test( `an AI app connects: sign in, allow, use the tasks, stay connected, discon
     await expect( page.getByRole( `main` ) ).toContainText( email )
     await expect( page.getByRole( `main` ) ).toContainText( `chat.example.com` )
     await expect( page.getByRole( `main` ) ).toContainText( `Name not verified` )
+
+    // A page from before full access promised less than this gives: its yes doesn't count
+    const old_yes = await page.evaluate( async () => {
+        const { user_id } = await ( await fetch( `/api/session` ) ).json()
+        const response = await fetch( `/api/authorize`, { method: `POST`, headers: { 'content-type': `application/json` }, body: JSON.stringify( { query: location.search.slice( 1 ), allow: true, user_id } ) } )
+        return { status: response.status, ...await response.json() }
+    } )
+    expect( old_yes ).toMatchObject( { status: 409, error: expect.stringContaining( `Dolist was updated` ) } )
 
     const back = await sent_back( page, () => page.getByRole( `button`, { name: `Allow` } ).click() )
     expect( Object.fromEntries( back ) ).toMatchObject( { state: `st4te`, iss: BASE } )

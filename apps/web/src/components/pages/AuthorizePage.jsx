@@ -43,7 +43,7 @@ export default function AuthorizePage() {
         if( busy ) return
         set_busy( true )
         try {
-            const { redirect_to } = await api( `/api/authorize`, { method: `POST`, body: { query, allow, user_id: account.user_id } } )
+            const { redirect_to } = await api( `/api/authorize`, { method: `POST`, body: { query, allow, user_id: account.user_id, full_access: true } } )
             location.assign( redirect_to ) // stays busy: this page is on its way out
         } catch ( failure ) {
             toast.error( failure.message )

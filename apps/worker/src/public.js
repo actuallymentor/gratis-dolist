@@ -86,7 +86,7 @@ const reconnect = env => say( RECONNECT, {
 
 const mcp_server = ( env, { owner_id, source, full } ) => {
 
-    const server = new McpServer( { name: `dolist`, title: `Dolist`, version: `2.0.0`, websiteUrl: env.ORIGIN }, { instructions: INSTRUCTIONS } )
+    const server = new McpServer( { name: `dolist`, title: `Dolist`, version: `2.0.0`, websiteUrl: env.ORIGIN }, { instructions: full ? INSTRUCTIONS : RECONNECT } )
 
     Object.entries( TOOLS ).forEach( ( [ name, { title, description, input, write = false, once = false, destructive = false } ] ) => server.registerTool( name, {
         title,
@@ -99,7 +99,7 @@ const mcp_server = ( env, { owner_id, source, full } ) => {
         // Allowed to add, never to look: only a title and notes, since a project or parent would tell what exists
         if( !full ) {
             const { title: added, notes, ...rest } = fields
-            if( name !== `add_task` || Object.values( rest ).some( value => value != null ) ) return reconnect( env )
+            if( name !== `add_task` || Object.entries( rest ).some( ( [ field, value ] ) => field !== `timezone` && value != null ) ) return reconnect( env )
             const { task, error } = await capture( env, { owner_id, source }, { title: added, notes } )
             return error ? say( error, { isError: true } ) : say( task, { structuredContent: task } ) // as it was, for apps that remember the old reply
         }

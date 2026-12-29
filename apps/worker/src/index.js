@@ -178,8 +178,8 @@ app.delete( `/api/devices/:id`, signed_in, async c => {
 app.get( `/api/keys`, signed_in, async c => c.json( await auth_of( c ).keys( c.get( `session` ).owner_id ) ) )
 
 app.post( `/api/keys`, signed_in, async c => {
-    const { name } = await body_of( c )
-    const result = await auth_of( c ).create_key( c.get( `session` ).owner_id, name )
+    const { name, full_access } = await body_of( c )
+    const result = await auth_of( c ).create_key( c.get( `session` ).owner_id, name, full_access === true )
     return result.error ? failed( c, result.error ) : c.json( result )
 } )
 

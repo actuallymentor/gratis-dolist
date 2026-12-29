@@ -18,6 +18,7 @@ export const MAX_NOTES = 20_000
 
 // Lists shorten notes: get_task has them whole
 const NOTES_PREVIEW = 300
+const shorten = notes => `${ notes.slice( 0, NOTES_PREVIEW ) }…`
 
 // A refusal the agent can act on: its message is the reply. Anything else thrown is a bug or a failed save
 export class ToolError extends Error {}
@@ -40,7 +41,7 @@ A task has a scheduled date (when to do it) and a deadline (when it must be done
 
 Before changing or deleting, find the task and use its id: never guess one. Lists shorten long notes (notes_shortened): get_task has them whole. Link the user to an open task with its url. Delete only when asked; restore_task undoes it.`
 
-const FILTER_SYNTAX = `Terms, combined with spaces (= and), "or", "and" and ( ): words in title or notes, in "quotes" to take them literally (quote titles: friday, p1, at 9 or every month mean something here) · #Project or #Work/Clients (one, subprojects included; the full path when a name is used twice; #"Two words") · @label, @"two words" · p1 to p4 (p1 p2 = either) · today, tomorrow, fri, 12 nov, 2030-11-12, next week (scheduled or deadline then) · by fri (deadline on or before). Dates only look ahead: overdue tasks are in get_horizons lane today, finished ones in list_completed · recurring · has:project, has:due (has a scheduled date), has:deadline, has:label, has:time, has:notes, has:parent (is a subtask). ! before a term means not: !#work, !has:due. Examples: "#work by fri", "@errands !has:due", "(p1 or p2) and !#work".`
+const FILTER_SYNTAX = `Terms, combined with spaces (= and), "or", "and" and ( ): words in title or notes, in "quotes" to take them literally (quote titles: friday, p1, at 9 or every month mean something here) · #Project or #Work/Clients (one, subprojects included; the full path when a name is used twice; #"Two words") · @label, @"two words" · p1 to p4 (p1 p2 = either) · today, tomorrow, fri, 12 nov, 2030-11-12, next week (scheduled or deadline then) · by fri (deadline on or before). Past dates can't be searched: overdue tasks are in get_horizons lane today, finished ones in list_completed · recurring · has:project, has:due (has a scheduled date), has:deadline, has:label, has:time, has:notes, has:parent (is a subtask). ! before a term means not: !#work, !has:due. Examples: "#work by fri", "@errands !has:due", "(p1 or p2) and !#work".`
 
 /* ── Input pieces ──────────────────────────────────────────────────────── */
 
@@ -106,7 +107,7 @@ const show = ( task, ctx, { full = false } = {} ) => {
     return without_empty( {
         id: task.id,
         title: task.title,
-        notes: shortened ? `${ notes.slice( 0, NOTES_PREVIEW ) }…` : notes,
+        notes: shortened ? shorten( notes ) : notes,
         notes_shortened: shortened || undefined,
         project: ctx.tree.find( project => project.id === task.project_id )?.path,
         labels: task.labels,
@@ -157,9 +158,10 @@ const compile = ( store, query, { today, projects } ) => {
         ...( search.errors ?? [] ).map( ( { message } ) => message ),
 
         // The apps read a past date as plain words, which finds nothing
-        ...( query.replace( /"[^"]*"/g, `` ).match( /\d{4}-\d{2}-\d{2}/g ) ?? [] ).filter( day => day < today ).map( day => `${ day } is in the past` ),
+        ...( query.replace( /"[^"]*"/g, `` ).match( /(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/g ) ?? [] ).filter( day => day < today ).map( day => `${ day } is in the past` ),
     ]
-    return { fn: search.fn, problems }
+    const named = search.spans.filter( span => span.type === `project` && !span.unknown ).map( ( { start, end } ) => query.slice( start, end ).replace( /^!/, `` ) )
+    return { fn: search.fn, problems, projects: named }
 }
 
 const find_task = ( store, wanted ) => {
@@ -175,7 +177,7 @@ const find_live_task = ( store, wanted ) => {
 
 // By id, by path, or by name when only one has it
 const find_project = ( wanted, { tree } ) => {
-    const plain = text => text.trim().replace( /^#/, `` ).split( `/` ).map( part => part.trim() ).join( `/` ).toLowerCase()
+    const plain = text => text.trim().replace( /^#/, `` ).replaceAll( `"`, `` ).split( `/` ).map( part => part.trim() ).join( `/` ).toLowerCase()
     const exact = tree.find( ( { id: project_id, path } ) => project_id === wanted || plain( path ) === plain( wanted ) )
     if( exact ) return exact
     const named = tree.filter( ( { name } ) => plain( name ) === plain( wanted ) )
@@ -218,6 +220,7 @@ const loops = ( store, moved, parent ) => {
 const read_fields = ( store, input, task, ctx ) => {
 
     const given = name => input[ name ] !== undefined
+    const changed = name => given( name ) && input[ name ] !== ( task[ name ] ?? null ) // agents send back what they read
     const fields = Object.fromEntries( [ `notes`, `priority`, `scheduled`, `time`, `deadline`, `deadline_time` ].filter( given ).map( name => [ name, input[ name ] ] ) )
 
     if( given( `title` ) ) {
@@ -225,6 +228,7 @@ const read_fields = ( store, input, task, ctx ) => {
         if( !fields.title ) refuse( `A task needs a title` )
         fields.literal_mask = words_of( fields.title )
     }
+    if( task.notes?.length > NOTES_PREVIEW && input.notes?.startsWith( shorten( task.notes ) ) ) refuse( `Those are the shortened notes, the rest would be lost. Read them whole with get_task first` )
     if( given( `labels` ) ) fields.labels = input.labels ?? []
     if( given( `project` ) ) fields.project_id = input.project === null ? null : find_project( input.project, ctx ).id
     if( given( `parent_id` ) ) {
@@ -239,14 +243,15 @@ const read_fields = ( store, input, task, ctx ) => {
 
     // Repeats count from the task's own date; without one, from the first day that fits
     // (the same words again change nothing: reading them on today's date could move the series)
-    if( given( `repeats` ) && ( input.repeats === null || given( `scheduled` ) || given( `deadline` ) || plain_words( input.repeats ) !== plain_words( recur_text( task.recur ) ) ) ) {
+    if( given( `repeats` ) && ( input.repeats === null || changed( task.scheduled ? `scheduled` : `deadline` ) || plain_words( input.repeats ) !== plain_words( recur_text( task.recur ) ) ) ) {
         const dated = { ...task, ...fields }
         const said = plain_words( input.repeats ?? `` )
-        const words = SAID_SHORT[ said ] ?? said
+        const words = Object.hasOwn( SAID_SHORT, said ) ? SAID_SHORT[ said ] : said
         fields.recur = read_recur( words, dated, ctx.today )
 
         // The apps' reader steps over "at 9:00" or "p1": here that would be lost without a word
-        const half_read = fields.recur && !words.endsWith( plain_words( fields.recur.raw ).replace( /^every /, `` ) )
+        const rule_of = text => text.replace( /^every /, `` )
+        const half_read = fields.recur && rule_of( words ) !== rule_of( plain_words( fields.recur.raw ) )
         if(  input.repeats !== null && !fields.recur  || fields.recur?.unparsed || fields.recur?.interval < 1 || half_read ) refuse( `Can't read "${ input.repeats }" as a repeat. Try "every day", "every 2 weeks", "every mon, thu" or "every month", without a time or an end date: times have their own field, and a repeat can't end by itself` )
         if( fields.recur && !dated.scheduled && !dated.deadline ) fields.scheduled = first_occurrence( fields.recur, ctx.today )
     }
@@ -254,7 +259,7 @@ const read_fields = ( store, input, task, ctx ) => {
     // A time belongs to its date: it goes with it, and can't be alone
     for( const [ day, at ] of [ [ `scheduled`, `time` ], [ `deadline`, `deadline_time` ] ] ) {
         const after = { ...task, ...fields }
-        if( after[ day ] || !after[ at ] ) continue
+        if( after[ day ] || !after[ at ] || !( given( day ) || given( at ) ) ) continue
         if( fields[ at ] ) refuse( `${ at } needs a ${ day } date` )
         fields[ at ] = null
     }
@@ -291,7 +296,7 @@ export const TOOLS = {
 
     get_horizons: {
         title: `Read Horizons`,
-        description: `Reads the user's Horizons, their plan by date: lanes today (overdue included), week (7 days, today included), month (30), quarter (90) and someday (later, or no date at all). Each task is in one lane, by its soonest date (scheduled or deadline, its own or a subtask's). Use it for "what should I do today", "what's coming up", planning and reviews. A card dated by a subtask names it in placed_by_subtask: change that one's date to move the card. Lanes are cut at "limit" tasks; read on with lane + offset. The user can filter the board: cards that hides are left out and counted in hidden_by_filter (on top: the whole board), include_hidden shows them.`,
+        description: `Reads the user's Horizons, their plan by date: lanes today (overdue included), week (7 days, today included), month (30), quarter (90) and someday (later, or no date at all). Each task is in one lane, by its soonest date (scheduled or deadline, its own or a subtask's). Use it for "what should I do today", "what's coming up", planning and reviews. A card dated by a subtask names it in placed_by_subtask: change the dates of the subtasks, not the card's own, to move it. Lanes are cut at "limit" tasks; read on with lane + offset. The user can filter the board: cards that hides are left out and counted in hidden_by_filter (on top: the whole board), include_hidden shows them.`,
         input: {
             lane: z.enum( [ `today`, `week`, `month`, `quarter`, `someday` ] ).nullish().describe( `Only this lane. Leave out for all five` ),
             project: project_ref.nullish().describe( `Only this project and its subprojects` ),
@@ -335,13 +340,13 @@ export const TOOLS = {
 
     get_project: {
         title: `Read a project`,
-        description: `Reads one project: its subprojects and its open tasks, soonest first, those of subprojects included. It shows everything, also what the user's filter on that page hides. Use it for "what's left on X" or "how is X going". For its finished tasks use search_tasks with status completed and #project.`,
+        description: `Reads one project: its subprojects and its open tasks, soonest first, those of subprojects included. It shows everything, also what the user's filter on that page hides. Use it for "what's left on X" or "how is X going". For its finished tasks use search_tasks with status completed and #project; each time a repeating one was done is only in list_completed.`,
         input: { project: project_ref, ...paging( 50 ), timezone },
         run: ( store, input, ctx ) => {
             const project = find_project( input.project, ctx )
             const { tasks, index } = everything( store )
             const ids = project_subtree( ctx.projects, project.id )
-            const open = project_scope( tasks, ids ).filter( ( { completed_at } ) => !completed_at )
+            const open = project_scope( tasks, ids )
             return {
                 ...clock( ctx ),
                 project: show_project( project ),
@@ -362,7 +367,8 @@ export const TOOLS = {
             timezone,
         },
         run: ( store, input, ctx ) => {
-            const { fn, problems } = compile( store, input.query, ctx )
+            const { fn, problems, projects } = compile( store, input.query, ctx )
+            projects.forEach( name => find_project( name, ctx ) ) // the parser takes the first of two namesakes: refuse, like the other tools
             if( problems.length ) refuse( `Can't search "${ input.query }": ${ problems.join( `; ` ) }. To search for the words themselves, put them in "quotes"` )
             const deleted = input.status === `deleted`
             const found = get_tasks( store, { include_completed: input.status !== `open`, include_deleted: deleted } )
@@ -374,7 +380,7 @@ export const TOOLS = {
 
     get_task: {
         title: `Read a task`,
-        description: `Reads one task in full: complete notes, its direct subtasks (completed ones too), its parent, and when a repeating task was done before.`,
+        description: `Reads one task in full: complete notes, its direct subtasks (completed ones too), its parent, and the last 20 times a repeating task was done (all of them: list_completed).`,
         input: { id: task_id, timezone },
         run: ( store, input, ctx ) => {
             const task = find_task( store, input.id )
@@ -443,7 +449,7 @@ export const TOOLS = {
     update_task: {
         title: `Change task`,
         write: true,
-        description: `Changes a task. Only the fields you pass change; null clears one (scheduled: null takes it off the calendar). notes and labels replace what's there: to add to them, pass the old ones too (from get_task, lists shorten notes). On a repeating task a new date moves only this time; to move the series, pass repeats again with it. Clearing repeats hides its earlier completions. Use it to rename, reschedule, prioritise, file under a project, or nest under another task. To finish a task use complete_task.`,
+        description: `Changes a task. Only the fields you pass change; null clears one (scheduled: null takes it off the calendar). notes and labels replace what's there: to add to them, pass the old ones too (from get_task, lists shorten notes). On a repeating task a new date moves just this time when it repeats on set days (every mon, every month), and everything after it when it counts on (every 3 days). To move the whole series, pass the new date and repeats in one call. To do one early, complete it without moving it. Clearing repeats hides its earlier completions. Use it to rename, reschedule, prioritise, file under a project, or nest under another task. To finish a task use complete_task.`,
         input: { id: task_id, title: z.string().min( 1 ).max( MAX_TITLE ).optional(), ...task_fields, timezone },
         run: ( store, input, ctx ) => {
             const task = find_live_task( store, input.id )
@@ -456,12 +462,16 @@ export const TOOLS = {
         title: `Complete task`,
         write: true,
         once: true,
-        description: `Marks a task as done, its open subtasks with it. A repeating task moves to its next date instead (not with repeats_not_understood: that one is done for good): the reply has the occurrence that was done and the task's new date. reopen_task undoes it.`,
-        input: { id: task_id, skip: z.boolean().default( false ).describe( `Repeating tasks only: move on to the next date without counting this one as done` ), timezone },
+        description: `Marks a task as done, its open subtasks with it. A repeating task moves to its next date instead, its done subtasks open again for it and open ones left alone (not with repeats_not_understood: that one is done for good): the reply has the occurrence that was done and the task's new date. reopen_task undoes it.`,
+        input: { id: task_id, occurrence: z.string().nullish().describe( `Repeating tasks: the date to complete, its scheduled date (or deadline without one). Pass it, so asking twice can't complete the next one too` ), skip: z.boolean().default( false ).describe( `Repeating tasks only: move on to the next date without counting this one as done` ), timezone },
         run: ( store, input, ctx ) => {
             const task = find_live_task( store, input.id )
             if( task.completed_at ) refuse( `Already completed, on ${ ctx.local( task.completed_at ) }` )
             if( input.skip && !is_recurring( task ) ) refuse( `Only a task that repeats can skip a date` )
+            if( input.occurrence && is_recurring( task ) ) {
+                if( task.completions.some( done => done.occurrence === input.occurrence ) ) refuse( `${ input.occurrence } is done already. It's at ${ task.scheduled ?? task.deadline } now` )
+                if( input.occurrence !== ( task.scheduled ?? task.deadline ) ) refuse( `It's at ${ task.scheduled ?? task.deadline } now, not ${ input.occurrence }` )
+            }
             const occurrence = complete_task( store, task.id, { today: ctx.today, skipped: input.skip } )
             return { ...clock( ctx ), ...occurrence && { occurrence }, task: show( get_task( store, task.id ), ctx ) }
         },
@@ -471,7 +481,7 @@ export const TOOLS = {
         title: `Reopen task`,
         write: true,
         once: true,
-        description: `Undoes complete_task: the task is open again, with the subtasks that were completed along with it. A repeating task goes back to the date that was done last, or to the given occurrence.`,
+        description: `Undoes complete_task: the task is open again, with the subtasks that were completed along with it. A repeating task goes back to the date that was done last, or to the given occurrence, its subtasks as they were.`,
         input: { id: task_id, occurrence: z.string().nullish().describe( `Repeating tasks only: the date to reopen, YYYY-MM-DD (see done_before in get_task)` ), timezone },
         run: ( store, input, ctx ) => {
             const task = find_live_task( store, input.id )

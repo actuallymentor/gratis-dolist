@@ -427,15 +427,16 @@ export class Auth extends DurableObject {
      * Makes an API key. The key itself is only ever in this reply.
      * @param {string} user_id
      * @param {string} name - what it's for
+     * @param {boolean} full - may read and change everything. An app from before that says keys only add, and doesn't ask for it
      * @returns {Promise<{ id: string, key: string }|{ error: string }>}
      */
-    async create_key( user_id, name ) {
+    async create_key( user_id, name, full = false ) {
         const key = `${ KEY_PREFIX }${ random_token() }`
         const key_hash = await sha256( key )
         if( this.keys( user_id ).length >= MAX_KEYS ) return { error: `too_many_keys` }
         const id = crypto.randomUUID()
-        this.sql.exec( `INSERT INTO api_keys ( id, user_id, key_hash, hint, name, created, full_access ) VALUES ( ?, ?, ?, ?, ?, ?, 1 )`,
-            id, user_id, key_hash, key.slice( 0, KEY_PREFIX.length + 4 ), String( name ?? `` ).trim().slice( 0, 60 ) || `API key`, Date.now() )
+        this.sql.exec( `INSERT INTO api_keys ( id, user_id, key_hash, hint, name, created, full_access ) VALUES ( ?, ?, ?, ?, ?, ?, ? )`,
+            id, user_id, key_hash, key.slice( 0, KEY_PREFIX.length + 4 ), String( name ?? `` ).trim().slice( 0, 60 ) || `API key`, Date.now(), Number( full ) )
         return { id, key }
     }
 

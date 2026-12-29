@@ -99,11 +99,14 @@ export const describe_request = c => with_request( c, new URL( c.req.url ).searc
  */
 export const answer_request = async c => {
 
-    const { query, allow, user_id } = await c.req.json().catch( () => ( {} ) )
+    const { query, allow, user_id, full_access } = await c.req.json().catch( () => ( {} ) )
 
     // Another tab may have switched accounts since the page named one
     const { owner_id } = c.get( `session` )
     if( user_id !== owner_id ) return c.json( { error: `You're signed in to another account now. Reload this page.` }, 409 )
+
+    // A page from before full access (cached, or open since) promised the app can't see tasks: that's not a yes to this
+    if( allow === true && full_access !== true ) return c.json( { error: `Dolist was updated. Reload this page to see what this app asks for.` }, 409 )
 
     return with_request( c, String( query ?? `` ), async ( api, request, consent ) => {
 

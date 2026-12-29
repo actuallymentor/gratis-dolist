@@ -66,7 +66,7 @@ export default function ConnectionsSection() {
         if( busy || !name.trim() ) return
         set_busy( true )
         try {
-            set_new_key( await api( `/api/keys`, { method: `POST`, body: { name } } ) )
+            set_new_key( await api( `/api/keys`, { method: `POST`, body: { name, full_access: true } } ) )
             set_name( `` )
             load()
         } finally {
